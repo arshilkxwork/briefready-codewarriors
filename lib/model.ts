@@ -1,0 +1,234 @@
+// The one model call, to the Claude API. Sends the masked text, asks for JSON
+// that matches the proposal schema, and turns the response into the app's
+// fixed shape (or a typed error). Request text is never logged.
+
+import Anthropic from "@anthropic-ai/sdk";
+import type { AnalyzeErrorCode } from "./contracts";
+import { MODEL_OUTPUT_JSON_SCHEMA, ModelOutputSchema, ProposalSchema, type ModelOutput } from "./schema";
+import { baselinePrompt, briefReadyPrompt, userMessage } from "./prompt";
+
+export const DEFAULT_MODEL = "claude-opus-5-5";
+type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
+// Stays inside the route's 60-second limit, with one SDK retry.
+const TIMEOUT_MS = 25_000;
+
+// A proposal the model returned in a shape BriefReady can't use (for example
+// an unknown field). It is thrown away and shown as removed.
+export type RejectedProposal = { field: string; value: string; quote: string; proposedStatus: string };
+
+export type ModelResult =
+  | { ok: true; output: ModelOutput; model: string; usage: unknown; rejected: RejectedProposal[] }
+  | { ok: false; code: AnalyzeErrorCode; message: string; retryAfterSeconds: number | null };
+
+// Only the part of the client this module uses, so tests can pass a fake.
+export type MessagesClient = Pick<Anthropic, "beta">;
+
+export type CallOptions = {
+  mode?: "briefready" | "baseline";
+  isThread?: boolean;
+  clientToken?: string | null;
+  model?: string;
+  client?: MessagesClient;
+};
+
+function effort(): Effort {
+  const configured = process.env.BRIEFREADY_EFFORT as Effort | undefined;
+  return configured && EFFORTS.includes(configured) ? configured : "low";
+}
+
+function makeClient(): MessagesClient | null {
+  // On a server the key comes from ANTHROPIC_API_KEY. Locally, an
+  // `ant auth login` profile also works with the zero-argument client.
+  try {
+    return new Anthropic({ maxRetries: 1, timeout: TIMEOUT_MS });
+  } catch {
+    return null;
+  }
+}
+
+const NOT_CONFIGURED: ModelResult = {
+  ok: false,
+  code: "not_configured",
+  message: "Live analysis isn't set up on this server yet, so nothing was sent. The saved samples still work.",
+  retryAfterSeconds: null,
+};
+
+// One automatic retry when the reply can't be read as the schema.
+export async function callModel(maskedText: string, opts: CallOptions = {}): Promise<ModelResult> {
+  const client = opts.client ?? makeClient();
+  if (!client) return NOT_CONFIGURED;
+  const first = await callOnce(client, maskedText, opts);
+  if (first.ok || !first.schemaFailure) return strip(first);
+  console.error("model output failed the schema; retrying once");
+  return strip(await callOnce(client, maskedText, opts));
+}
+
+type Attempt = ModelResult & { schemaFailure?: boolean };
+
+function strip(r: Attempt): ModelResult {
+  if (r.ok) return r;
+  return { ok: false, code: r.code, message: r.message, retryAfterSeconds: r.retryAfterSeconds };
+}
+
+async function callOnce(client: MessagesClient, maskedText: string, opts: CallOptions): Promise<Attempt> {
+  const model = opts.model ?? process.env.BRIEFREADY_MODEL ?? DEFAULT_MODEL;
+  const system =
+    opts.mode === "baseline"
+      ? baselinePrompt()
+      : briefReadyPrompt({ isThread: !!opts.isThread, clientToken: opts.clientToken ?? null });
+
+  let response: Anthropic.Beta.BetaMessage;
+  try {
+    response = await client.beta.messages.create({
+      model,
+      max_tokens: 16000,
+      // If a safety classifier declines, the API re-runs the request on a
+      // fallback model inside the same call.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system,
+      messages: [{ role: "user", content: userMessage(maskedText) }],
+      output_config: {
+        effort: effort(),
+        format: { type: "json_schema", schema: MODEL_OUTPUT_JSON_SCHEMA },
+      },
+    });
+  } catch (err) {
+    return fromError(err);
+  }
+
+  if (response.stop_reason === "refusal") {
+    console.error(`model refused: category=${response.stop_details?.category ?? "?"}`);
+    return {
+      ok: false,
+      code: "provider_error",
+      message: "The AI declined to analyse this request, so nothing was confirmed.",
+      retryAfterSeconds: null,
+    };
+  }
+  if (response.stop_reason === "max_tokens") return { ...invalid(), schemaFailure: true };
+
+  const text = response.content
+    .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("");
+
+  let content: unknown;
+  try {
+    content = JSON.parse(text);
+  } catch {
+    return { ...invalid(), schemaFailure: true };
+  }
+  const parsed = ModelOutputSchema.safeParse(content);
+  if (parsed.success) {
+    return { ok: true, output: parsed.data, model: response.model, usage: response.usage, rejected: [] };
+  }
+  const salvaged = salvage(content);
+  if (salvaged) {
+    return { ok: true, output: { items: salvaged.items }, model: response.model, usage: response.usage, rejected: salvaged.rejected };
+  }
+  return { ...invalid(), schemaFailure: true };
+}
+
+// Maps SDK errors to the app's error codes. Most specific class first.
+// Logs only the status and error type: an error message can echo request text.
+function fromError(err: unknown): Attempt {
+  if (err instanceof Anthropic.APIError) {
+    console.error(`claude error ${err.status ?? "-"}: type=${err.type ?? "?"}`);
+  }
+  if (err instanceof Anthropic.RateLimitError) {
+    const header = err.headers?.get("retry-after");
+    const seconds = header && Number.isFinite(Number(header)) ? Math.ceil(Number(header)) : null;
+    return {
+      ok: false,
+      code: "rate_limited",
+      message: seconds
+        ? `Too many requests right now. Try again in ${seconds} seconds.`
+        : "Too many requests right now. Wait a minute and try again.",
+      retryAfterSeconds: seconds,
+    };
+  }
+  if (err instanceof Anthropic.OverloadedError) {
+    return {
+      ok: false,
+      code: "provider_error",
+      message: "The AI service is busy right now. Try again in a minute, or try a saved sample.",
+      retryAfterSeconds: null,
+    };
+  }
+  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+    return {
+      ok: false,
+      code: "not_configured",
+      message: "The AI key on this server isn't accepted, so nothing was sent. The saved samples still work.",
+      retryAfterSeconds: null,
+    };
+  }
+  if (err instanceof Anthropic.APIConnectionTimeoutError) {
+    return {
+      ok: false,
+      code: "timeout",
+      message: "The AI took too long to answer. Try again in a moment.",
+      retryAfterSeconds: null,
+    };
+  }
+  if (err instanceof Anthropic.APIConnectionError) {
+    return {
+      ok: false,
+      code: "provider_error",
+      message: "Couldn't reach the AI service. Check your connection and try again.",
+      retryAfterSeconds: null,
+    };
+  }
+  if (err instanceof Anthropic.APIError) {
+    return {
+      ok: false,
+      code: "provider_error",
+      message: `The AI service returned an error (${err.status ?? "unknown"}). Try again in a moment.`,
+      retryAfterSeconds: null,
+    };
+  }
+  // No credentials at all surfaces here, from the SDK, before any request.
+  console.error("claude call failed before reaching the API");
+  return { ...NOT_CONFIGURED };
+}
+
+// Splits a model answer that failed the schema into usable proposals and
+// rejected ones. Returns null if it isn't an {items: [...]} object at all.
+export function salvage(raw: unknown): { items: ModelOutput["items"]; rejected: RejectedProposal[] } | null {
+  let data = raw;
+  if (typeof raw === "string") {
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  const list = (data as { items?: unknown })?.items;
+  if (!Array.isArray(list) || list.length > 60) return null;
+  // Nothing usable at all counts as a failure (and gets the one retry), not as an empty answer.
+  if (list.length > 0 && !list.some((entry) => ProposalSchema.safeParse(entry).success)) return null;
+  const items: ModelOutput["items"] = [];
+  const rejected: RejectedProposal[] = [];
+  for (const entry of list) {
+    const ok = ProposalSchema.safeParse(entry);
+    if (ok.success) {
+      items.push(ok.data);
+      continue;
+    }
+    const e = (entry ?? {}) as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === "string" ? v.slice(0, 200) : "");
+    rejected.push({ field: str(e.field) || "?", value: str(e.value), quote: str(e.quote), proposedStatus: str(e.proposedStatus) || "?" });
+  }
+  return { items, rejected };
+}
+
+function invalid(): ModelResult {
+  return {
+    ok: false,
+    code: "invalid_model_output",
+    message: "The AI's answer didn't match the expected format, so nothing was confirmed. Try again.",
+    retryAfterSeconds: null,
+  };
+}

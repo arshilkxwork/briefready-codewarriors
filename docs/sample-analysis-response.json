@@ -1,0 +1,190 @@
+{
+  "items": [
+    {
+      "id": "pages-1",
+      "field": "pages",
+      "value": "5",
+      "quote": "5 pages",
+      "sourceStart": 11,
+      "sourceEnd": 18,
+      "qualifier": "approximate",
+      "polarity": "include",
+      "speaker": "client",
+      "history": [],
+      "proposedStatus": "Confirmed",
+      "status": "Confirmed",
+      "reason": "Confirmed: approximate, as the client wrote it",
+      "rulesApplied": [
+        "approximate"
+      ]
+    },
+    {
+      "id": "feature-2",
+      "field": "feature",
+      "value": "blog",
+      "quote": "a blog",
+      "sourceStart": 26,
+      "sourceEnd": 32,
+      "qualifier": "tentative",
+      "polarity": "include",
+      "speaker": "client",
+      "history": [],
+      "proposedStatus": "Confirmed",
+      "status": "Unclear",
+      "reason": "Unclear: “Maybe” (tentative)",
+      "rulesApplied": [
+        "tentative"
+      ]
+    },
+    {
+      "id": "feature-3",
+      "field": "feature",
+      "value": "login",
+      "quote": "No login",
+      "sourceStart": 40,
+      "sourceEnd": 48,
+      "qualifier": "excluded",
+      "polarity": "exclude",
+      "speaker": "client",
+      "history": [],
+      "proposedStatus": "Confirmed",
+      "status": "Confirmed",
+      "reason": "Confirmed: excluded",
+      "rulesApplied": []
+    },
+    {
+      "id": "platform-4",
+      "field": "platform",
+      "value": "WordPress",
+      "quote": "WordPress",
+      "sourceStart": 68,
+      "sourceEnd": 77,
+      "qualifier": "question",
+      "polarity": "include",
+      "speaker": "client",
+      "history": [],
+      "proposedStatus": "Confirmed",
+      "status": "Unclear",
+      "reason": "Unclear: “My partner thinks”: someone else's opinion, not the client's decision; a question, not a decision",
+      "rulesApplied": [
+        "attributed",
+        "question"
+      ]
+    }
+  ],
+  "missingFields": [
+    "deliverable",
+    "feature",
+    "deadline",
+    "contentOwner",
+    "definitionOfDone",
+    "budget"
+  ],
+  "questions": [
+    {
+      "field": "deliverable",
+      "itemId": null,
+      "allowsFreeText": false,
+      "text": "What do you need built?",
+      "options": [
+        "Website",
+        "Mobile app",
+        "Landing page",
+        "Online store",
+        "Not sure"
+      ],
+      "id": "q1"
+    },
+    {
+      "field": "deadline",
+      "itemId": null,
+      "allowsFreeText": true,
+      "text": "By what date do you need it?",
+      "options": [
+        "Within 1 week",
+        "Within 2 weeks",
+        "Within a month",
+        "Not sure"
+      ],
+      "id": "q2"
+    },
+    {
+      "field": "contentOwner",
+      "itemId": null,
+      "allowsFreeText": false,
+      "text": "Who will provide the text and images?",
+      "options": [
+        "I will provide them",
+        "You create them",
+        "Some of each",
+        "Not sure"
+      ],
+      "id": "q3"
+    },
+    {
+      "field": "feature",
+      "itemId": "feature-2",
+      "allowsFreeText": false,
+      "text": "You mentioned “a blog”. Should it be part of this project?",
+      "options": [
+        "Yes, include it now",
+        "Later, not in this project",
+        "No",
+        "Not sure"
+      ],
+      "id": "q4"
+    },
+    {
+      "field": "definitionOfDone",
+      "itemId": null,
+      "allowsFreeText": false,
+      "text": "When will the site be considered finished?",
+      "options": [
+        "When it's live on my domain",
+        "When I approve a final review",
+        "After an agreed number of revisions",
+        "Not sure"
+      ],
+      "id": "q5"
+    },
+    {
+      "field": "budget",
+      "itemId": null,
+      "allowsFreeText": true,
+      "text": "What budget do you have in mind?",
+      "options": [
+        "Under ₹10,000",
+        "₹10,000–₹30,000",
+        "₹30,000–₹75,000",
+        "Above ₹75,000",
+        "Not sure"
+      ],
+      "id": "q6"
+    },
+    {
+      "field": "platform",
+      "itemId": "platform-4",
+      "allowsFreeText": false,
+      "text": "Should we use WordPress?",
+      "options": [
+        "Yes, use WordPress",
+        "No, something else",
+        "No preference",
+        "Not sure"
+      ],
+      "id": "q7"
+    }
+  ],
+  "requestType": "project",
+  "dropped": [],
+  "thread": {
+    "isThread": false,
+    "speakers": [],
+    "clientName": null
+  },
+  "maskedText": "Need about 5 pages. Maybe a blog later. No login. My partner thinks WordPress — could we use it?",
+  "source": {
+    "kind": "sample",
+    "model": null
+  }
+}

@@ -1,0 +1,12 @@
+# Never upload secrets or private data to Vercel
+.env
+.env.*
+!.env.example
+eval/requests*.json
+!eval/requests.example.json
+eval/results/
+
+# Built and installed on Vercel, not uploaded
+node_modules
+.next
+*.tsbuildinfo

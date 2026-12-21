@@ -1,0 +1,608 @@
+// The checker. The model proposes items; this code verifies each one against
+// the original request and may LOWER a status (Confirmed -> Unclear) or throw
+// an item away. It never raises a status.
+
+import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
+import type { Proposal } from "./schema";
+import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
+import { findAcceptance, messageAt, speakerRole, type ParsedThread, type ThreadMessage } from "./threads";
+import {
+  APPROXIMATE_PATTERNS,
+  ATTRIBUTED_PATTERNS,
+  CONCRETE_DATE_RE,
+  CORRECTION_PATTERNS,
+  DIRECT_REQUEST_RE,
+  EXCLUSION_PATTERNS,
+  INJECTION_PATTERNS,
+  QUESTION_PATTERNS,
+  TENTATIVE_PATTERNS,
+  VAGUE_PATTERNS,
+  hasDigit,
+  type Trigger,
+} from "./triggers";
+
+export type CheckContext = {
+  original: string;
+  masked: Masked;
+  thread: ParsedThread;
+  clientName: string | null;
+};
+
+export type CheckResult = {
+  items: ReviewItem[];
+  dropped: DroppedProposal[];
+  requestType: "project" | "no-clear-deliverable";
+};
+
+const SINGLE_VALUE_FIELDS: Field[] = ["pages", "deadline", "budget"];
+
+// ---------------------------------------------------------------- helpers
+
+type Hit = { label: string; text: string };
+
+function match(list: Trigger[], text: string): Hit | null {
+  for (const t of list) {
+    const m = t.re.exec(text);
+    if (m) return { label: t.label, text: m[0] };
+  }
+  return null;
+}
+
+function q(s: string): string {
+  return `“${s.trim()}”`;
+}
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, fifteen: 15, twenty: 20, ek: 1, teen: 3, char: 4, chaar: 4,
+  paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10, single: 1,
+};
+
+// Every number a piece of text mentions, including "20k", "1.5 lakh", "five".
+export function numbersIn(text: string): number[] {
+  const out: number[] = [];
+  const t = text.toLowerCase();
+  for (const m of t.matchAll(/(\d+(?:[.,]\d+)*)\s*(k|thousand|lakh|lac|l|cr|crore)?\b/g)) {
+    const raw = m[1];
+    const n = Number(raw.replace(/,(?=\d{2,3}\b)/g, "").replace(/,/g, ""));
+    if (!Number.isFinite(n)) continue;
+    out.push(n);
+    const unit = m[2];
+    if (unit === "k" || unit === "thousand") out.push(n * 1000);
+    if (unit === "lakh" || unit === "lac" || unit === "l") out.push(n * 100000);
+    if (unit === "cr" || unit === "crore") out.push(n * 10000000);
+  }
+  for (const m of t.matchAll(/\b([a-z]+)\b/g)) {
+    if (m[1] in NUMBER_WORDS) out.push(NUMBER_WORDS[m[1]]);
+  }
+  // "do pages" (Hinglish two) only counts next to a page word, since "do" is also a verb.
+  if (/\bdo\s+(?:page|pages|screen|screens|section|sections)\b/.test(t)) out.push(2);
+  return out;
+}
+
+function valueNumbers(value: string): number[] {
+  const out: number[] = [];
+  for (const m of value.matchAll(/\d+(?:[.,]\d+)*/g)) {
+    const n = Number(m[0].replace(/,/g, ""));
+    if (Number.isFinite(n)) out.push(n);
+  }
+  return out;
+}
+
+const STOP = new Set([
+  "the", "and", "for", "with", "our", "your", "their", "that", "this", "from", "into", "need",
+  "needs", "want", "wants", "chahiye", "hai", "hain", "mein", "liye", "ke", "ki", "ka", "bhi",
+]);
+
+function words(s: string): string[] {
+  return s
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 3 && !STOP.has(w));
+}
+
+// Does the quote contain the value's words (allowing simple variants)?
+function valueInQuote(value: string, quote: string): boolean {
+  const vs = words(value);
+  if (vs.length === 0) return true;
+  const qs = words(quote);
+  return vs.some((v) =>
+    qs.some((w) => v.includes(w) || w.includes(v) || (v.length >= 4 && w.length >= 4 && v.slice(0, 4) === w.slice(0, 4))),
+  );
+}
+
+export function normalizeValue(field: Field, value: string): string {
+  const v = value.toLowerCase().replace(/\s+/g, " ").trim();
+  if (field === "pages") {
+    const nums = valueNumbers(v);
+    if (nums.length > 0) return nums.join("-");
+  }
+  if (field === "budget") {
+    const nums = numbersIn(v).filter((n) => n >= 100);
+    if (nums.length > 0) return String(Math.max(...nums));
+  }
+  return v.replace(/^(?:a|an|the)\s+/, "").replace(/[.!?]+$/, "");
+}
+
+// The clause around a quote: what the trigger words are checked against.
+// It runs from the clause start to the quote, and a few words past the quote,
+// stopping at the next "and"/"or" so a later item's "maybe" doesn't leak back.
+function clauseAround(text: string, start: number, end: number, bounds: { start: number; end: number }) {
+  const BREAK = /[.!?\n;,]|\s(?:but|lekin|par|magar)\s/gi;
+  let clauseStart = bounds.start;
+  const before = text.slice(bounds.start, start);
+  for (const m of before.matchAll(BREAK)) clauseStart = bounds.start + m.index! + m[0].length;
+
+  // A quote that already ends its sentence ("No login.") has no words after it.
+  if (/[.!?;\n]\s*$/.test(text.slice(start, end))) {
+    return { pre: text.slice(clauseStart, start), post: "", full: text.slice(clauseStart, end) };
+  }
+
+  const afterText = text.slice(end, bounds.end);
+  const stop = afterText.search(/[.!;,\n]|\s(?:but|lekin|par|magar|and|aur|or|also|plus)\s/i);
+  const qmark = afterText.indexOf("?");
+  let postEnd = stop === -1 ? afterText.length : stop;
+  // Keep a question mark that closes this clause so the question rule can see it.
+  if (qmark !== -1 && qmark <= postEnd + 1 && (stop === -1 || afterText[stop] !== "\n" || qmark < stop)) {
+    postEnd = Math.max(postEnd, qmark + 1);
+  }
+  postEnd = Math.min(postEnd, 40);
+  return {
+    pre: text.slice(clauseStart, start),
+    post: afterText.slice(0, postEnd),
+    full: text.slice(clauseStart, end + postEnd),
+  };
+}
+
+// --------------------------------------------------------------- checker
+
+type Working = {
+  item: ReviewItem;
+  order: number;
+  hasCorrectionMarker: Hit | null;
+  context: string;
+};
+
+export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckResult {
+  const { original, masked, thread, clientName } = ctx;
+  const dropped: DroppedProposal[] = [];
+  const working: Working[] = [];
+  const usedStarts = new Set<number>();
+
+  proposals.forEach((p, k) => {
+    const value = unmaskString(masked, p.value).trim();
+    const drop = (reason: string) =>
+      dropped.push({
+        field: p.field,
+        value,
+        quote: unmaskString(masked, p.quote),
+        proposedStatus: p.proposedStatus,
+        reason,
+      });
+
+    if (!value) return drop("No value was given.");
+
+    const injected = match(INJECTION_PATTERNS, p.quote) ?? match(INJECTION_PATTERNS, p.value);
+    if (injected) return drop(`The quote is an instruction to the AI (${q(injected.text)}), not a requirement.`);
+
+    let located = locateInMasked(masked, p.quote, usedStarts);
+    if (!located) return drop("The quote isn't in the request.");
+    let range = toOriginalRange(masked, located.start, located.end);
+    if (!range) return drop("The quote couldn't be mapped back to the request.");
+    let quote = original.slice(range.start, range.end);
+
+    // The text around the quote must not be an injection attempt either.
+    const lineStart = original.lastIndexOf("\n", range.start - 1) + 1;
+    const lineEndRaw = original.indexOf("\n", range.end);
+    const line = original.slice(lineStart, lineEndRaw === -1 ? original.length : lineEndRaw);
+    const lineInjection = match(INJECTION_PATTERNS, line);
+    if (lineInjection) {
+      const sentence = sentenceAround(original, range.start, range.end);
+      if (match(INJECTION_PATTERNS, sentence)) {
+        return drop(`The quote sits inside an instruction to the AI (${q(lineInjection.text)}).`);
+      }
+    }
+
+    // A settled item quoted from the question we asked ("online ordering")
+    // is checked against the client's answer to that question instead.
+    if (p.proposedStatus === "Confirmed" && !questionForAnswer(original, range.start)) {
+      const answer = answerToQuestionMentioning(original, quote);
+      if (answer) {
+        range = answer;
+        quote = original.slice(answer.start, answer.end);
+        located = null;
+      }
+    }
+
+    // Threads: who said it?
+    let msg: ThreadMessage | null = thread.isThread ? messageAt(thread, range.start) : null;
+
+    // The model sometimes quotes the client's "haan chalega" instead of the
+    // suggestion it accepts. Re-anchor the quote to the suggestion.
+    if (
+      thread.isThread &&
+      msg &&
+      msg.name === clientName &&
+      !valueInQuote(value, quote) &&
+      msg.index > 0
+    ) {
+      const prev = thread.messages[msg.index - 1];
+      if (prev.name !== clientName && findAcceptance(thread, prev, clientName)?.index === msg.index) {
+        const prevText = original.slice(prev.start, prev.end);
+        const pos = findValueIn(prevText, value);
+        if (pos) {
+          range = { start: prev.start + pos.start, end: prev.start + pos.end };
+          quote = original.slice(range.start, range.end);
+          msg = prev;
+          located = null;
+        }
+      }
+    }
+
+    // Numbers in the value must appear in the quote.
+    const vNums = valueNumbers(value);
+    if (vNums.length > 0) {
+      const qNums = numbersIn(quote);
+      const missing = vNums.filter((n) => !qNums.includes(n));
+      if (missing.length > 0) return drop(`The number ${missing.join(", ")} isn't in the quote ${q(quote)}.`);
+    }
+
+    // An answer line ("A: No") is read together with the question above it.
+    const answeredQuestion = questionForAnswer(original, range.start);
+
+    // Words in the value must appear in the quote (or the question it answers) for these fields.
+    if (
+      ["deliverable", "feature", "platform", "style"].includes(p.field) &&
+      !valueInQuote(value, quote) &&
+      !(answeredQuestion && valueInQuote(value, answeredQuestion))
+    ) {
+      return drop(`${q(value)} isn't in the quoted words ${q(quote)}.`);
+    }
+
+    if (located) usedStarts.add(located.start);
+
+    const bounds = msg ? { start: msg.start, end: msg.end } : { start: 0, end: original.length };
+    const clause = clauseAround(original, range.start, range.end, bounds);
+    const context = clause.full;
+
+    const speaker: Speaker = thread.isThread ? speakerRole(thread, msg?.name, clientName) : "client";
+
+    const item: ReviewItem = {
+      id: `${p.field}-${k + 1}`,
+      field: p.field,
+      value,
+      quote,
+      sourceStart: range.start,
+      sourceEnd: range.end,
+      qualifier: p.qualifier,
+      polarity: p.polarity,
+      speaker,
+      history: [],
+      proposedStatus: p.proposedStatus,
+      status: p.proposedStatus,
+      reason: "",
+      rulesApplied: [],
+    };
+
+    const reasons: string[] = [];
+    const lower = (rule: string, reason: string, qualifier?: Qualifier) => {
+      item.status = "Unclear";
+      item.rulesApplied.push(rule);
+      reasons.push(reason);
+      if (qualifier) item.qualifier = qualifier;
+    };
+
+    // Builder suggestions need the client's explicit "yes".
+    let accepted: ThreadMessage | null = null;
+    if (thread.isThread && speaker !== "client") {
+      accepted = msg ? findAcceptance(thread, msg, clientName) : null;
+      if (accepted) {
+        item.history.push({
+          value: accepted.text,
+          quote: accepted.text,
+          sourceStart: accepted.start,
+          sourceEnd: accepted.end,
+          reason: "accepted",
+        });
+        reasons.push(`suggested by ${msg?.name ?? "someone else"}; the client replied ${q(accepted.text)}`);
+      } else {
+        lower(
+          "speaker",
+          `suggested by ${msg?.name ?? "someone other than the client"}; the client hasn't agreed`,
+        );
+      }
+    }
+
+    if (!accepted) {
+      const tentative = match(TENTATIVE_PATTERNS, context);
+      if (tentative) lower("tentative", `${q(tentative.text)} (tentative)`, "tentative");
+
+      const attributed = match(ATTRIBUTED_PATTERNS, context);
+      if (attributed) {
+        lower("attributed", `${q(attributed.text)}: someone else's opinion, not the client's decision`, "attributed");
+      }
+
+      const question = match(QUESTION_PATTERNS, context);
+      if (question) {
+        if (p.field === "deliverable" && DIRECT_REQUEST_RE.test(context)) {
+          item.rulesApplied.push("direct-request");
+        } else {
+          lower("question", "a question, not a decision", "question");
+        }
+      }
+    }
+
+    // Vague wording.
+    if (p.field === "deadline" && !hasDigit(value) && !CONCRETE_DATE_RE.test(value)) {
+      const vague = match(VAGUE_PATTERNS, value) ?? match(VAGUE_PATTERNS, quote);
+      lower("vague", vague ? `${q(vague.text)} is not a date` : "no date given");
+    } else if (p.field === "budget" && !hasDigit(value) && numbersIn(value).length === 0) {
+      lower("vague", "no amount given");
+    } else if (p.field === "pages" && !hasDigit(value)) {
+      lower("vague", "no page count given");
+    } else if (p.field === "style") {
+      const vague = match(VAGUE_PATTERNS, value) ?? match(VAGUE_PATTERNS, quote);
+      lower("vague", `${q(vague?.text ?? value)} can mean different things`);
+    } else if (p.field === "definitionOfDone") {
+      const vague = match(VAGUE_PATTERNS, value);
+      if (vague) lower("vague", `${q(vague.text)} can't be checked`);
+    } else if (words(value).length > 0 && words(value).every((w) => match(VAGUE_PATTERNS, w))) {
+      lower("vague", `${q(value)} can mean different things`);
+    }
+
+    // Polarity must match the words. For polarity and precision the words
+    // before the quote are cut at the last "and"/"or", so "No login and a
+    // contact form" doesn't make the contact form look excluded.
+    const nearPre = clause.pre.split(/\s(?:and|aur|or|plus|also|&)\s/i).pop() ?? "";
+    const exclusionText = nearPre + quote + clause.post;
+    const exclusion = match(EXCLUSION_PATTERNS, exclusionText);
+    if (item.polarity === "include" && exclusion) {
+      lower("polarity", `says ${q(exclusion.text)}, but was proposed as wanted`);
+    } else if (item.polarity === "exclude" && !exclusion) {
+      lower("polarity", "proposed as not wanted, but no word like “no” or “without” is there");
+    } else if (item.polarity === "exclude" && exclusion && item.qualifier === "none") {
+      item.qualifier = "excluded";
+    }
+
+    // Precision: keep "about 5" approximate.
+    const numeric = ["pages", "budget", "deadline"].includes(p.field) || hasDigit(value);
+    const approx = numeric ? match(APPROXIMATE_PATTERNS, exclusionText) : null;
+    if (approx && item.qualifier === "none") {
+      item.qualifier = "approximate";
+      item.rulesApplied.push("approximate");
+    }
+
+    // A qualifier that admits doubt can't sit on a Confirmed item.
+    if (
+      item.status === "Confirmed" &&
+      ["tentative", "question", "attributed", "conflict"].includes(item.qualifier)
+    ) {
+      lower("qualifier", `marked as ${item.qualifier}`);
+    }
+
+    // Corrections the model claimed: verify the marker.
+    const correction = match(CORRECTION_PATTERNS, context);
+    if (p.supersedes.length > 0) {
+      const hist: HistoryEntry[] = [];
+      for (const s of p.supersedes) {
+        const loc = locateInMasked(masked, s.quote);
+        if (!loc) continue;
+        const r = toOriginalRange(masked, loc.start, loc.end);
+        if (!r || (r.start === range.start && r.end === range.end)) continue;
+        hist.push({
+          value: unmaskString(masked, s.value),
+          quote: original.slice(r.start, r.end),
+          sourceStart: r.start,
+          sourceEnd: r.end,
+          reason: "superseded",
+        });
+      }
+      if (hist.length > 0) {
+        const earlier = hist.every((h) => h.sourceStart < range.start);
+        if (correction && earlier) {
+          item.history.push(...hist);
+          item.rulesApplied.push("correction-verified");
+          reasons.push(`corrected with ${q(correction.text)}; earlier ${hist.map((h) => q(h.quote)).join(", ")} replaced`);
+        } else {
+          for (const h of hist) h.reason = "conflict";
+          item.history.push(...hist);
+          lower(
+            "correction-unverified",
+            `${[...hist.map((h) => q(h.quote)), q(quote)].join(" and ")} disagree, with no correction word like “actually”`,
+            "conflict",
+          );
+        }
+      }
+    }
+
+    if (answeredQuestion && item.status === "Confirmed") {
+      reasons.push(`the client answered ${q(quote)} to ${q(answeredQuestion)}`);
+    }
+
+    item.reason = composeReason(item, reasons, p.note, masked);
+    working.push({ item, order: range.start, hasCorrectionMarker: correction, context });
+  });
+
+  let items = mergeDuplicates(working);
+  items = resolveConflicts(items);
+
+  // No clear deliverable: nothing may be Confirmed. A page count also counts
+  // as a deliverable ("3 pages chahiye" is a request for a site with pages).
+  const hasDeliverable = items.some(
+    (w) => ["deliverable", "feature", "pages"].includes(w.item.field) && w.item.polarity === "include",
+  );
+  const requestType = hasDeliverable ? "project" : "no-clear-deliverable";
+  if (!hasDeliverable) {
+    for (const w of items) {
+      if (w.item.status === "Confirmed") {
+        w.item.status = "Unclear";
+        w.item.rulesApplied.push("no-deliverable");
+        w.item.reason = "Unclear: no clear project deliverable in this request";
+      }
+    }
+  }
+
+  const final = items.sort((a, b) => a.order - b.order).map((w) => w.item);
+  for (const it of final) assertNotRaised(it);
+  return { items: final, dropped, requestType };
+}
+
+// If the offset is on an "A: …" line, the text of the "Q: …" line just above it.
+function questionForAnswer(text: string, offset: number): string | null {
+  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+  const line = text.slice(lineStart, text.indexOf("\n", lineStart) === -1 ? text.length : text.indexOf("\n", lineStart));
+  if (!/^\s*A:\s/.test(line) || lineStart === 0) return null;
+  const prevStart = text.lastIndexOf("\n", lineStart - 2) + 1;
+  const prev = text.slice(prevStart, lineStart - 1);
+  const m = /^\s*Q:\s*(.+)$/.exec(prev);
+  return m ? m[1].trim() : null;
+}
+
+// The client's answer (offsets of the text after "A:") to the last of our
+// "Q:" lines that mentions the phrase, if there is one.
+function answerToQuestionMentioning(text: string, phrase: string): { start: number; end: number } | null {
+  const needle = phrase.trim().toLowerCase();
+  if (needle.length < 3) return null;
+  const re = /^[ \t]*Q:[^\n]*\n[ \t]*A:[ \t]*([^\n]+)/gm;
+  let found: { start: number; end: number } | null = null;
+  for (const m of text.matchAll(re)) {
+    const qLine = m[0].split("\n")[0].toLowerCase();
+    if (!qLine.includes(needle)) continue;
+    const answer = m[1].trimEnd();
+    const start = m.index! + m[0].lastIndexOf(answer);
+    found = { start, end: start + answer.length };
+  }
+  return found;
+}
+
+function sentenceAround(text: string, start: number, end: number): string {
+  let s = start;
+  while (s > 0 && !/[.!?\n]/.test(text[s - 1])) s--;
+  let e = end;
+  while (e < text.length && !/[.!?\n]/.test(text[e])) e++;
+  return text.slice(s, e);
+}
+
+function findValueIn(text: string, value: string): { start: number; end: number } | null {
+  const lower = text.toLowerCase();
+  const full = lower.indexOf(value.toLowerCase());
+  if (full !== -1) return { start: full, end: full + value.length };
+  for (const w of words(value)) {
+    const i = lower.indexOf(w);
+    if (i !== -1) return { start: i, end: i + w.length };
+  }
+  return null;
+}
+
+function composeReason(item: ReviewItem, reasons: string[], note: string, masked: Masked): string {
+  if (item.status === "Unclear") {
+    if (reasons.length > 0) return `Unclear: ${reasons.join("; ")}`;
+    const n = unmaskString(masked, note).trim();
+    return `Unclear: ${n || "the AI marked this as unclear"}`;
+  }
+  const parts: string[] = [];
+  if (item.qualifier === "approximate") parts.push("approximate, as the client wrote it");
+  if (item.polarity === "exclude") parts.push("excluded");
+  if (item.rulesApplied.includes("direct-request")) parts.push("a direct request, even though it's phrased as a question");
+  parts.push(...reasons);
+  if (parts.length === 0) parts.push("the client asked for it directly");
+  return `Confirmed: ${parts.join("; ")}`;
+}
+
+const RANK: Record<Status, number> = { Unclear: 0, Confirmed: 1 };
+
+function minStatus(a: Status, b: Status): Status {
+  return RANK[a] <= RANK[b] ? a : b;
+}
+
+function mergeDuplicates(list: Working[]): Working[] {
+  const out: Working[] = [];
+  for (const w of list) {
+    const key = (x: ReviewItem) => `${x.field}|${normalizeValue(x.field, x.value)}|${x.polarity}`;
+    const twin = out.find((o) => key(o.item) === key(w.item));
+    if (!twin) {
+      out.push(w);
+      continue;
+    }
+    const a = twin.item;
+    const b = w.item;
+    const status = minStatus(a.status, b.status);
+    if (status !== a.status) {
+      a.status = status;
+      a.reason = b.reason;
+      a.qualifier = b.qualifier;
+    }
+    a.proposedStatus = minStatus(a.proposedStatus, b.proposedStatus);
+    if (a.qualifier === "none" && b.qualifier !== "none") a.qualifier = b.qualifier;
+    a.rulesApplied = [...new Set([...a.rulesApplied, ...b.rulesApplied, "duplicate-merged"])];
+    for (const h of b.history) {
+      if (!a.history.some((x) => x.sourceStart === h.sourceStart)) a.history.push(h);
+    }
+  }
+  return out;
+}
+
+// Two different values for a single-value field (pages, deadline, budget):
+// a later explicit correction wins; otherwise both become one Unclear conflict.
+function resolveConflicts(list: Working[]): Working[] {
+  let out = [...list];
+  for (const field of SINGLE_VALUE_FIELDS) {
+    const group = out
+      .filter((w) => w.item.field === field && w.item.polarity === "include")
+      .sort((a, b) => a.order - b.order);
+    const values = new Set(group.map((w) => normalizeValue(field, w.item.value)));
+    if (group.length < 2 || values.size < 2) continue;
+
+    const last = group[group.length - 1];
+    const earlier = group.slice(0, -1);
+    const keep = last.item;
+
+    if (last.hasCorrectionMarker && !keep.rulesApplied.includes("correction-unverified")) {
+      for (const e of earlier) {
+        keep.history.push({
+          value: e.item.value,
+          quote: e.item.quote,
+          sourceStart: e.item.sourceStart,
+          sourceEnd: e.item.sourceEnd,
+          reason: "superseded",
+        });
+      }
+      keep.status = minStatus(keep.status, keep.proposedStatus);
+      if (!keep.rulesApplied.includes("correction-verified")) {
+        keep.rulesApplied.push("correction-verified");
+        if (keep.status === "Confirmed") {
+          keep.reason = `Confirmed: corrected with ${q(last.hasCorrectionMarker.text)}; earlier ${earlier
+            .map((e) => q(e.item.quote))
+            .join(", ")} replaced`;
+        }
+      }
+    } else {
+      for (const e of earlier) {
+        keep.history.push({
+          value: e.item.value,
+          quote: e.item.quote,
+          sourceStart: e.item.sourceStart,
+          sourceEnd: e.item.sourceEnd,
+          reason: "conflict",
+        });
+        keep.proposedStatus = minStatus(keep.proposedStatus, e.item.proposedStatus);
+      }
+      const describe = (w: Working) =>
+        w.item.qualifier === "tentative" ? `tentative ${q(w.item.quote)}` : q(w.item.quote);
+      const described = group.map(describe).join(" and ");
+      keep.status = "Unclear";
+      keep.qualifier = "conflict";
+      keep.rulesApplied.push("conflict");
+      keep.reason = `Unclear: ${described} disagree, with no correction word like “actually”`;
+    }
+    out = out.filter((w) => !earlier.includes(w));
+  }
+  return out;
+}
+
+// The rule the whole product rests on. Throws in tests and during development.
+export function assertNotRaised(item: ReviewItem): void {
+  if (RANK[item.status] > RANK[item.proposedStatus]) {
+    throw new Error(`Checker raised ${item.id} from ${item.proposedStatus} to ${item.status}`);
+  }
+}

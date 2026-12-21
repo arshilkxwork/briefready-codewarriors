@@ -1,0 +1,190 @@
+// Replaces names, emails, phone numbers and links with tokens before text is
+// sent to the model, and keeps a span map so every quote the model returns can
+// be mapped back to exact offsets in the original request.
+
+export type MaskKind = "PERSON" | "EMAIL" | "PHONE" | "URL";
+
+type Segment =
+  | { type: "copy"; maskStart: number; maskEnd: number; origStart: number; origEnd: number }
+  | { type: "token"; maskStart: number; maskEnd: number; origStart: number; origEnd: number; token: string };
+
+export type Masked = {
+  original: string;
+  masked: string;
+  segments: Segment[];
+  tokens: Record<string, string>; // token -> original text
+  tokenFor: Record<string, string>; // original text -> token
+};
+
+type RawSpan = { start: number; end: number; kind: MaskKind };
+
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>()]+[^\s<>().,!?;:'"]/gi;
+// 10+ digits, optionally with +, spaces, dashes, dots or brackets between them.
+const PHONE_RE = /(?<![\w])\+?\d(?:[\s().-]?\d){9,14}(?![\w])/g;
+const SELF_NAME_RE =
+  /\b(?:[Mm]y\s+name\s+is|[Tt]his\s+is|I\s+am|I'm|I’m|[Mm]era\s+naam(?:\s+hai)?)\s+([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20})?)\b/g;
+
+const NOT_A_NAME = new Set([
+  "Looking", "Planning", "Thinking", "Building", "Starting", "Opening", "Running", "Hoping",
+  "Not", "Just", "Also", "Very", "So", "The", "A", "An", "From", "Here", "Interested", "Ready",
+]);
+
+function collectSpans(text: string, extraNames: string[]): RawSpan[] {
+  const spans: RawSpan[] = [];
+  const push = (start: number, end: number, kind: MaskKind) => spans.push({ start, end, kind });
+
+  for (const m of text.matchAll(EMAIL_RE)) push(m.index!, m.index! + m[0].length, "EMAIL");
+  for (const m of text.matchAll(URL_RE)) push(m.index!, m.index! + m[0].length, "URL");
+  for (const m of text.matchAll(PHONE_RE)) push(m.index!, m.index! + m[0].length, "PHONE");
+  for (const m of text.matchAll(SELF_NAME_RE)) {
+    const name = m[1];
+    if (NOT_A_NAME.has(name.split(/\s+/)[0])) continue;
+    const start = m.index! + m[0].lastIndexOf(name);
+    push(start, start + name.length, "PERSON");
+  }
+  for (const name of extraNames) {
+    if (name.length < 2) continue;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, "gu");
+    for (const m of text.matchAll(re)) push(m.index!, m.index! + m[0].length, "PERSON");
+  }
+
+  // Keep the earliest, longest span when two overlap.
+  spans.sort((a, b) => a.start - b.start || b.end - a.end);
+  const out: RawSpan[] = [];
+  for (const s of spans) {
+    const last = out[out.length - 1];
+    if (last && s.start < last.end) continue;
+    out.push(s);
+  }
+  return out;
+}
+
+export function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// personNames: names to mask wherever they appear (thread speakers).
+export function mask(original: string, personNames: string[] = []): Masked {
+  const spans = collectSpans(original, personNames);
+  const segments: Segment[] = [];
+  const tokens: Record<string, string> = {};
+  const tokenFor: Record<string, string> = {};
+  const counters: Record<MaskKind, number> = { PERSON: 0, EMAIL: 0, PHONE: 0, URL: 0 };
+
+  let masked = "";
+  let cursor = 0;
+  for (const s of spans) {
+    if (s.start > cursor) {
+      segments.push({
+        type: "copy",
+        maskStart: masked.length,
+        maskEnd: masked.length + (s.start - cursor),
+        origStart: cursor,
+        origEnd: s.start,
+      });
+      masked += original.slice(cursor, s.start);
+    }
+    const value = original.slice(s.start, s.end);
+    const key = `${s.kind}:${value.toLowerCase()}`;
+    let token = tokenFor[key];
+    if (!token) {
+      counters[s.kind] += 1;
+      token = `[${s.kind}_${counters[s.kind]}]`;
+      tokenFor[key] = token;
+      tokens[token] = value;
+    }
+    segments.push({
+      type: "token",
+      maskStart: masked.length,
+      maskEnd: masked.length + token.length,
+      origStart: s.start,
+      origEnd: s.end,
+      token,
+    });
+    masked += token;
+    cursor = s.end;
+  }
+  if (cursor < original.length || original.length === 0) {
+    segments.push({
+      type: "copy",
+      maskStart: masked.length,
+      maskEnd: masked.length + (original.length - cursor),
+      origStart: cursor,
+      origEnd: original.length,
+    });
+    masked += original.slice(cursor);
+  }
+  return { original, masked, segments, tokens, tokenFor };
+}
+
+function segmentAt(m: Masked, maskOffset: number): Segment | null {
+  for (const seg of m.segments) {
+    if (maskOffset >= seg.maskStart && maskOffset < seg.maskEnd) return seg;
+  }
+  return null;
+}
+
+// Maps a [start, end) range in the masked text to the original text.
+// A range that cuts through a token is widened to cover the whole original value.
+export function toOriginalRange(m: Masked, maskStart: number, maskEnd: number): { start: number; end: number } | null {
+  if (maskEnd <= maskStart) return null;
+  const a = segmentAt(m, maskStart);
+  const b = segmentAt(m, maskEnd - 1);
+  if (!a || !b) return null;
+  const start = a.type === "copy" ? a.origStart + (maskStart - a.maskStart) : a.origStart;
+  const end = b.type === "copy" ? b.origStart + (maskEnd - b.maskStart) : b.origEnd;
+  return { start, end };
+}
+
+// Maps an original-text offset to the masked text (used to find speakers).
+export function toMaskedOffset(m: Masked, origOffset: number): number {
+  for (const seg of m.segments) {
+    if (origOffset >= seg.origStart && origOffset < seg.origEnd) {
+      return seg.type === "copy" ? seg.maskStart + (origOffset - seg.origStart) : seg.maskStart;
+    }
+  }
+  return m.masked.length;
+}
+
+// Puts the original values back into a string the model wrote (e.g. a value).
+export function unmaskString(m: Masked, s: string): string {
+  return s.replace(/\[(?:PERSON|EMAIL|PHONE|URL)_\d+\]/g, (t) => m.tokens[t] ?? t);
+}
+
+function normalizeForSearch(s: string): string {
+  return s.replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"');
+}
+
+// Finds a quote in the masked text. Exact match first; then a match that
+// ignores case, curly quotes and runs of whitespace. Returns the masked range.
+// Offsets already used by another item are skipped when there is another copy.
+export function locateInMasked(
+  m: Masked,
+  quote: string,
+  used: Set<number> = new Set(),
+): { start: number; end: number } | null {
+  const q = quote.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").replace(/(?:\.\.\.|…)$/, "").trim();
+  if (q.length === 0) return null;
+
+  const hits: number[] = [];
+  let i = m.masked.indexOf(q);
+  while (i !== -1) {
+    hits.push(i);
+    i = m.masked.indexOf(q, i + 1);
+  }
+  if (hits.length > 0) {
+    const start = hits.find((h) => !used.has(h)) ?? hits[0];
+    return { start, end: start + q.length };
+  }
+
+  const pattern = normalizeForSearch(q)
+    .split(/\s+/)
+    .map((w) => escapeRegExp(w).replace(/'/g, "['\u2018\u2019\u02bc]").replace(/"/g, '["\u201c\u201d]'))
+    .join("\\s+");
+  const re = new RegExp(pattern, "gi");
+  const fuzzyHits = [...m.masked.matchAll(re)];
+  if (fuzzyHits.length === 0) return null;
+  const hit = fuzzyHits.find((h) => !used.has(h.index!)) ?? fuzzyHits[0];
+  return { start: hit.index!, end: hit.index! + hit[0].length };
+}

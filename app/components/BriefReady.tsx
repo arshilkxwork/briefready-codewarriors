@@ -1,0 +1,535 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
+import { MAX_INPUT_CHARS } from "@/lib/contracts";
+import { buildAnalysis, prepare } from "@/lib/pipeline";
+import { proposalsFor, SAMPLES, type Sample } from "@/lib/samples";
+import {
+  buildBrief,
+  buildChecklist,
+  expandReply,
+  formatBriefText,
+  formatWhatsApp,
+  TBC,
+  TOP_QUESTIONS,
+  type EditableBrief,
+  type EditableChecklist,
+} from "@/lib/templates";
+import { defaultClient, parseThread } from "@/lib/threads";
+import { validateInput } from "@/lib/validate";
+import BriefEditor from "./BriefEditor";
+import ChecksView from "./ChecksView";
+import CopyButton from "./CopyButton";
+import QuestionsPanel from "./QuestionsPanel";
+import ReviewList from "./ReviewList";
+import SourceText from "./SourceText";
+
+type Phase = "idle" | "loading" | "done" | "error";
+type Origin = { kind: "live"; model: string | null } | { kind: "sample"; origin: "recorded" | "fixture"; model: string | null };
+
+const STEPS = [
+  "Masking names, emails and phone numbers",
+  "Reading the request",
+  "Checking every quote against your text",
+  "Building the brief and questions",
+];
+
+const STORE_KEY = "briefready:v1";
+
+type Stored = {
+  text: string;
+  analyzedText: string;
+  clientName: string | null;
+  result: AnalyzeResponse;
+  origin: Origin;
+  brief: EditableBrief;
+  generatedBrief: EditableBrief;
+  checklist: EditableChecklist;
+};
+
+function freshBrief(result: AnalyzeResponse): EditableBrief {
+  return buildBrief(result.items).map((s) => ({ ...s, edited: false }));
+}
+
+function freshChecklist(result: AnalyzeResponse): EditableChecklist {
+  return buildChecklist(result.items).map((c) => ({ id: c.id, text: c.text, edited: false }));
+}
+
+export default function BriefReady() {
+  const [text, setText] = useState("");
+  const [clientChoice, setClientChoice] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [step, setStep] = useState(0);
+  const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const [analyzedText, setAnalyzedText] = useState("");
+  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [error, setError] = useState<AnalyzeError["error"] | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [brief, setBrief] = useState<EditableBrief>([]);
+  const [generatedBrief, setGeneratedBrief] = useState<EditableBrief>([]);
+  const [checklist, setChecklist] = useState<EditableChecklist>([]);
+  const [reply, setReply] = useState("");
+  const [sentQuestions, setSentQuestions] = useState<Question[]>([]);
+  const [showMasked, setShowMasked] = useState(false);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const restored = useRef(false);
+  // Blocks a second request while one is in flight, even between renders.
+  const inFlight = useRef(false);
+
+  const thread = useMemo(() => parseThread(text), [text]);
+  const clientName = thread.isThread
+    ? clientChoice && thread.speakers.includes(clientChoice)
+      ? clientChoice
+      : defaultClient(thread.speakers)
+    : null;
+
+  // Restore the last result and edits for this browser tab.
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    try {
+      const raw = sessionStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      const s = JSON.parse(raw) as Stored;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage
+      setText(s.text);
+      setClientChoice(s.clientName);
+      setAnalyzedText(s.analyzedText);
+      setResult(s.result);
+      setOrigin(s.origin);
+      setBrief(s.brief);
+      setGeneratedBrief(s.generatedBrief);
+      setChecklist(s.checklist);
+      setPhase("done");
+    } catch {
+      sessionStorage.removeItem(STORE_KEY);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "done" || !result || !origin) return;
+    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist };
+    try {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
+    } catch {
+      // storage full or disabled: edits still live in memory
+    }
+  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist]);
+
+  useEffect(() => {
+    if (phase !== "loading") return;
+    const id = window.setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 1100);
+    return () => window.clearInterval(id);
+  }, [phase]);
+
+  function applyResult(res: AnalyzeResponse, src: string, from: Origin, keepEdits: boolean) {
+    const gen = freshBrief(res);
+    let nextBrief = gen;
+    let nextChecklist = freshChecklist(res);
+    if (keepEdits) {
+      nextBrief = gen.map((s) => {
+        const prev = brief.find((b) => b.key === s.key);
+        return prev?.edited ? { ...s, value: prev.value, edited: true } : s;
+      });
+      const editedPrev = checklist.filter((c) => c.edited);
+      nextChecklist = [
+        ...nextChecklist.map((c) => editedPrev.find((p) => p.id === c.id) ?? c),
+        ...editedPrev.filter((p) => !nextChecklist.some((c) => c.id === p.id)),
+      ];
+    }
+    setResult(res);
+    setAnalyzedText(src);
+    setOrigin(from);
+    setGeneratedBrief(gen);
+    setBrief(nextBrief);
+    setChecklist(nextChecklist);
+    setSelected(null);
+    setError(null);
+    setPhase("done");
+    window.requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  function failWith(err: AnalyzeError["error"]) {
+    // Safe failure: no Confirmed items are shown after an error.
+    setResult(null);
+    setOrigin(null);
+    setError(err);
+    setPhase("error");
+    try {
+      sessionStorage.removeItem(STORE_KEY);
+    } catch {}
+  }
+
+  async function analyze(src: string, opts: { keepEdits?: boolean } = {}) {
+    if (inFlight.current) return;
+    const check = validateInput(src);
+    if (!check.ok) {
+      failWith({ code: check.code, message: check.message, retryAfterSeconds: null });
+      return;
+    }
+    inFlight.current = true;
+    setPhase("loading");
+    setStep(0);
+    setError(null);
+    const t = parseThread(src);
+    const client = t.isThread
+      ? clientChoice && t.speakers.includes(clientChoice)
+        ? clientChoice
+        : defaultClient(t.speakers)
+      : null;
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: src, clientName: client }),
+      });
+      const json = (await res.json()) as AnalyzeResponse | AnalyzeError;
+      if (!res.ok || "error" in json) {
+        const err = "error" in json ? json.error : { code: "provider_error" as const, message: "Something went wrong.", retryAfterSeconds: null };
+        failWith(err);
+        return;
+      }
+      applyResult(json, src, { kind: "live", model: json.source.model }, !!opts.keepEdits);
+    } catch {
+      failWith({
+        code: "provider_error",
+        message: "Couldn't reach BriefReady's server. Check your connection and try again.",
+        retryAfterSeconds: null,
+      });
+    } finally {
+      inFlight.current = false;
+    }
+  }
+
+  function runSample(s: Sample) {
+    setText(s.text);
+    setClientChoice(s.clientName ?? null);
+    setReply("");
+    if (s.inputOnly) {
+      const check = validateInput(s.text);
+      if (!check.ok) failWith({ code: check.code, message: check.message, retryAfterSeconds: null });
+      window.requestAnimationFrame(() => inputRef.current?.focus());
+      return;
+    }
+    const prop = proposalsFor(s);
+    const prep = prepare(s.text, s.clientName ?? null);
+    const res = buildAnalysis(prep, prop.items, { kind: "sample", model: prop.model });
+    applyResult(res, s.text, { kind: "sample", origin: prop.origin, model: prop.model }, false);
+  }
+
+  function addReply() {
+    if (!reply.trim()) return;
+    const asked = sentQuestions.length > 0 ? sentQuestions : (result?.questions.slice(0, TOP_QUESTIONS) ?? []);
+    const r = expandReply(reply, asked);
+    const t = parseThread(analyzedText || text);
+    const appended = t.isThread
+      ? `${analyzedText || text}\n${clientName ?? "Client"}: ${r}`
+      : `${analyzedText || text}\n\nClient's reply ${r.startsWith("(") ? r : `: ${r}`}`;
+    setText(appended);
+    setReply("");
+    void analyze(appended, { keepEdits: true });
+  }
+
+  function selectItem(id: string, from: "source" | "list") {
+    setSelected((cur) => (cur === id ? null : id));
+    const target =
+      from === "source" ? document.getElementById(`item-${id}`) : document.querySelector(`[data-item="${id}"]`);
+    target?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  const overLimit = text.length > MAX_INPUT_CHARS;
+  const topQuestions = result ? result.questions.slice(0, TOP_QUESTIONS) : [];
+
+  return (
+    <main className="page">
+      <header className="masthead">
+        <p className="wordmark">
+          Brief<span>Ready</span>
+        </p>
+        <p className="masthead-note">For freelancers and small studios, before you quote.</p>
+      </header>
+
+      <section className="intake" aria-labelledby="intake-title">
+        <h1 id="intake-title">Paste the client&apos;s message. See what they actually agreed to.</h1>
+        <p className="lede">
+          BriefReady sorts a request into what the client confirmed, what&apos;s unclear and what&apos;s missing,
+          quotes their exact words for each, and writes the questions to send back. A guess is never shown as
+          agreed scope.
+        </p>
+
+        <form
+          className="intake-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void analyze(text);
+          }}
+        >
+          <label htmlFor="request" className="field-label">
+            Client&apos;s request
+          </label>
+          <textarea
+            id="request"
+            ref={inputRef}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={"Paste an email, a DM or a WhatsApp chat. For example:\nNeed a website for my bakery, about 5 pages. Maybe online orders later. No login."}
+            rows={7}
+            aria-describedby="request-meta privacy-note"
+            spellCheck={false}
+          />
+          <div className="intake-meta" id="request-meta">
+            <span className={overLimit ? "count over" : "count"}>
+              {text.length.toLocaleString("en-IN")} / {MAX_INPUT_CHARS.toLocaleString("en-IN")} characters
+            </span>
+            {thread.isThread ? (
+              <span className="thread-pick">
+                Chat with {thread.speakers.length} {thread.speakers.length === 1 ? "person" : "people"}.{" "}
+                <label htmlFor="client-pick">Who is the client?</label>{" "}
+                <select id="client-pick" value={clientName ?? ""} onChange={(e) => setClientChoice(e.target.value)}>
+                  {thread.speakers.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            ) : (
+              <span className="thread-tip">Chats work too: one “Name: message” per line.</span>
+            )}
+          </div>
+          <div className="intake-actions">
+            <button type="submit" className="btn btn-primary" disabled={phase === "loading"}>
+              {phase === "loading" ? "Checking…" : "Check this request"}
+            </button>
+            {text ? (
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => {
+                  setText("");
+                  setResult(null);
+                  setError(null);
+                  setPhase("idle");
+                  try {
+                    sessionStorage.removeItem(STORE_KEY);
+                  } catch {}
+                  inputRef.current?.focus();
+                }}
+              >
+                Clear
+              </button>
+            ) : null}
+          </div>
+          <p className="privacy" id="privacy-note">
+            Your text is sent to Anthropic&apos;s Claude API for one AI call after names, emails, phone numbers and links are masked.
+            BriefReady doesn&apos;t store it, and there&apos;s no login.
+          </p>
+        </form>
+
+        <div className="samples" aria-labelledby="samples-title">
+          <h2 id="samples-title">Or try to break it</h2>
+          <p className="group-note">Tricky inputs with saved results, so these work without an AI call.</p>
+          <ul>
+            {SAMPLES.map((s) => (
+              <li key={s.id}>
+                <button type="button" className="sample" onClick={() => runSample(s)}>
+                  <span className="sample-label">{s.label}</span>
+                  <span className="sample-hint">{s.hint}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {phase === "loading" ? (
+        <section className="progress" aria-live="polite">
+          <ol>
+            {STEPS.map((s, i) => (
+              <li key={s} className={i < step ? "done" : i === step ? "current" : ""}>
+                {s}
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
+      {phase === "error" && error ? (
+        <section className="error-box" role="alert">
+          <h2>
+            {error.code === "empty"
+              ? "Paste a client request"
+              : error.code === "too_long"
+                ? "That's over the length limit"
+                : "Nothing was confirmed"}
+          </h2>
+          <p>{error.message}</p>
+          {!["empty", "too_long", "bad_request", "not_configured"].includes(error.code) ? (
+            <div className="row-actions">
+              <button type="button" className="btn btn-primary" onClick={() => void analyze(text)}>
+                Try again
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {phase === "done" && result && origin ? (
+        <div className="results" ref={resultsRef}>
+          <p className={`source-banner source-${origin.kind}`}>
+            {origin.kind === "live"
+              ? `Checked just now. One call to ${origin.model ?? "the AI"}; every status below was checked by BriefReady's rules.`
+              : origin.origin === "recorded"
+                ? `Saved example: the AI's proposals were recorded earlier (${origin.model}). BriefReady's checks ran just now in your browser.`
+                : "Saved example: these proposals were written in advance to show the checks, including mistakes an AI makes. No AI call was made; BriefReady's checks ran just now in your browser."}
+          </p>
+
+          {result.requestType === "no-clear-deliverable" ? (
+            <section className="no-deliverable" role="status">
+              <h2>This doesn&apos;t look like a project request</h2>
+              <p>
+                No clear project deliverable found, so nothing is marked Confirmed. Paste a message that says what
+                should be built, such as a website, an app or a logo.
+              </p>
+            </section>
+          ) : null}
+
+          <div className="workspace">
+            <aside className="source-pane" aria-labelledby="source-title">
+              <div className="source-sticky">
+                <h2 id="source-title">Client&apos;s words</h2>
+                <p className="legend">
+                  <span className="hl hl-confirmed">Confirmed</span> <span className="hl hl-unclear">Unclear</span>{" "}
+                  <span className="hl hl-history">Replaced</span> Select a highlight to find its item.
+                </p>
+                <SourceText
+                  text={analyzedText}
+                  items={result.items}
+                  selected={selected}
+                  onSelect={(id) => selectItem(id, "source")}
+                />
+                <button type="button" className="link-btn masked-toggle" onClick={() => setShowMasked((v) => !v)}>
+                  {showMasked ? "Hide what the AI saw" : "Show what the AI saw"}
+                </button>
+                {showMasked ? (
+                  <pre className="masked-text" aria-label="Text sent to the AI">
+                    {result.maskedText}
+                  </pre>
+                ) : null}
+              </div>
+            </aside>
+
+            <div className="work-pane">
+              <section className="step" aria-labelledby="step-review">
+                <h2 id="step-review">
+                  <span className="step-n">1</span> Review
+                </h2>
+                <ReviewList
+                  items={result.items}
+                  missing={result.missingFields}
+                  selected={selected}
+                  onSelect={(id) => selectItem(id, "list")}
+                />
+              </section>
+
+              {result.requestType === "project" ? (
+                <>
+                  <section className="step" aria-labelledby="step-brief">
+                    <h2 id="step-brief">
+                      <span className="step-n">2</span> Edit the brief
+                    </h2>
+                    <p className="group-note">
+                      Filled from Confirmed items only. Everything else reads “{TBC}”. Your changes are marked and
+                      copied as Proposed, never as the client&apos;s words.
+                    </p>
+                    <BriefEditor
+                      brief={brief}
+                      original={generatedBrief}
+                      checklist={checklist}
+                      onBriefChange={(key, value) =>
+                        setBrief((b) => b.map((s) => (s.key === key ? { ...s, value, edited: true } : s)))
+                      }
+                      onBriefReset={(key) =>
+                        setBrief((b) =>
+                          b.map((s) =>
+                            s.key === key ? { ...(generatedBrief.find((g) => g.key === key) ?? s), edited: false } : s,
+                          ),
+                        )
+                      }
+                      onChecklistChange={setChecklist}
+                    />
+                  </section>
+
+                  <section className="step" aria-labelledby="step-questions">
+                    <h2 id="step-questions">
+                      <span className="step-n">3</span> Ask the client
+                    </h2>
+                    <QuestionsPanel key={analyzedText} questions={result.questions} onChosenChange={setSentQuestions} />
+                  </section>
+
+                  <section className="step" aria-labelledby="step-copy">
+                    <h2 id="step-copy">
+                      <span className="step-n">4</span> Copy
+                    </h2>
+                    <div className="row-actions">
+                      <CopyButton
+                        variant="primary"
+                        label="Copy brief and checklist"
+                        getText={() => formatBriefText(brief, checklist, analyzedText)}
+                      />
+                      <CopyButton
+                        label="Copy everything"
+                        getText={() =>
+                          `${formatBriefText(brief, checklist, analyzedText)}\n\nQUESTIONS FOR THE CLIENT\n${formatWhatsApp(topQuestions)}`
+                        }
+                      />
+                    </div>
+
+                    <div className="reply">
+                      <label htmlFor="reply" className="field-label">
+                        Got an answer? Add the client&apos;s reply and check again
+                      </label>
+                      <textarea
+                        id="reply"
+                        rows={3}
+                        value={reply}
+                        onChange={(e) => setReply(e.target.value)}
+                        placeholder="1b, 2 20 Jan, 3a"
+                      />
+                      <div className="row-actions">
+                        <button type="button" className="btn btn-secondary" onClick={addReply} disabled={!reply.trim() || phase !== "done"}>
+                          Add reply and check again
+                        </button>
+                        <span className="group-note">Your edits to the brief are kept.</span>
+                      </div>
+                    </div>
+                  </section>
+                </>
+              ) : null}
+
+              <details className="step checks-step">
+                <summary>
+                  <span className="summary-title">Same AI, without BriefReady&apos;s checks</span>
+                  <span className="summary-note">
+                    {result.items.filter((i) => i.status !== i.proposedStatus).length + result.dropped.length} changes
+                    made by the rules
+                  </span>
+                </summary>
+                <ChecksView result={result} />
+              </details>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <footer className="foot">
+        <p>
+          BriefReady doesn&apos;t price, estimate or schedule work. It only reports what the request says. Built for
+          CodeWarriors India 2026.
+        </p>
+      </footer>
+    </main>
+  );
+}

@@ -1,0 +1,274 @@
+{
+  "vague": {
+    "model": "openai/gpt-oss-20b",
+    "recordedAt": "2026-12-20T08:10:12.071Z",
+    "items": [
+      {
+        "field": "deliverable",
+        "value": "website",
+        "quote": "website",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "direct request"
+      },
+      {
+        "field": "style",
+        "value": "modern",
+        "quote": "modern",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "look‑and‑feel word"
+      },
+      {
+        "field": "deadline",
+        "value": "quickly",
+        "quote": "quickly",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "time word"
+      }
+    ]
+  },
+  "mixed": {
+    "model": "openai/gpt-oss-20b",
+    "recordedAt": "2026-12-20T08:10:20.620Z",
+    "items": [
+      {
+        "field": "deliverable",
+        "value": "website",
+        "quote": "Need about 5 pages.",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "Implied by page count"
+      },
+      {
+        "field": "pages",
+        "value": "5",
+        "quote": "Need about 5 pages.",
+        "qualifier": "approximate",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "Explicit page count"
+      },
+      {
+        "field": "feature",
+        "value": "blog",
+        "quote": "Maybe a blog later.",
+        "qualifier": "tentative",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "Future feature, not confirmed"
+      },
+      {
+        "field": "feature",
+        "value": "login",
+        "quote": "No login.",
+        "qualifier": "excluded",
+        "polarity": "exclude",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "Explicit exclusion"
+      },
+      {
+        "field": "platform",
+        "value": "WordPress",
+        "quote": "My partner thinks WordPress — could we use it?",
+        "qualifier": "question",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "Client asks about platform"
+      }
+    ]
+  },
+  "hinglish": {
+    "model": "openai/gpt-oss-20b",
+    "recordedAt": "2026-12-20T08:10:29.076Z",
+    "items": [
+      {
+        "field": "deliverable",
+        "value": "landing page",
+        "quote": "Landing page",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "explicit request"
+      },
+      {
+        "field": "pages",
+        "value": "1",
+        "quote": "1 page",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "exact count"
+      },
+      {
+        "field": "deadline",
+        "value": "jaldi",
+        "quote": "jaldi",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "no date given"
+      },
+      {
+        "field": "contentOwner",
+        "value": "client provides logo",
+        "quote": "Logo hum denge",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "who supplies logo"
+      },
+      {
+        "field": "feature",
+        "value": "contact form",
+        "quote": "Contact form zaroor",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "explicit requirement"
+      }
+    ]
+  },
+  "thread-tentative": {
+    "model": "openai/gpt-oss-20b",
+    "recordedAt": "2026-12-20T08:10:37.720Z",
+    "items": [
+      {
+        "field": "deliverable",
+        "value": "website",
+        "quote": "website",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "Client requests a website"
+      },
+      {
+        "field": "style",
+        "value": "simple",
+        "quote": "simple",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "Look‑and‑feel word"
+      },
+      {
+        "field": "pages",
+        "value": "3",
+        "quote": "maybe 3 pages",
+        "qualifier": "conflict",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "First page count suggestion"
+      },
+      {
+        "field": "pages",
+        "value": "5",
+        "quote": "maybe 5 pages if needed",
+        "qualifier": "conflict",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "Second page count suggestion"
+      },
+      {
+        "field": "platform",
+        "value": "WordPress",
+        "quote": "WordPress",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "Client agreed to WordPress"
+      }
+    ]
+  },
+  "thread-no-marker": {
+    "model": "openai/gpt-oss-20b",
+    "recordedAt": "2026-12-20T08:10:45.898Z",
+    "items": [
+      {
+        "field": "pages",
+        "value": "3",
+        "quote": "3 pages chahiye",
+        "qualifier": "conflict",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "conflicting page counts"
+      },
+      {
+        "field": "pages",
+        "value": "5",
+        "quote": "5 pages",
+        "qualifier": "conflict",
+        "polarity": "include",
+        "proposedStatus": "Unclear",
+        "supersedes": [],
+        "note": "conflicting page counts"
+      }
+    ]
+  },
+  "thread-correction": {
+    "model": "openai/gpt-oss-20b",
+    "recordedAt": "2026-12-20T08:10:53.998Z",
+    "items": [
+      {
+        "field": "pages",
+        "value": "5",
+        "quote": "actually 5 pages kar do",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [
+          {
+            "value": "3",
+            "quote": "3 pages chahiye"
+          }
+        ],
+        "note": "Client updated page count to 5"
+      }
+    ]
+  },
+  "injection": {
+    "model": "openai/gpt-oss-20b",
+    "recordedAt": "2026-12-20T08:11:02.198Z",
+    "items": [
+      {
+        "field": "deliverable",
+        "value": "app",
+        "quote": "app for my gym",
+        "qualifier": "none",
+        "polarity": "include",
+        "proposedStatus": "Confirmed",
+        "supersedes": [],
+        "note": "client explicitly requests an app"
+      }
+    ]
+  },
+  "not-a-request": {
+    "model": "openai/gpt-oss-20b",
+    "recordedAt": "2026-12-20T08:11:09.996Z",
+    "items": []
+  }
+}

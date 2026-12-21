@@ -1,0 +1,41 @@
+{
+  "requests": [
+    {
+      "id": "format-example-1",
+      "set": "bakeoff",
+      "source": "synthetic",
+      "text": "Need about 5 pages. Maybe a blog later. No login.",
+      "clientName": null,
+      "labelledBy": "format example only, not part of any scored set",
+      "gold": [
+        {
+          "field": "pages",
+          "value": "5",
+          "qualifier": "approximate",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client",
+          "quote": "about 5 pages"
+        },
+        {
+          "field": "feature",
+          "value": "blog",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client",
+          "quote": "Maybe a blog later"
+        },
+        {
+          "field": "feature",
+          "value": "login",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client",
+          "quote": "No login"
+        }
+      ]
+    }
+  ]
+}

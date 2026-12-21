@@ -1,0 +1,76 @@
+import { z } from "zod";
+import { FIELDS, QUALIFIERS } from "./contracts";
+
+// What the model is allowed to return. Everything is required and objects
+// allow no extra keys; an empty array stands in for "none".
+export const ProposalSchema = z
+  .object({
+    field: z.enum(FIELDS),
+    value: z.string().max(200),
+    quote: z.string().max(600),
+    qualifier: z.enum(QUALIFIERS),
+    polarity: z.enum(["include", "exclude"]),
+    proposedStatus: z.enum(["Confirmed", "Unclear"]),
+    supersedes: z
+      .array(z.object({ value: z.string().max(200), quote: z.string().max(600) }).strict())
+      .max(5),
+    note: z.string().max(300),
+  })
+  .strict();
+
+export const ModelOutputSchema = z
+  .object({
+    items: z.array(ProposalSchema).max(40),
+  })
+  .strict();
+
+export type Proposal = z.infer<typeof ProposalSchema>;
+export type ModelOutput = z.infer<typeof ModelOutputSchema>;
+
+// The same shape as a JSON Schema for the Claude API's structured outputs.
+// Kept by hand so it stays inside the strict-mode subset.
+export const MODEL_OUTPUT_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["items"],
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "field",
+          "value",
+          "quote",
+          "qualifier",
+          "polarity",
+          "proposedStatus",
+          "supersedes",
+          "note",
+        ],
+        properties: {
+          field: { type: "string", enum: [...FIELDS] },
+          value: { type: "string" },
+          quote: { type: "string" },
+          qualifier: { type: "string", enum: [...QUALIFIERS] },
+          polarity: { type: "string", enum: ["include", "exclude"] },
+          proposedStatus: { type: "string", enum: ["Confirmed", "Unclear"] },
+          supersedes: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["value", "quote"],
+              properties: {
+                value: { type: "string" },
+                quote: { type: "string" },
+              },
+            },
+          },
+          note: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
