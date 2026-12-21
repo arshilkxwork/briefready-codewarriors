@@ -1,147 +1,198 @@
+<div align="center">
+
 # BriefReady
 
-Paste a vague client request and get a draft brief that keeps what the client's words actually commit to.
+### From a vague client message to a brief you can actually trust.
 
-BriefReady sorts the request into **Confirmed**, **Unclear** and **Missing** items, quotes the client's exact words for each one, builds a brief and deliverables checklist from Confirmed items only, and writes the questions to send back. You can edit the brief and copy everything out.
+[![Live prototype](https://img.shields.io/badge/Live%20prototype-Try%20BriefReady-2563EB?style=for-the-badge)](https://briefready-lyart-nine.vercel.app/)
 
-Live app: https://briefready-lyart-nine.vercel.app
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Vitest](https://img.shields.io/badge/Tests-Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white) ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=flat-square&logo=vercel)
 
-AI tools used to build this project are listed under [Disclosures](#disclosures).
+**CodeWarriors Hackathon · Round 2**
 
-## What it catches
+[Try the demo](https://briefready-lyart-nine.vercel.app/) · [How it works](#how-it-works) · [Run locally](#run-locally) · [AI disclosure](#ai-usage-disclosure)
 
-| Client's words | BriefReady says |
-|---|---|
-| "Need about 5 pages." | Confirmed, approximate: about 5 pages |
-| "Maybe a blog later." | Unclear: tentative ("Maybe") |
-| "No login." | Confirmed, excluded: no login |
-| "My partner thinks WordPress." | Unclear: someone else's opinion |
-| "Could we use WordPress?" | Unclear: a question, not a decision |
-| "3 pages chahiye" … "5 pages" | Unclear: the two values conflict, both quotes shown |
-| "3 pages chahiye" … "actually 5 pages kar do" | Confirmed: 5 pages, with "3 pages" kept as replaced history |
+</div>
+
+---
+
+## The problem
+
+Freelancers and small development teams often receive project requests through WhatsApp, email or informal conversations. A message may contain genuine commitments, tentative ideas, conflicting decisions and important details that were never discussed. Treating all of those as confirmed requirements can lead to scope creep, rework and misunderstandings.
+
+BriefReady helps turn that conversation into an editable brief. Every proposed requirement is checked against the source text before it can appear as confirmed.
+
+## What you get
+
+| 🟢 Confirmed | 🟡 Unclear | ⚪ Missing |
+| :--- | :--- | :--- |
+| A requirement supported by the client's words, with its exact quote. | A tentative idea, disagreement, question or unresolved decision. | A detail that still needs to be established. |
+
+### See the difference
+
+> **Client:** We need a website with about 5 pages, maybe a blog later. No login.
+
+| Evidence | Checked interpretation |
+| --- | --- |
+| “a website” | 🟢 Confirmed: website |
+| “about 5 pages” | 🟢 Confirmed: approximately 5 pages |
+| “maybe a blog later” | 🟡 Unclear: blog is tentative |
+| “No login” | 🟢 Confirmed exclusion: login |
+| No deadline supplied | ⚪ To be confirmed |
+
+The generated brief and deliverables list use only Confirmed items. The remaining decisions become questions to send back to the client.
 
 ## How it works
 
+```mermaid
+flowchart TD
+    A[Paste client request or chat] --> B[Mask identifiable information]
+    B --> C[Claude API: structured proposals]
+    C --> D{Deterministic evidence checker}
+    A --> D
+    D --> E[Confirmed requirements]
+    D --> F[Unclear decisions]
+    D --> G[Missing fields]
+    E --> H[Editable brief and checklist]
+    F --> I[Client questions]
+    G --> I
+    H --> J[Review and copy]
+    I --> J
+    J -->|Client reply| A
 ```
-Paste → Masking (code) → One Claude API call (structured JSON) → Checker (code) → Missing list (code) → Templates (code) → Review screen
-```
 
-The model only **proposes** items and statuses. The checker then verifies each proposal against the original text, and it can **lower a status but never raise it**:
+> [!IMPORTANT]
+> The model proposes statuses. The checker can **lower a status, never raise it**. It cannot make an uncertain or unsupported proposal confirmed.
 
-- The quote must exist in the request. Quotes and highlight offsets always refer to the original, unmasked text.
-- Numbers in the value must appear in the quote, and for deliverables, features and platforms the value's words must too.
-- Trigger words in the surrounding clause lower an item to Unclear: tentative ("maybe", "shayad", "later"), questions about an option, someone else's opinion, and vague timing ("quickly", "jaldi").
-- "No", "without" and "nahi chahiye" must agree with the proposed polarity. "About" and "lagbhag" keep a value approximate.
-- A correction is kept only if a correction marker ("actually", "make it", "change to", "nahi, … kar do") is in the quote. Otherwise the item becomes an Unclear conflict that shows both quotes.
-- In a chat thread, a builder's suggestion is Confirmed only when the selected client's very next message is a clear "yes".
-- Text that tries to instruct the AI ("ignore all instructions…") can't become a requirement.
-- If nothing names what's being built, nothing is Confirmed.
+The TypeScript checker verifies that each quote exists in the original request and that claimed values are supported. It checks number and word matches, tentative language in English and Hinglish, exclusion polarity, approximation, third-party opinions, correction markers, conflicts and speaker identity. It rejects text that tries to instruct the model and prevents confirmation when no deliverable has been identified. `assertNotRaised` checks the status invariant.
 
-`assertNotRaised` checks the last rule on every item, and every test checks it too.
+A fixed missing-field pass looks for the deliverable, page count, features, deadline, content owner, definition of done and budget. Templates then produce a brief, checklist and prioritized client questions.
 
-The Missing list is plain code: a fixed list of deliverable, pages, features, deadline, content owner, definition of done and budget. A field is Missing when no Confirmed item settles it.
+### Cases the checker is designed to catch
+
+| Client's words | Interpretation |
+| --- | --- |
+| My partner thinks WordPress. | Unclear: another person's opinion |
+| Could we use WordPress? | Unclear: an option, not a decision |
+| 3 pages chahiye → 5 pages | Unclear: conflicting values |
+| 3 pages chahiye → actually 5 pages kar do | Confirmed: 5 pages; previous value retained as history |
+| Need it jaldi. | Unclear: no specific deadline |
 
 ## Features
 
-- Paste → review → edit → copy, with no login.
-- The original request shown beside the review, with every quote highlighted. Selecting a highlight finds its item, and the other way round.
-- A "Why?" reason on every label, naming the words that decided it.
-- A brief and checklist built from Confirmed items only. Every other field reads "To be confirmed". Your edits are marked "Edited by you" and copied as "Proposed".
-- Client questions: one per Unclear or Missing decision, in a fixed priority order, top five first. They come either as one-reply closed choices with a "Reply like: 1a, 2 20 Jan" hint and a WhatsApp-ready copy, or as open questions.
-- Chat threads: paste "Name: message" lines, WhatsApp exports included, and pick which person is the client.
-- Add the client's reply and check again. Your edits are kept for the browser session.
-- "Same AI, without BriefReady's checks": the model's raw proposals beside the checked result, from the same call.
-- "Show what the AI saw": the masked text that was sent.
-- "Try to break it" samples that run without an AI call.
-- Safe failure: if the AI call fails, times out or returns invalid JSON, nothing is shown as Confirmed, only the error and a retry.
+- **Evidence-linked review:** select a requirement to highlight its exact quote in the original request, or select a highlight to find the corresponding item. Each item explains its status.
+- **Editable deliverables:** copy a brief and checklist built from confirmed requirements. Unsettled fields read “To be confirmed”; user edits are marked as proposed.
+- **Conversation support:** paste speaker-labelled chats, including WhatsApp exports, choose the client and add their follow-up reply. A builder's suggestion needs clear client acceptance.
+- **One-reply questions:** prioritized closed-choice questions (where suitable), open questions, reply-format hints and WhatsApp-ready copying.
+- **Transparent processing:** compare raw model proposals with checked results and inspect the masked text sent to the provider.
+- **Try to break it:** saved example analyses demonstrate tricky cases without making an API call.
+- **Safe failure:** invalid output, model errors or timeouts return a retry message instead of unsupported confirmations.
 
-## Privacy
+## Technology stack
 
-Before the one model call, names, emails, phone numbers and links are replaced with tokens such as `[PERSON_1]`. Only the masked text is sent to Anthropic's Claude API. Request text is not logged, cached or stored on BriefReady's server. The app keeps your last result in your own browser's session storage so a reload doesn't lose your edits.
+| Layer | Technology |
+| --- | --- |
+| Application | Next.js 16, React, TypeScript |
+| Model | Claude API, structured JSON output |
+| Verification | Deterministic TypeScript rules, schemas and templates |
+| Testing | Vitest and offline evaluation scripts |
+| Deployment | Vercel |
 
-On the Claude API, prompts and outputs are never used for model training without permission, and with structured outputs only the JSON schema is cached (up to 24 hours), not the prompts or replies. Claude Opus 5.5 is not one of the models that require 30-day retention. Zero data retention is arranged through Anthropic's sales team. See [API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention).
+## Run locally
 
-## Security
-
-There's no login, no user accounts and no database, so there are no passwords to store or per-user permissions to enforce. What the app does protect:
-
-- **The Anthropic API key** lives only in server environment variables (`.env.local` locally, Vercel's settings in production). It is never sent to the browser, and every `.env*` file except `.env.example` is git-ignored.
-- **`POST /api/analyze`** accepts only same-origin `application/json` requests up to the 10,000-character limit. It allows 5 requests per IP per minute and 20 per minute per server instance, and only requests that would reach the model are counted. These counts live in memory per instance, so add the Vercel Firewall rule (5 per IP per minute on this route) for a limit that holds across instances.
-- **Headers:** Content-Security-Policy (same-origin scripts, styles, fonts and connections, no framing), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and HSTS in production. `X-Powered-By` is off, and production browser source maps are off.
-- **Output:** all text, including the client's request, is rendered as text by React. No HTML from the request or the model is ever inserted into the page.
-- **Logs:** request text is never logged. Provider errors log only their type and code.
-- **Labelled evaluation data** (`eval/requests*.json`, except the example) is git-ignored.
-
-## Run it locally
-
-Requires Node 20.9 or later.
+Requires **Node.js 20.9+**.
 
 ```bash
 npm install
-cp .env.example .env.local   # then add your ANTHROPIC_API_KEY (or run `ant auth login` instead)
+cp .env.example .env.local
+# Add your API key privately to .env.local
 npm run dev
 ```
 
-Without a key, the samples still work and live analysis shows a "not set up" message.
+Open [localhost:3000](http://localhost:3000). Saved samples work without a key; live analysis needs a configured provider.
 
-| Variable | Meaning |
-|---|---|
-| `ANTHROPIC_API_KEY` | Claude API key from the Claude Console. Set it in Vercel's environment settings, never in the repo. Locally you can instead sign in with `ant auth login`. |
-| `BRIEFREADY_MODEL` | Optional. Defaults to `claude-opus-5-5`. |
-| `BRIEFREADY_EFFORT` | Optional. `low` (default), `medium`, `high`, `xhigh` or `max`. Higher is slower and costs more. |
+| Environment variable | Purpose |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Server-side API key; never commit a real key. Local authentication via `ant auth login` is also supported. |
+| `BRIEFREADY_MODEL` | Optional model override; defaults to `claude-opus-5-5`. |
+| `BRIEFREADY_EFFORT` | Optional: `low` (default), `medium`, `high`, `xhigh` or `max`. |
+
+For Vercel, set the key in the project's environment settings rather than committing it to GitHub.
 
 ## Tests and evaluation
 
 ```bash
-npm test                     # checker, scoring and model-call tests
+npm test
 npm run eval:locate -- eval/requests.json
 npm run eval -- --set holdout
-npm run samples:record       # replace hand-written sample proposals with real model output
+npm run samples:record
 ```
 
-- `eval/checker.test.ts` covers the checker's boundaries: approximate values, exclusions, tentative English and Hinglish, opinions, questions, direct requests, client selection and acceptance, verified and unverified corrections, conflicts, bad quotes, mismatched numbers, duplicates, prompt injection, requests with no deliverable, masking offsets and the input length limit.
-- `eval/run.ts` scores four baselines against the same gold labels: BriefReady (checked), the same call's raw proposals, a single-prompt baseline (one extra call), and code-only "everything Missing". Real and synthetic requests are reported separately. Calls are spaced to at most 8 a minute.
-- Labelling rules are in [eval/LABELING_GUIDE.md](eval/LABELING_GUIDE.md). Labelled data lives in `eval/requests.json`, which is git-ignored. See `eval/requests.example.json` for the format.
+Tests cover approximate values, exclusions, tentative English and Hinglish, opinions, questions, direct requests, client acceptance, corrections, conflicting requirements, invalid quotes, mismatched numbers, duplicates, prompt injection, missing deliverables, masking offsets and input limits.
 
-Until `npm run samples:record` is run, the sample buttons use hand-written proposals, and the app says so on screen.
+The evaluation runner compares four approaches using the same labelled requests:
 
-## Project layout
+| Approach | What is measured |
+| --- | --- |
+| BriefReady | Checked output |
+| Raw proposals | The same model response before checks |
+| Single prompt | A separate model call without the checker |
+| Code-only baseline | Everything marked Missing |
 
-| Path | Does |
-|---|---|
-| `app/page.tsx`, `app/components/*` | All screens |
-| `app/api/analyze/route.ts` | Receives the paste, runs the pipeline, returns the result |
-| `lib/contracts.ts` | Shared API response type |
-| `lib/mask.ts` | Masking with a span map back to original offsets |
-| `lib/model.ts`, `lib/prompt.ts`, `lib/schema.ts` | The Claude API call, prompts and the JSON schema |
-| `lib/checker.ts`, `lib/triggers.ts` | Status rules, correction-marker checks, trigger words, "Why?" reasons |
-| `lib/threads.ts` | "Name: message" parsing and the client-acceptance rule |
-| `lib/missing.ts`, `lib/templates.ts` | The fixed Missing list; brief, checklist and question templates |
-| `lib/pipeline.ts` | Wires masking, checker, Missing and templates together |
-| `lib/samples.ts` | The "Try to break it" samples |
-| `eval/*` | Tests, scoring, quote locating, the evaluation runner |
+Real and synthetic requests are reported separately. Calls are spaced to at most eight per minute. See the [labelling guide](eval/LABELING_GUIDE.md) and [example data format](eval/requests.example.json). Private labelled requests are git-ignored. Saved samples use recorded model output where available; the app labels hand-written fallback proposals.
 
-## Not built
+## Privacy and security
 
-Login, a database or history, PDF export, a chatbot, voice input, integrations. BriefReady doesn't price, estimate or schedule work.
+- Names, email addresses, phone numbers and links are masked before analysis, with quotes and offsets mapped back to the original source. Masking is not a guarantee of full anonymization.
+- BriefReady does not log, cache or store raw request text on its server. The latest result and edits remain in the browser's session storage.
+- The model provider has its own [data retention policy](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention); zero data retention is not assumed. Use consented, redacted requests for evaluation.
+- Keys are server-side only. All `.env*` files except the empty `.env.example` template are ignored, as is private evaluation data.
+- `POST /api/analyze` accepts same-origin JSON requests with a 10,000-character limit. In-memory limits of five requests per IP per minute and twenty per instance protect model calls; a Vercel Firewall rule is needed for instance-independent limits.
+- Production headers include CSP, HSTS, frame and MIME protections, referrer and permissions policies. React renders request and model content as text rather than injecting HTML. Provider error logs contain only type and code.
+- No accounts, database or admin interface are provided.
 
-## Disclosures
+## Repository structure
+
+| Path | Responsibility |
+| --- | --- |
+| `app/page.tsx`, `app/components/` | User interface |
+| `app/api/analyze/route.ts` | Analysis endpoint |
+| `lib/contracts.ts` | Shared API types |
+| `lib/mask.ts` | Masking and source-offset mapping |
+| `lib/model.ts`, `lib/prompt.ts`, `lib/schema.ts` | Model integration and structured output |
+| `lib/checker.ts`, `lib/triggers.ts` | Evidence and status verification |
+| `lib/threads.ts` | Speaker parsing and client acceptance |
+| `lib/missing.ts`, `lib/templates.ts` | Missing fields, brief and questions |
+| `lib/pipeline.ts`, `lib/samples.ts` | Processing pipeline and examples |
+| `eval/` | Tests, labelling and evaluation |
+
+## Scope and limitations
+
+BriefReady is a review aid, not an agreement or a substitute for client approval. It does not estimate prices, schedule work or guarantee that every requirement is identified. Accounts, persistent history, PDF export, voice input and external integrations are outside this prototype's scope.
+
+## AI usage disclosure
 
 ### Large Language Models usage disclosure
 
 - [ ] We did **not** use an LLM or AI tool to build this project.
 - [x] We used an LLM / AI agent, details below:
-  - **Agent / tool name and version:** Claude Code (`claude-opus-5-5`)
-  - **How it was used:** agentic: planning, implementation, tests, browser checks, security review, deployment and documentation
-  - **We have reviewed and take full responsibility for all AI-generated code in this repository.**
+  - **Agent / tool name and version:** Claude Code (`claude-opus-5-5`); ChatGPT (documentation refinement).
+  - **How it was used:** agentic planning, implementation, tests, browser checks, security review, deployment and documentation.
+  - **Team responsibility:** the project team is responsible for reviewing the AI-assisted work and for the submitted repository.
 
 ### AI inside the product
 
-BriefReady itself calls a model at runtime. This is part of the product, separate from the tools used to build it.
+- **Live analysis:** Claude API (`claude-opus-5-5`), one model call per analysis before deterministic checks.
+- **Saved samples:** `lib/samples.recorded.json` contains outputs recorded using `openai/gpt-oss-20b` via Groq before the switch to Claude.
 
-- **Live analysis:** the Claude API (`claude-opus-5-5`), one call per check (see [How it works](#how-it-works)).
-- **Saved sample results** (`lib/samples.recorded.json`): recorded from `openai/gpt-oss-20b` through Groq, the provider used before the switch to Claude.
+The project started from `create-next-app`; open-source dependencies are listed in `package.json`.
 
-### Starter template and libraries
+---
 
-Started from `create-next-app` (Next.js 16, TypeScript). Open-source libraries are listed in `package.json`.
+<div align="center">
+
+**BriefReady · Built for CodeWarriors**
+
+[Open the prototype](https://briefready-lyart-nine.vercel.app/)
+
+</div>
