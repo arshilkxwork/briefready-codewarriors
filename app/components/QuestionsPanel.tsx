@@ -5,7 +5,7 @@ import type { Question } from "@/lib/contracts";
 import { formatOpenQuestions, formatWhatsApp, replyHint, TOP_QUESTIONS } from "@/lib/templates";
 import CopyButton from "./CopyButton";
 
-const LETTERS = "abcdefghij";
+const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
 export default function QuestionsPanel({
   questions,
@@ -21,7 +21,7 @@ export default function QuestionsPanel({
   const top = questions.slice(0, TOP_QUESTIONS);
   const more = questions.slice(TOP_QUESTIONS);
   const chosen = [...top, ...more.filter((q) => extra.includes(q.id))];
-  const chosenKey = chosen.map((q) => q.id).join(",");
+  const chosenKey = JSON.stringify(chosen);
   useEffect(() => {
     onChosenChange?.(chosen);
     // chosenKey captures every change to the list
@@ -34,11 +34,10 @@ export default function QuestionsPanel({
 
   return (
     <div className="questions">
-      <div className="segmented" role="radiogroup" aria-label="Question style">
+      <div className="segmented" role="group" aria-label="Question style">
         <button
           type="button"
-          role="radio"
-          aria-checked={mode === "choices"}
+          aria-pressed={mode === "choices"}
           className={mode === "choices" ? "on" : ""}
           onClick={() => setMode("choices")}
         >
@@ -46,8 +45,7 @@ export default function QuestionsPanel({
         </button>
         <button
           type="button"
-          role="radio"
-          aria-checked={mode === "open"}
+          aria-pressed={mode === "open"}
           className={mode === "open" ? "on" : ""}
           onClick={() => setMode("open")}
         >
@@ -71,7 +69,7 @@ export default function QuestionsPanel({
                     <b>{LETTERS[i]})</b> {o}
                   </span>
                 ))}
-                {q.allowsFreeText ? <span className="opt opt-free">or their own answer</span> : null}
+                {q.allowsFreeText ? <span className="opt opt-free">{q.field === "deadline" ? "or ____ (date)" : "or ____ (your answer)"}</span> : null}
               </p>
             ) : null}
           </li>

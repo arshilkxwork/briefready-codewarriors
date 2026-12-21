@@ -17,6 +17,9 @@ import {
   type EditableChecklist,
 } from "@/lib/templates";
 import { defaultClient, parseThread } from "@/lib/threads";
+import { readAnalysis } from "@/lib/http";
+import { localAnalysis } from "@/lib/local";
+import { replyHint, formatValue, FIELD_LABELS } from "@/lib/templates";
 import { validateInput } from "@/lib/validate";
 import BriefEditor from "./BriefEditor";
 import ChecksView from "./ChecksView";
@@ -26,7 +29,12 @@ import ReviewList from "./ReviewList";
 import SourceText from "./SourceText";
 
 type Phase = "idle" | "loading" | "done" | "error";
-type Origin = { kind: "live"; model: string | null } | { kind: "sample"; origin: "recorded" | "fixture"; model: string | null };
+type Origin = { kind: "local" } | { kind: "live"; model: string | null } | { kind: "sample"; origin: "recorded" | "fixture"; model: string | null };
+
+function changes(result: AnalyzeResponse) {
+  return result.dropped.length + result.items.filter(i => i.status !== i.proposedStatus ||
+    i.rulesApplied.some(r => ["limit","approximate","correction-verified","duplicate-merged"].includes(r))).length;
+}
 
 const STEPS = [
   "Masking names, emails and phone numbers",
@@ -35,7 +43,7 @@ const STEPS = [
   "Building the brief and questions",
 ];
 
-const STORE_KEY = "briefready:v1";
+const STORE_KEY = "briefready:v2";
 
 type Stored = {
   text: string;
@@ -57,6 +65,7 @@ function freshChecklist(result: AnalyzeResponse): EditableChecklist {
 }
 
 export default function BriefReady() {
+  const [replay, setReplay] = useState(false);
   const [text, setText] = useState("");
   const [clientChoice, setClientChoice] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -85,6 +94,9 @@ export default function BriefReady() {
       : defaultClient(thread.speakers)
     : null;
 
+  const preview = useMemo(() => text.trim() && text.length <= 1200 && text !== analyzedText
+    ? localAnalysis(text, clientName) : null, [text, clientName, analyzedText]);
+
   // Restore the last result and edits for this browser tab.
   useEffect(() => {
     if (restored.current) return;
@@ -104,7 +116,7 @@ export default function BriefReady() {
       setChecklist(s.checklist);
       setPhase("done");
     } catch {
-      sessionStorage.removeItem(STORE_KEY);
+      try { sessionStorage.removeItem(STORE_KEY); } catch {}
     }
   }, []);
 
@@ -139,6 +151,9 @@ export default function BriefReady() {
         ...editedPrev.filter((p) => !nextChecklist.some((c) => c.id === p.id)),
       ];
     }
+    setSentQuestions(res.questions.slice(0, TOP_QUESTIONS));
+    setReply("");
+    setShowMasked(false);
     setResult(res);
     setAnalyzedText(src);
     setOrigin(from);
@@ -148,7 +163,7 @@ export default function BriefReady() {
     setSelected(null);
     setError(null);
     setPhase("done");
-    window.requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    window.requestAnimationFrame(() => resultsRef.current?.focus());
   }
 
   function failWith(err: AnalyzeError["error"]) {
@@ -158,7 +173,7 @@ export default function BriefReady() {
     setError(err);
     setPhase("error");
     try {
-      sessionStorage.removeItem(STORE_KEY);
+      try { sessionStorage.removeItem(STORE_KEY); } catch {}
     } catch {}
   }
 
@@ -182,25 +197,32 @@ export default function BriefReady() {
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
+        signal: AbortSignal.timeout(55_000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: src, clientName: client }),
       });
-      const json = (await res.json()) as AnalyzeResponse | AnalyzeError;
-      if (!res.ok || "error" in json) {
-        const err = "error" in json ? json.error : { code: "provider_error" as const, message: "Something went wrong.", retryAfterSeconds: null };
-        failWith(err);
+      const json = await readAnalysis(res);
+      if ("error" in json) {
+        failWith(json.error);
         return;
       }
       applyResult(json, src, { kind: "live", model: json.source.model }, !!opts.keepEdits);
-    } catch {
+    } catch (err) {
+      const timedOut = err instanceof Error && err.name === "TimeoutError";
       failWith({
-        code: "provider_error",
-        message: "Couldn't reach BriefReady's server. Check your connection and try again.",
+        code: timedOut ? "timeout" : "provider_error",
+        message: timedOut ? "The server took too long. Retry or check locally." : "Couldn't reach BriefReady's server. Check your connection and try again.",
         retryAfterSeconds: null,
       });
     } finally {
       inFlight.current = false;
     }
+  }
+
+  function runLocal(src: string, keep = false) {
+    const check = validateInput(src);
+    if (!check.ok) return failWith({code: check.code, message: check.message, retryAfterSeconds: null});
+    applyResult(localAnalysis(src, clientName), src, {kind:"local"}, keep);
   }
 
   function runSample(s: Sample) {
@@ -213,7 +235,7 @@ export default function BriefReady() {
       window.requestAnimationFrame(() => inputRef.current?.focus());
       return;
     }
-    const prop = proposalsFor(s);
+    const prop = proposalsFor(s, replay);
     const prep = prepare(s.text, s.clientName ?? null);
     const res = buildAnalysis(prep, prop.items, { kind: "sample", model: prop.model });
     applyResult(res, s.text, { kind: "sample", origin: prop.origin, model: prop.model }, false);
@@ -229,6 +251,7 @@ export default function BriefReady() {
       : `${analyzedText || text}\n\nClient's reply ${r.startsWith("(") ? r : `: ${r}`}`;
     setText(appended);
     setReply("");
+    if (origin?.kind !== "live") return runLocal(appended, true);
     void analyze(appended, { keepEdits: true });
   }
 
@@ -236,7 +259,7 @@ export default function BriefReady() {
     setSelected((cur) => (cur === id ? null : id));
     const target =
       from === "source" ? document.getElementById(`item-${id}`) : document.querySelector(`[data-item="${id}"]`);
-    target?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
   }
 
   const overLimit = text.length > MAX_INPUT_CHARS;
@@ -255,15 +278,14 @@ export default function BriefReady() {
         <h1 id="intake-title">Paste the client&apos;s message. See what they actually agreed to.</h1>
         <p className="lede">
           BriefReady sorts a request into what the client confirmed, what&apos;s unclear and what&apos;s missing,
-          quotes their exact words for each, and writes the questions to send back. A guess is never shown as
-          agreed scope.
+          shows the evidence, and writes questions you can send back. Check the draft before quoting.
         </p>
 
         <form
           className="intake-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void analyze(text);
+            runLocal(text);
           }}
         >
           <label htmlFor="request" className="field-label">
@@ -271,6 +293,7 @@ export default function BriefReady() {
           </label>
           <textarea
             id="request"
+            disabled={phase === "loading"}
             ref={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -287,7 +310,7 @@ export default function BriefReady() {
               <span className="thread-pick">
                 Chat with {thread.speakers.length} {thread.speakers.length === 1 ? "person" : "people"}.{" "}
                 <label htmlFor="client-pick">Who is the client?</label>{" "}
-                <select id="client-pick" value={clientName ?? ""} onChange={(e) => setClientChoice(e.target.value)}>
+                <select id="client-pick" disabled={phase === "loading"} value={clientName ?? ""} onChange={(e) => setClientChoice(e.target.value)}>
                   {thread.speakers.map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -299,16 +322,31 @@ export default function BriefReady() {
               <span className="thread-tip">Chats work too: one “Name: message” per line.</span>
             )}
           </div>
+          {preview && preview.items.length > 0 && <div className="preview" aria-live="polite" aria-atomic="true">
+            <strong>As you type · Local rules</strong>
+            {preview.items.slice(0,4).map(i => <span key={i.id}>
+              {FIELD_LABELS[i.field]} · {i.polarity === "exclude" ? "Exclude " : ""}{formatValue(i)} · {i.status}
+            </span>)}
+          </div>}
           <div className="intake-actions">
-            <button type="submit" className="btn btn-primary" disabled={phase === "loading"}>
-              {phase === "loading" ? "Checking…" : "Check this request"}
+            <button type="button" className="btn btn-primary" disabled={phase === "loading"} onClick={() => runLocal(text)}>Check locally</button>
+            <button type="button" onClick={() => void analyze(text)} className="btn btn-secondary" disabled={phase === "loading"}>
+              {phase === "loading" ? "Checking…" : "Check with Claude"}
             </button>
-            {text ? (
+            {text && phase !== "loading" ? (
               <button
                 type="button"
                 className="btn btn-quiet"
                 onClick={() => {
                   setText("");
+                  setReply("");
+                  setAnalyzedText("");
+                  setClientChoice(null);
+                  setBrief([]);
+                  setGeneratedBrief([]);
+                  setChecklist([]);
+                  setSentQuestions([]);
+                  setOrigin(null);
                   setResult(null);
                   setError(null);
                   setPhase("idle");
@@ -323,18 +361,20 @@ export default function BriefReady() {
             ) : null}
           </div>
           <p className="privacy" id="privacy-note">
-            Your text is sent to Anthropic&apos;s Claude API for one AI call after names, emails, phone numbers and links are masked.
-            BriefReady doesn&apos;t store it, and there&apos;s no login.
+            Local checks stay in this tab and recognise common terms. Choosing Claude sends your original to our server,
+            which masks some identifiers before calling Anthropic. Masking can miss details. Remove sensitive information first.
+            Drafts stay in tab storage until cleared or closed.
           </p>
         </form>
 
         <div className="samples" aria-labelledby="samples-title">
           <h2 id="samples-title">Or try to break it</h2>
-          <p className="group-note">Tricky inputs with saved results, so these work without an AI call.</p>
+          <p className="group-note">Handwritten mistakes show how the rules work. Switch to archived model output to compare.</p>
+          <label><input type="checkbox" checked={replay} onChange={e => setReplay(e.target.checked)} /> Replay recorded proposals where available</label>
           <ul>
             {SAMPLES.map((s) => (
               <li key={s.id}>
-                <button type="button" className="sample" onClick={() => runSample(s)}>
+                <button type="button" className="sample" disabled={phase === "loading"} onClick={() => runSample(s)}>
                   <span className="sample-label">{s.label}</span>
                   <span className="sample-hint">{s.hint}</span>
                 </button>
@@ -366,6 +406,7 @@ export default function BriefReady() {
                 : "Nothing was confirmed"}
           </h2>
           <p>{error.message}</p>
+          {validateInput(text).ok && <button type="button" className="btn btn-secondary" onClick={() => runLocal(text, analyzedText !== "" && text.startsWith(analyzedText))}>Check locally instead</button>}
           {!["empty", "too_long", "bad_request", "not_configured"].includes(error.code) ? (
             <div className="row-actions">
               <button type="button" className="btn btn-primary" onClick={() => void analyze(text)}>
@@ -376,14 +417,15 @@ export default function BriefReady() {
         </section>
       ) : null}
 
-      {phase === "done" && result && origin ? (
-        <div className="results" ref={resultsRef}>
+      {phase === "done" && result && origin && (text !== analyzedText || clientName !== result.thread.clientName) ? (
+        <p role="status">The request or client changed. Check again to refresh the draft.</p>
+      ) : phase === "done" && result && origin ? (
+        <div className="results" ref={resultsRef} tabIndex={-1} aria-label="Checked draft" role="region">
           <p className={`source-banner source-${origin.kind}`}>
-            {origin.kind === "live"
-              ? `Checked just now. One call to ${origin.model ?? "the AI"}; every status below was checked by BriefReady's rules.`
-              : origin.origin === "recorded"
-                ? `Saved example: the AI's proposals were recorded earlier (${origin.model}). BriefReady's checks ran just now in your browser.`
-                : "Saved example: these proposals were written in advance to show the checks, including mistakes an AI makes. No AI call was made; BriefReady's checks ran just now in your browser."}
+            {origin.kind === "live" ? "Live analysis · " + origin.model + " · Checked against the original text."
+              : origin.kind === "local" ? "Local check · No AI call. Common phrases only. Review the original for missed details."
+              : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."
+              : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
           </p>
 
           {result.requestType === "no-clear-deliverable" ? (
@@ -410,11 +452,11 @@ export default function BriefReady() {
                   selected={selected}
                   onSelect={(id) => selectItem(id, "source")}
                 />
-                <button type="button" className="link-btn masked-toggle" onClick={() => setShowMasked((v) => !v)}>
-                  {showMasked ? "Hide what the AI saw" : "Show what the AI saw"}
+                <button type="button" aria-expanded={showMasked} className="link-btn masked-toggle" onClick={() => setShowMasked((v) => !v)}>
+                  {showMasked ? "Hide masking preview" : "Show masking preview"}
                 </button>
                 {showMasked ? (
-                  <pre className="masked-text" aria-label="Text sent to the AI">
+                  <pre className="masked-text" aria-label="Masked text">
                     {result.maskedText}
                   </pre>
                 ) : null}
@@ -422,6 +464,13 @@ export default function BriefReady() {
             </aside>
 
             <div className="work-pane">
+              <details className="step checks-step" open={origin.kind === "sample"}>
+                <summary>
+                  <span className="summary-title">Before and after checks</span>
+                  <span className="summary-note">{changes(result)} proposals changed or removed</span>
+                </summary>
+                <ChecksView result={result} />
+              </details>
               <section className="step" aria-labelledby="step-review">
                 <h2 id="step-review">
                   <span className="step-n">1</span> Review
@@ -466,13 +515,14 @@ export default function BriefReady() {
                     <h2 id="step-questions">
                       <span className="step-n">3</span> Ask the client
                     </h2>
-                    <QuestionsPanel key={analyzedText} questions={result.questions} onChosenChange={setSentQuestions} />
+                    <QuestionsPanel key={analyzedText + clientName + origin.kind} questions={result.questions} onChosenChange={setSentQuestions} />
                   </section>
 
                   <section className="step" aria-labelledby="step-copy">
                     <h2 id="step-copy">
                       <span className="step-n">4</span> Copy
                     </h2>
+                    <p className="group-note">Both copies include the original, unmasked request. Review it before sharing.</p>
                     <div className="row-actions">
                       <CopyButton
                         variant="primary"
@@ -482,7 +532,7 @@ export default function BriefReady() {
                       <CopyButton
                         label="Copy everything"
                         getText={() =>
-                          `${formatBriefText(brief, checklist, analyzedText)}\n\nQUESTIONS FOR THE CLIENT\n${formatWhatsApp(topQuestions)}`
+                          `${formatBriefText(brief, checklist, analyzedText)}\n\nQUESTIONS FOR THE CLIENT\n${formatWhatsApp(sentQuestions.length ? sentQuestions : topQuestions)}`
                         }
                       />
                     </div>
@@ -496,29 +546,20 @@ export default function BriefReady() {
                         rows={3}
                         value={reply}
                         onChange={(e) => setReply(e.target.value)}
-                        placeholder="1b, 2 20 Jan, 3a"
+                        placeholder={replyHint(sentQuestions.length ? sentQuestions : topQuestions)}
                       />
                       <div className="row-actions">
                         <button type="button" className="btn btn-secondary" onClick={addReply} disabled={!reply.trim() || phase !== "done"}>
                           Add reply and check again
                         </button>
-                        <span className="group-note">Your edits to the brief are kept.</span>
+                        <span className="group-note">Edits are kept. Recheck {origin.kind === "live" ? "with Claude" : "locally using common phrases"}.</span>
                       </div>
                     </div>
                   </section>
                 </>
               ) : null}
 
-              <details className="step checks-step">
-                <summary>
-                  <span className="summary-title">Same AI, without BriefReady&apos;s checks</span>
-                  <span className="summary-note">
-                    {result.items.filter((i) => i.status !== i.proposedStatus).length + result.dropped.length} changes
-                    made by the rules
-                  </span>
-                </summary>
-                <ChecksView result={result} />
-              </details>
+
             </div>
           </div>
         </div>

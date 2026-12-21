@@ -5,6 +5,8 @@ export function statusLabel(item: ReviewItem): string {
   if (item.status === "Unclear") return "Unclear";
   if (item.polarity === "exclude") return "Confirmed, excluded";
   if (item.qualifier === "approximate") return "Confirmed, approximate";
+  if (["at_most", "below"].includes(item.qualifier)) return "Confirmed, upper limit";
+  if (["at_least", "above"].includes(item.qualifier)) return "Confirmed, lower limit";
   return "Confirmed";
 }
 
