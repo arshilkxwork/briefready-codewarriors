@@ -10,8 +10,8 @@ import { baselinePrompt, briefReadyPrompt, userMessage } from "./prompt";
 export const DEFAULT_MODEL = "claude-opus-5-5";
 type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
-// Stays inside the route's 60-second limit, with one SDK retry.
-const TIMEOUT_MS = 25_000;
+// Stays inside the route's 60-second limit, with one schema retry and no transport retries.
+const TIMEOUT_MS = 20_000;
 
 // A proposal the model returned in a shape BriefReady can't use (for example
 // an unknown field). It is thrown away and shown as removed.
@@ -41,7 +41,7 @@ function makeClient(): MessagesClient | null {
   // On a server the key comes from ANTHROPIC_API_KEY. Locally, an
   // `ant auth login` profile also works with the zero-argument client.
   try {
-    return new Anthropic({ maxRetries: 1, timeout: TIMEOUT_MS });
+    return new Anthropic({ maxRetries: 0, timeout: TIMEOUT_MS });
   } catch {
     return null;
   }
@@ -50,7 +50,7 @@ function makeClient(): MessagesClient | null {
 const NOT_CONFIGURED: ModelResult = {
   ok: false,
   code: "not_configured",
-  message: "Live analysis isn't set up on this server yet, so nothing was sent. The saved samples still work.",
+  message: "Live analysis isn't set up on this server yet, so no AI result is available. Choose Check locally to review this request.",
   retryAfterSeconds: null,
 };
 
@@ -161,7 +161,7 @@ function fromError(err: unknown): Attempt {
     return {
       ok: false,
       code: "not_configured",
-      message: "The AI key on this server isn't accepted, so nothing was sent. The saved samples still work.",
+      message: "The AI key on this server isn't accepted, so no AI result is available. Choose Check locally to review this request.",
       retryAfterSeconds: null,
     };
   }
@@ -177,7 +177,7 @@ function fromError(err: unknown): Attempt {
     return {
       ok: false,
       code: "provider_error",
-      message: "Couldn't reach the AI service. Check your connection and try again.",
+      message: "Couldn't reach the AI service. Try again shortly.",
       retryAfterSeconds: null,
     };
   }

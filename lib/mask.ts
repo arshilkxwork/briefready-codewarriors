@@ -2,7 +2,7 @@
 // sent to the model, and keeps a span map so every quote the model returns can
 // be mapped back to exact offsets in the original request.
 
-export type MaskKind = "PERSON" | "EMAIL" | "PHONE" | "URL";
+export type MaskKind = "PERSON" | "EMAIL" | "PHONE" | "URL" | "ID" | "HANDLE" | "ADDRESS" | "ORG";
 
 type Segment =
   | { type: "copy"; maskStart: number; maskEnd: number; origStart: number; origEnd: number }
@@ -34,6 +34,17 @@ function collectSpans(text: string, extraNames: string[]): RawSpan[] {
   const spans: RawSpan[] = [];
   const push = (start: number, end: number, kind: MaskKind) => spans.push({ start, end, kind });
 
+  const patterns: [MaskKind, RegExp][] = [
+    ["HANDLE", /(?<![\w.])@[\w.-]*\w/g],
+    ["ID", /\b(?:\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]|[A-Z]{5}\d{4}[A-Z])\b/gi],
+    ["ADDRESS", /\b\d{1,5}[A-Z]?,?\s+(?:[A-Z][\w.-]*\s+){1,5}(?:street|st|road|rd|avenue|lane|nagar|marg|sector|block)\b/gi],
+    ["ADDRESS", /\baddress\s*:\s*[^\n;]{3,100}/gi],
+    ["PERSON", /\b[A-Z][a-z]+(?: [A-Z][a-z]+)?(?= here\b)/g],
+    ["ORG", /(?<=here from )[A-Z][\w-]*(?: [A-Z][\w-]*){0,4}/g],
+  ];
+  for (const [kind, pattern] of patterns) {
+    for (const m of text.matchAll(pattern)) push(m.index, m.index + m[0].length, kind);
+  }
   for (const m of text.matchAll(EMAIL_RE)) push(m.index!, m.index! + m[0].length, "EMAIL");
   for (const m of text.matchAll(URL_RE)) push(m.index!, m.index! + m[0].length, "URL");
   for (const m of text.matchAll(PHONE_RE)) push(m.index!, m.index! + m[0].length, "PHONE");
@@ -70,7 +81,7 @@ export function mask(original: string, personNames: string[] = []): Masked {
   const segments: Segment[] = [];
   const tokens: Record<string, string> = {};
   const tokenFor: Record<string, string> = {};
-  const counters: Record<MaskKind, number> = { PERSON: 0, EMAIL: 0, PHONE: 0, URL: 0 };
+  const counters: Record<MaskKind, number> = { PERSON: 0, EMAIL: 0, PHONE: 0, URL: 0, ID: 0, HANDLE: 0, ADDRESS: 0, ORG: 0 };
 
   let masked = "";
   let cursor = 0;
@@ -149,7 +160,7 @@ export function toMaskedOffset(m: Masked, origOffset: number): number {
 
 // Puts the original values back into a string the model wrote (e.g. a value).
 export function unmaskString(m: Masked, s: string): string {
-  return s.replace(/\[(?:PERSON|EMAIL|PHONE|URL)_\d+\]/g, (t) => m.tokens[t] ?? t);
+  return s.replace(/\[(?:PERSON|EMAIL|PHONE|URL|HANDLE|ID|ADDRESS|ORG)_\d+\]/g, (t) => m.tokens[t] ?? t);
 }
 
 function normalizeForSearch(s: string): string {

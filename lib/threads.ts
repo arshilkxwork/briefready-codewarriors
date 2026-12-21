@@ -32,7 +32,7 @@ const LINE_RE = new RegExp(
 // Labels that look like "Name:" but are really headings in a single request.
 const NOT_NAMES = new Set(
   [
-    "note", "notes", "ps", "p.s", "budget", "deadline", "pages", "page", "features", "feature",
+    "q", "a", "note", "notes", "ps", "p.s", "budget", "deadline", "pages", "page", "features", "feature",
     "requirements", "requirement", "example", "examples", "re", "subject", "http", "https",
     "timeline", "scope", "goal", "goals", "platform", "design", "content", "deliverable",
     "deliverables", "project", "summary", "details", "update", "edit", "todo", "date", "time",
@@ -130,6 +130,8 @@ export function findAcceptance(
   const next = thread.messages[suggestion.index + 1];
   if (!next || next.name !== clientName) return null;
   if (!ACCEPTANCE_RE.test(next.text)) return null;
+  if (/\b(?:or|ya|either)\b/i.test(suggestion.text) || (suggestion.text.match(/\?/g)?.length ?? 0) > 1) return null;
+  if (/\b(?:but|except|unless|if|no|not|never|instead|only|lekin|magar|par|nahi[n]?|sirf|mat|agar)\b|\?/i.test(next.text)) return null;
   if (TENTATIVE_PATTERNS.some((p) => p.re.test(next.text))) return null;
   if (/\?\s*$/.test(next.text)) return null;
   return next;

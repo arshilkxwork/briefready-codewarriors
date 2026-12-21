@@ -39,7 +39,7 @@ export const QUESTION_PATTERNS: Trigger[] = [
 
 // A direct request phrased as a question still confirms the deliverable.
 export const DIRECT_REQUEST_RE =
-  /\b(?:could|can|would|will)\s+you\s+(?:please\s+)?(?:build|make|create|design|develop|do|set\s*up|help|code|redo|revamp)\b|\bbana\s+(?:sakte|doge|do|dena|denge)\b|\bbanwan[ae]\b/i;
+  /\b(?:could|can|would|will)\s+you\s+(?:please\s+)?(?:build|make|create|design|develop|do|set\s*up|help|code|redo|revamp|add|include|integrate|implement)\b|\bplease\s+(?:add|include|integrate)\b|\b(?:bhi\s+)?daal\s+do\b|\bbana\s+(?:sakte|doge|do|dena|denge)\b|\bbanwan[ae]\b/i;
 
 export const ATTRIBUTED_PATTERNS: Trigger[] = [
   {
@@ -99,12 +99,12 @@ export const APPROXIMATE_PATTERNS: Trigger[] = [
   { re: /\blagbhag\b/i, label: "lagbhag" },
   { re: /\bkareeb\b/i, label: "kareeb" },
   { re: /\btakreeban\b/i, label: "takreeban" },
-  { re: /\bup\s+to\b/i, label: "up to" },
   { re: /\d\s*(?:-|–|to)\s*\d/i, label: "a range" },
 ];
 
 export const EXCLUSION_PATTERNS: Trigger[] = [
-  { re: /\bno\b/i, label: "no" },
+  { re: /\bno\b(?!\s+(?:problem|issues?|worries|later|more|less|doubt|objection)\b)/i, label: "no" },
+  { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement)\b/i, label: "do not include" },
   { re: /\bwithout\b/i, label: "without" },
   { re: /\b(?:don'?t|do\s+not|doesn'?t|won'?t)\s+(?:want|need|require)\b/i, label: "don't need" },
   { re: /\bnot\s+(?:needed|required|necessary|wanted)\b/i, label: "not needed" },

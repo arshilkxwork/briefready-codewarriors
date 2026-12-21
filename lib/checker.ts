@@ -3,6 +3,7 @@
 // an item away. It never raises a status.
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
+import { limitIn, limitLabels } from "./precision";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
 import { findAcceptance, messageAt, speakerRole, type ParsedThread, type ThreadMessage } from "./threads";
@@ -324,12 +325,20 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
 
       const question = match(QUESTION_PATTERNS, context);
       if (question) {
-        if (p.field === "deliverable" && DIRECT_REQUEST_RE.test(context)) {
+        if (["deliverable", "feature"].includes(p.field) && DIRECT_REQUEST_RE.test(context) && !/\b(?:or|ya|instead of)\b/i.test(context)) {
           item.rulesApplied.push("direct-request");
         } else {
           lower("question", "a question, not a decision", "question");
         }
       }
+    }
+
+    if (/\b(?:either|or|ya)\b/i.test(context.replace(/\bor so\b/gi,"")) && !accepted) {
+      lower("alternative", "Several options remain open", "question");
+    }
+    if (p.field === "deliverable" || p.field === "feature") {
+      const reference = /\b(?:(?<!would )(?<!I )(?<!we )like|similar to|same as)\s+[\w-]+|\b[\w-]+\s+(?:jaisa|jaisi)\b/i.exec(context);
+      if (reference) lower("scope-reference", q(reference[0]) + " names a reference but leaves the features open");
     }
 
     // Vague wording.
@@ -367,6 +376,30 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     // Precision: keep "about 5" approximate.
     const numeric = ["pages", "budget", "deadline"].includes(p.field) || hasDigit(value);
     const approx = numeric ? match(APPROXIMATE_PATTERNS, exclusionText) : null;
+    const limit = numeric ? limitIn(exclusionText) : null;
+    if (limit && item.status === "Confirmed") {
+      if (approx || (limitIn(value) && limitIn(value)?.kind !== limit.kind) || (item.qualifier !== "none" && item.qualifier !== limit.kind)) {
+        lower("mixed-limit", "Check the exact limit in " + q(exclusionText));
+      } else {
+        if (item.qualifier !== limit.kind) item.rulesApplied.push("limit");
+        item.qualifier = limit.kind;
+        reasons.push(q(limit.word) + " means " + limitLabels[limit.kind] + " " + value);
+      }
+    } else if (!limit && item.qualifier in limitLabels) {
+      lower("unsupported-limit", "The proposed limit has no supporting words");
+    }
+    if (p.field === "deadline" && vNums.length &&
+      /\b(?:days?|weeks?|months?|din|hafte)\b/i.test(exclusionText) &&
+      !/\b(?:days?|weeks?|months?|din|hafte)\b/i.test(value)) {
+      lower("duration-unit", "The duration needs its unit");
+    }
+    if (p.field === "budget" && item.status === "Confirmed" && vNums.length) {
+      const currency = exclusionText.match(/[₹$€£]/)?.[0];
+      if (Math.max(...numbersIn(exclusionText)) !== Math.max(...numbersIn(value)) ||
+          currency !== value.match(/[₹$€£]/)?.[0]) {
+        lower("amount-unit", "Check the currency and scale in " + q(exclusionText));
+      }
+    }
     if (approx && item.qualifier === "none") {
       item.qualifier = "approximate";
       item.rulesApplied.push("approximate");
@@ -381,7 +414,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     }
 
     // Corrections the model claimed: verify the marker.
-    const correction = match(CORRECTION_PATTERNS, context);
+    const correction = match(CORRECTION_PATTERNS, context)
+      ?? (msg && /^\s*nahi[n]?,/i.test(msg.text) ? match(CORRECTION_PATTERNS, msg.text) : null);
     if (p.supersedes.length > 0) {
       const hist: HistoryEntry[] = [];
       for (const s of p.supersedes) {
@@ -419,7 +453,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       reasons.push(`the client answered ${q(quote)} to ${q(answeredQuestion)}`);
     }
 
-    item.reason = composeReason(item, reasons, p.note, masked);
+    item.reason = composeReason(item, reasons, p.note, masked, context);
     working.push({ item, order: range.start, hasCorrectionMarker: correction, context });
   });
 
@@ -494,7 +528,7 @@ function findValueIn(text: string, value: string): { start: number; end: number 
   return null;
 }
 
-function composeReason(item: ReviewItem, reasons: string[], note: string, masked: Masked): string {
+function composeReason(item: ReviewItem, reasons: string[], note: string, masked: Masked, context: string): string {
   if (item.status === "Unclear") {
     if (reasons.length > 0) return `Unclear: ${reasons.join("; ")}`;
     const n = unmaskString(masked, note).trim();
@@ -505,7 +539,11 @@ function composeReason(item: ReviewItem, reasons: string[], note: string, masked
   if (item.polarity === "exclude") parts.push("excluded");
   if (item.rulesApplied.includes("direct-request")) parts.push("a direct request, even though it's phrased as a question");
   parts.push(...reasons);
-  if (parts.length === 0) parts.push("the client asked for it directly");
+  if (parts.length === 0) {
+    const cue = /\b(?:need|want|build|add|please|chahiye|zaroor|no problem|make|create)\b/i.exec(context);
+    parts.push((cue ? q(cue[0]) + " supports " : "Source says ") + q(item.value)
+      + (hasDigit(item.value) ? " with a stated number and no detected hedge" : " with no detected hedge or conflicting instruction"));
+  }
   return `Confirmed: ${parts.join("; ")}`;
 }
 
@@ -518,7 +556,7 @@ function minStatus(a: Status, b: Status): Status {
 function mergeDuplicates(list: Working[]): Working[] {
   const out: Working[] = [];
   for (const w of list) {
-    const key = (x: ReviewItem) => `${x.field}|${normalizeValue(x.field, x.value)}|${x.polarity}`;
+    const key = (x: ReviewItem) => `${x.field}|${normalizeValue(x.field, x.value)}|${x.qualifier in limitLabels ? x.qualifier : ""}|${x.polarity}`;
     const twin = out.find((o) => key(o.item) === key(w.item));
     if (!twin) {
       out.push(w);
@@ -550,7 +588,7 @@ function resolveConflicts(list: Working[]): Working[] {
     const group = out
       .filter((w) => w.item.field === field && w.item.polarity === "include")
       .sort((a, b) => a.order - b.order);
-    const values = new Set(group.map((w) => normalizeValue(field, w.item.value)));
+    const values = new Set(group.map((w) => normalizeValue(field, w.item.value) + (w.item.qualifier in limitLabels ? w.item.qualifier : "")));
     if (group.length < 2 || values.size < 2) continue;
 
     const last = group[group.length - 1];

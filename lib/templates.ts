@@ -1,6 +1,7 @@
 // Brief, checklist and question templates. The brief and checklist use
 // Confirmed items only; every other field reads exactly "To be confirmed".
 
+import { limitIn, limitLabels } from "./precision";
 import type { Field, Question, ReviewItem } from "./contracts";
 
 export const TBC = "To be confirmed";
@@ -42,6 +43,9 @@ export function formatValue(item: ReviewItem): string {
   }
   if (item.qualifier === "approximate" && !/\b(?:about|around|approx|roughly|lagbhag|up to)\b/i.test(v)) {
     v = `about ${v}`;
+  }
+  if (item.qualifier in limitLabels && !limitIn(v)) {
+    v = limitLabels[item.qualifier as keyof typeof limitLabels] + " " + v;
   }
   return v;
 }
@@ -117,7 +121,7 @@ const PRIORITY: Field[] = [
   "style",
 ];
 
-const DEADLINE_OPTIONS = ["Within 1 week", "Within 2 weeks", "Within a month"];
+const DEADLINE_OPTIONS: string[] = [];
 
 function withNotSure(options: string[]): string[] {
   const unique = [...new Set(options.filter((o) => o.trim() !== ""))];
@@ -141,6 +145,9 @@ function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Questio
   const base = { field: item.field, itemId: item.id, allowsFreeText: false };
   const conflictValues = [item.value, ...item.history.filter((h) => h.reason === "conflict").map((h) => h.value)];
 
+  if (item.rulesApplied.includes("scope-reference")) {
+    return { ...base, text: "Which features from the reference are essential for the first release, and what can wait?", options: [NOT_SURE], allowsFreeText: true };
+  }
   if (item.qualifier === "conflict") {
     const vals = [...new Set(conflictValues.map((x) => x.trim()))];
     const shown = item.field === "pages" ? vals.map((x) => (/^\d+$/.test(x) ? `${x} pages` : x)) : vals;
@@ -157,7 +164,7 @@ function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Questio
       return {
         ...base,
         text: `You said “${item.quote}”. How many pages should I plan for?`,
-        options: withNotSure([/^\d+$/.test(v) ? `${v} pages` : v, "1", "2–5", "6–10"]),
+        options: withNotSure([]),
         allowsFreeText: true,
       };
     case "deadline":
@@ -171,7 +178,7 @@ function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Questio
       return {
         ...base,
         text: `What budget do you have in mind? You wrote “${item.quote}”.`,
-        options: withNotSure(["Under ₹10,000", "₹10,000–₹30,000", "₹30,000–₹75,000", "Above ₹75,000"]),
+        options: withNotSure([]),
         allowsFreeText: true,
       };
     case "style":
@@ -231,7 +238,7 @@ function questionForMissing(field: Field, items: ReviewItem[]): Omit<Question, "
         options: withNotSure(["Website", "Mobile app", "Landing page", "Online store"]),
       };
     case "pages":
-      return { ...base, text: "How many pages do you need?", options: withNotSure(["1", "2–5", "6–10", "More than 10"]), allowsFreeText: true };
+      return { ...base, text: "How many pages do you need?", options: withNotSure([]), allowsFreeText: true };
     case "feature":
       return {
         ...base,
@@ -257,7 +264,7 @@ function questionForMissing(field: Field, items: ReviewItem[]): Omit<Question, "
       return {
         ...base,
         text: "What budget do you have in mind?",
-        options: withNotSure(["Under ₹10,000", "₹10,000–₹30,000", "₹30,000–₹75,000", "Above ₹75,000"]),
+        options: withNotSure([]),
         allowsFreeText: true,
       };
     case "platform":
@@ -294,13 +301,13 @@ export function formatOpenQuestions(questions: Question[]): string {
   return questions.map((q, n) => `${n + 1}. ${q.text}`).join("\n");
 }
 
-const LETTERS = "abcdefghij";
+const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
 export function replyHint(questions: Question[]): string {
   if (questions.length === 0) return "";
   const example = questions
     .slice(0, 2)
-    .map((q, n) => (q.field === "deadline" && q.allowsFreeText ? `${n + 1} 20 Jan` : `${n + 1}${n === 0 ? "a" : "b"}`));
+    .map((q, n) => (q.field === "deadline" && q.options.length === 1 ? `${n + 1} 20 Jan` : `${n + 1}${n === 0 || q.options.length < 2 ? "a" : "b"}`));
   return `Reply like: ${example.join(", ")}`;
 }
 
@@ -310,11 +317,11 @@ export function replyHint(questions: Question[]): string {
 export function expandReply(reply: string, questions: Question[]): string {
   const raw = reply.trim();
   if (!raw || questions.length === 0) return raw;
-  const parts = raw.split(/[,;\n]+/).map((p) => p.trim()).filter(Boolean);
+  const parts = raw.split(/[,;\n]+(?!\d{3}\b)/).map((p) => p.trim()).filter(Boolean);
   const answered: string[] = [];
   const other: string[] = [];
   for (const part of parts) {
-    const m = /^(\d{1,2})\s*[).:-]?\s*(.+)$/.exec(part);
+    const m = /^(\d{1,2})(?:[).:-]\s*|\s+|(?=[a-z]\)?$))(.+)$/i.exec(part);
     const q = m ? questions[Number(m[1]) - 1] : undefined;
     if (!m || !q) {
       other.push(part);
@@ -339,7 +346,7 @@ export function formatWhatsApp(questions: Question[]): string {
   questions.forEach((q, n) => {
     lines.push(`*${n + 1}.* ${q.text}`);
     lines.push(q.options.map((o, i) => `${LETTERS[i]}) ${o}`).join("   "));
-    if (q.allowsFreeText) lines.push("   (or write your own answer)");
+    if (q.allowsFreeText) lines.push(q.field === "deadline" ? "   or ____ (date)" : "   or ____ (your answer)");
     lines.push("");
   });
   lines.push(replyHint(questions));

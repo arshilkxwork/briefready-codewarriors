@@ -20,6 +20,7 @@ export type Field = (typeof FIELDS)[number];
 export const QUALIFIERS = [
   "none",
   "approximate",
+  "at_most", "at_least", "below", "above",
   "excluded",
   "tentative",
   "question",
@@ -100,7 +101,7 @@ export type AnalyzeResponse = {
   // The exact text the model saw, after masking.
   maskedText: string;
   // Where the proposals came from: a live model call or a stored sample.
-  source: { kind: "live" | "sample"; model: string | null };
+  source: { kind: "live" | "sample" | "local"; model: string | null };
 };
 
 export type AnalyzeErrorCode =

@@ -5,7 +5,7 @@
 //  - "recorded": stored output of a real model call, written by
 //               `npm run samples:record` into samples.recorded.json
 //  - "fixture": proposals written by hand to show the checks, including the
-//               kinds of mistakes a model makes. Replaced once recorded.
+//               kinds of mistakes a model makes. Kept separately for teaching.
 
 import type { Proposal } from "./schema";
 import recorded from "./samples.recorded.json";
@@ -34,6 +34,14 @@ function P(
 }
 
 export const SAMPLES: Sample[] = [
+  {
+    id: "limits",
+    label: "The 50k trap",
+    hint: "Under 50k, minimum 5 pages",
+    text: "Need a website. Budget under 50k. Need 5 pages minimum. Maybe add login later.",
+    fixture: [P("deliverable", "website", "website"), P("budget", "50k", "50k"),
+      P("pages", "5", "5 pages"), P("feature", "login", "login")],
+  },
   {
     id: "vague",
     label: "Vague request",
@@ -153,8 +161,8 @@ export const SAMPLES: Sample[] = [
 
 const RECORDED = recorded as Recorded;
 
-export function proposalsFor(sample: Sample): { items: Proposal[]; origin: "recorded" | "fixture"; model: string | null } {
+export function proposalsFor(sample: Sample, replay = false): { items: Proposal[]; origin: "recorded" | "fixture"; model: string | null } {
   const rec = RECORDED[sample.id];
-  if (rec && Array.isArray(rec.items)) return { items: rec.items, origin: "recorded", model: rec.model };
+  if (replay && rec && Array.isArray(rec.items)) return { items: rec.items, origin: "recorded", model: rec.model };
   return { items: sample.fixture, origin: "fixture", model: null };
 }
