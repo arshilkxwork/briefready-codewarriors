@@ -44,7 +44,9 @@ Anyone with the link can read and modify the selected text. The URL fragment can
 
 Run `npm ci`, then `node --import tsx eval/opinion-audit.ts`. To reproduce the old result, copy [the same script](eval/opinion-audit.ts) into the eval folder of a separate checkout at `33e34ce` and run it there.
 
-**What did the last review find?** Ordinary wording could still slip past the local rules. “Blog nhi chahiye” (don't want a blog) came back as a confirmed blog, and “10k followers” became a confirmed 10k budget. We fixed those causes and added [103 checks](eval/finalReview.test.ts). The version before the review, `7d8698d`, fails 85 of them when the file is copied into its eval folder. The checks also cover chat formats, masking and the client link.
+**What did an earlier review find?** Ordinary wording could still slip past the local rules. “Blog nhi chahiye” (don't want a blog) came back as a confirmed blog, and “10k followers” became a confirmed 10k budget. We fixed those causes and added [103 checks](eval/finalReview.test.ts). The version before the review, `7d8698d`, fails 85 of them when the file is copied into its eval folder. The checks also cover chat formats, masking and the client link.
+
+**Does “login skip nahi” drop the login?** It asks to keep it, but the local rules once confirmed it as excluded. Later reviews found several of these, including “login mat bhoolna” (don't forget the login) and “blog bhi nahi” (no blog either). The rules now read each item's own words, so “Login skip nahi, dark mode skip karo” keeps the login and drops dark mode. Wording that can mean either, such as “login skip nahi chahiye”, stays Unclear so the freelancer asks. [One test](eval/skip-nahi.test.ts) pairs every keep wording on its list with every drop wording, over 30,000 synthetic messages, and fails if any is confirmed the wrong way round. A typo such as “skip.nahi” is still read as skip.
 
 **Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The optional plain prompt under **Ask the client** uses an additional AI request and may agree with the checked result. The paired benchmark remains pending.
 
@@ -95,7 +97,7 @@ An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Gr
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and the full test suite work without an API key. Run `npm test` for the current count or open the [latest verification runs](https://github.com/arshilkxwork/briefready-codewarriors/actions) for the results on GitHub.
+Use Node 22 LTS and npm. Local checks and the full test suite work without an API key. On 23 December all 1,796 tests passed on Node 22 and 24. Run `npm test` for the current count or open the [latest verification runs](https://github.com/arshilkxwork/briefready-codewarriors/actions) for the results on GitHub.
 
 ~~~sh
 npm ci
@@ -112,6 +114,17 @@ npm run dev
 ~~~
 
 Built with Next.js App Router, React, TypeScript, Zod, Groq REST API, Cloudflare Workers AI, Anthropic SDK and Vitest. See [contract](lib/contracts.ts), [checker](lib/checker.ts), [local recognizer](lib/local.ts), [threads](lib/threads.ts), [masking](lib/mask.ts), [templates](lib/templates.ts) and [evaluation guide](eval/LABELING_GUIDE.md).
+
+### Checks before and after a merge
+
+Every push to a branch runs [Merge safety](.github/workflows/merge-safety.yml). It merges the latest main into the branch, then:
+
+- runs all tests on Node 22 and 24, and main's own copy of the tests against the new code
+- compares the results for over 1,100 messages with main
+- uses the built app in Chrome with a stand-in AI that marks everything as wanted
+- looks for committed keys and known vulnerabilities
+
+“Safe to merge” passes only if all of these do. After a merge, [Live site check](.github/workflows/live-check.yml) waits for the deployment and tests the public site.
 
 ### Optional live measurement
 
@@ -138,7 +151,7 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 | Member | Review area | In the commit history |
 |---|---|---|
 | Ayan Alam · lead | Acceptance cases, labels, presentation | Rate-limit backup, check for opinions the AI skips, limit and wording fixes, final review fixes, demo video |
-| Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq and Cloudflare support, price check, client link, evaluation, README |
+| Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq and Cloudflare support, price check, client link, Hinglish keep-or-drop rules, merge checks, evaluation, README |
 | Bhavya Nayal | Checker, triggers and thread rules | Rules for Hinglish exclusions, approximate amounts, features that can wait and more business types |
 | Vaidik Garg | Review UI, editing and accessibility | Brief download, WhatsApp button, keyboard shortcut, 404 page and review page title |
 
