@@ -62,6 +62,12 @@ async function locally(text, p = page) {
 
 const N = "Need a website. ";
 for (const [name, text, want] of [
+  ["approval pending", N + "The client hasn't approved the payment gateway yet.", "confirmed website; unclear payment gateway"],
+  ["keep blog", N + "Don't remove the blog.", "confirmed blog; confirmed website"],
+  ["staff exception", "Build a website without login except for staff.", "confirmed website; unclear no login"],
+  ["conditional checkout", "Need an app. Login is mandatory unless we decide to use guest checkout.", "confirmed app; unclear checkout; unclear login"],
+  ["page components", N + "Five public pages plus two private pages.", "confirmed five public pages; confirmed two private pages; confirmed website"],
+  ["cost components", N + "Budget 40k for design and 15k for development.", "confirmed 15k for development; confirmed 40k for design; confirmed website"],
   ["skip mat karna", `${N}Login skip mat karna, dark mode bhi.`, "confirmed dark mode; confirmed login; confirmed website"],
   ["don't skip", `${N}Don't skip login, blog.`, "confirmed blog; confirmed login; confirmed website"],
   ["request under a heading", "Don't want:\nblog\nWebsite chahiye", "confirmed website; confirmed, excluded no blog"],
@@ -119,6 +125,53 @@ await check("Message over the limit", async () => {
 await check("Not a request, and HTML in the message", async () => {
   await locally("😀 <img src=x onerror=alert(1)> ???");
   return page.getByRole("heading", { name: "This doesn't look like a project request" }).innerText();
+});
+
+await check("Quote Check · strict limit, invalid price, client decision and export", async () => {
+  await fresh();
+  const message = "Need a website. Budget under ₹50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.";
+  await page.locator("#request").fill(message);
+  await shot("demo-01-request");
+  await button("Check locally").click();
+  await page.locator(".results").waitFor();
+  await shot("demo-02-results");
+  const price = page.locator("#quote-price");
+  const status = page.locator(".quote-check [role=status]");
+  await button("Try the boundary").click();
+  await price.evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
+  const rejected = same(await status.innerText(), "₹50,000 breaks this limit. The boundary itself is excluded.");
+  await shot("demo-03-boundary");
+  await price.fill("n/a");
+  same(await status.innerText(), "Enter one positive amount, such as 50000 or 50k.");
+  await price.fill("49999");
+  const accepted = same(await status.innerText(), "₹49,999 fits this limit.");
+  await shot("demo-04-price");
+  await page.getByText("Create a client review link").click();
+  const choice = page.getByLabel("To confirm · Features · login").first();
+  await choice.check();
+  await choice.evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
+  await shot("demo-05-select");
+  const [client] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Open client view" }).click()]);
+  watch(client);
+  await client.getByLabel("Approve").check();
+  await shot("demo-06-client",client);
+  await button("Copy my reply", client).click();
+  const reply = await client.evaluate(() => navigator.clipboard.readText());
+  await client.close();
+  await page.bringToFront();
+  await page.locator("#reply").fill(reply);
+  await shot("demo-07-reply");
+  await button("Add reply and check again").click();
+  const login = page.locator(".item-confirmed", {hasText:"login"}).first();
+  await login.waitFor();
+  await login.evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
+  await shot("demo-08-approved");
+  const result = await shown();
+  if (!result.includes("unclear app") || !result.includes("confirmed login")) throw new Error(result);
+  const [file] = await Promise.all([page.waitForEvent("download"), button("Download brief").click()]);
+  same(file.suggestedFilename(), "project-brief.txt");
+  await shot("demo-09-brief");
+  return [rejected, accepted, result].join(" / ");
 });
 
 const text = `${N}Maybe a WhatsApp button. My trainer thinks we need an app.`;

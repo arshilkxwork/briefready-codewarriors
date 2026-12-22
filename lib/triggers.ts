@@ -4,6 +4,7 @@
 export type Trigger = { re: RegExp; label: string; before?: boolean };
 
 export const TENTATIVE_PATTERNS: Trigger[] = [
+  { re: /(?:\b(?:not|never)|n['’]?t)\s+(?:yet\s+)?(?:approv(?:e|ed)|sign(?:ed)?\s+off)\b|\b(?:awaiting|pending|waiting\s+for|subject\s+to)\s+(?:\w+\s+){0,2}approval\b/i, label: "approval pending" },
   { re: /\b(?:don['’]?t|do\s+not)\s+(?:touch|change|break)\b/i, label: "don't touch" },
   { re: /\bmaybe\b/i, label: "maybe" },
   { re: /\bmay\s+be\b/i, label: "may be" },
@@ -162,7 +163,7 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /\bnot\s+an?\b(?!\s+(?:problem|issue|big)\b)/i, label: "not a" },
   { re: /\b(?:must|should)(?:\s+not|n['’]t)\s+have\b(?!\s+(?:more|less|fewer|over|under)\b)/i, label: "must not have" },
   { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\b(?:skip|avoid|leave\s+out|get\s+rid\s+of)\b(?!\s+(?:mat|na|nahi)\b)/i, label: "skip" },
-  { re: /\b(?:remove|drop)\s+(?:the|our|that|this)\b/i, label: "remove" },
+  { re: /(?<!(?:n['’]?t|\b(?:not|never|no\s+need\s+to))\s+)\b(?:remove|drop)\s+(?:the|our|that|this)\b/i, label: "remove" },
   { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\bexclud(?:e|ing)\b/i, label: "exclude" },
   { re: /^\s*(?:please\s+|pls\s+)?(?:remove|delete|drop)\s+$/i, label: "remove", before: true },
   { re: /^\s*nahi\s+(?:chahiye|chaiye)\s+$/i, label: "nahi chahiye", before: true },
