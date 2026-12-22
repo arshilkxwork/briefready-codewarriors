@@ -72,7 +72,7 @@ The Round 2 report documents the earlier Claude implementation. The app now also
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 222 tests work without an API key. The Round 2 report lists 172 because it was written before the later tests were added.
+Use Node 22 LTS and npm. Local checks and all 222 tests work without an API key.
 
 ~~~sh
 npm ci
