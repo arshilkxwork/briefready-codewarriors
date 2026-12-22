@@ -4,20 +4,21 @@
 
 A freelancer can copy the right number and still make the wrong promise. BriefReady keeps the limit, the evidence and the open question together in an editable project brief.
 
-[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Demo video (2:34)](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
+[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Captioned demo (1:20)](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
 **CodeWarriors India 2026 · Round 2 · Team ayanalamxnaruto**
 
 ## Try the boundary case in 30 seconds
 
-Choose **The 50k trap**, or paste this message and select **Check with AI** for a masked provider check or **Check locally** to stay in the browser. Change **under** to **max** to see whether 50k itself would be allowed.
+Paste the message below and select **Check with AI**. For an offline demonstration, select **Check locally**. Press **Try the boundary**. A price of 50,000 breaks the limit. Change **under** to **max** and check again. Exactly 50,000 now fits.
 
-> Need a website. Budget under 50k. Need 5 pages minimum. Maybe add login later.
+> Need a website. Budget under 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.
 
 | Client evidence | A risky draft | Checked draft |
 |---|---|---|
 | “under 50k” | 50k | **Under 50k** · strict ceiling |
 | “5 pages minimum” | Exactly 5 pages | **At least 5 pages** · floor |
+| “My trainer thinks we need an app” | Include an app | **Unclear** · ask the client |
 | “Maybe add login later” | Build login | **Unclear** · ask before including |
 | No date | Guessed launch date | **To be confirmed** · ask for a date |
 
@@ -29,13 +30,19 @@ Select a quote to find its decision. Edit a field and copy the brief. Personal e
 
 Paste **Website for my cafe with menu and table reservation. Maybe add COD. Budget under 50k.** Check whether the menu and reservation survive, whether COD stays open and whether the budget would rule out a 50k quote.
 
-1. **Inspect the gaps.** Highlighted words can reveal a missed feature inside a sentence the model partly understood. The meter counts non-filler words linked to extracted values and qualifiers. It can flag paraphrases and miss a change in meaning.
-2. **Compare on your own example.** After a successful AI check, choose **Compare with a plain prompt**. This sends a second request. The two drafts stay separate. Check both against the original words.
-3. **Hand the decision back.** Edit a field and inspect **You propose**. Try the client preview locally. It sends nothing and records no binding approval.
+1. **Inspect the evidence.** Underlined words may be context, paraphrases or omitted work. Read them alongside the draft.
+2. **Test the price.** Enter 49,999. That fits the original strict ceiling. Your price stays in the browser.
+3. **Get an answer.** Expand **Ask the client → Create a client review link**. Select only non-sensitive items and open the client view. Try approving the project and changing the page count. The recipient copies their reply back to chat.
+
+Anyone with the link can read and modify the selected text. The URL fragment can remain in history. Links cannot be revoked and replies are unverified. Nothing sends automatically.
 
 ## What the checks changed
 
-**Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The comparison above lets you inspect an individual case. The full paired benchmark remains pending.
+**Can a suggestion become a promise?** We changed just the speaker in 17 synthetic variants of “My trainer thinks we need an app”, adjusting verb agreement. The previous local version at `33e34ce` confirmed 16 of 17 apps. The revised local checker marked all 17 unclear, with no misses. These are targeted regression examples written for this fix. They do not reproduce an independent panel’s full test set.
+
+Run `node --import tsx eval/opinion-audit.ts`. To reproduce the old result, copy [the same script](eval/opinion-audit.ts) into the eval folder of a separate checkout at `33e34ce` and run it there.
+
+**Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The optional plain prompt under **Ask the client** uses an additional AI request and may agree with the checked result. The paired benchmark remains pending.
 
 ### Local patterns on synthetic requests
 
@@ -84,7 +91,7 @@ An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Gr
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 271 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and all 303 tests work without an API key.
 
 ~~~sh
 npm ci
@@ -122,7 +129,7 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 
 | Member | Review area | In the commit history |
 |---|---|---|
-| Ayan Alam · lead | Acceptance cases, labels, presentation | Limit and wording fixes with their tests, demo video |
+| Ayan Alam · lead | Acceptance cases, labels, presentation | Limit and wording fixes with their tests, original demo video |
 | Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq support, evaluation, README |
 | Bhavya Nayal | Checker, triggers and thread rules | No separate commits |
 | Vaidik Garg | Review UI, editing and accessibility | No separate commits |
@@ -135,11 +142,11 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 | Read the conversation | Client selection, corrections and conflicts | Consented client threads |
 | Get answers in one reply | Questions, reply hints and a separate proposal list | Timed trials with participants |
 
-The next step for source checks is explicit approval. Thread review can then measure changes against that approved scope. Voice input would let clients answer the same questions in their preferred format.
+The next step for client replies is a verified approval record. Thread review can then measure changes against that approved scope. Voice input would let clients answer the same questions in their preferred format.
 
 ## Round 3
 
-1. **Client approval link.** The freelancer sends the client one private link. The client sees each item beside their own words and taps Approve, Change or Not sure, with no login. Every answer is saved with the time and updates the brief.
+1. **Verified approvals.** Extend the current copy-back review with expiring links, verified recipients and a dated record of exactly which version was accepted.
 2. **Scope change tracker.** Paste later messages and compare them with the approved brief. Work that was added, changed or dropped is listed with the client's quote, so the freelancer can price extra work before starting it.
 3. **Voice notes.** Upload a WhatsApp voice note in Hindi, English or Hinglish. The transcript goes through the same checks, and every item links back to the words that were spoken.
 
@@ -152,4 +159,4 @@ We still need independently labelled real requests and the [five-person timing s
 - [ ] We did **not** use an LLM or AI tool to build this project.
 - [x] We used an LLM / AI agent, details below.
 
-Claude Code (claude-opus-5-5) assisted planning, implementation, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script, record and edit the demo video. Its narration is a synthetic voice, and the AI answers in it are saved responses from the live site. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
+Claude Code (claude-opus-5-5) assisted planning, implementation, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script, record and edit the demo video. The silent walkthrough uses captioned interface captures from a local build with synthetic messages. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
