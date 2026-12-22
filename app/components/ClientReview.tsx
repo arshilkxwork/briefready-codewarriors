@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AnalyzeResponse } from "@/lib/contracts";
 import { FIELD_LABELS, formatValue, type EditableBrief, type EditableChecklist } from "@/lib/templates";
+import { retrySeconds } from "@/lib/http";
 import { proposalLines } from "@/lib/proposals";
 import { reviewPath } from "@/lib/share";
 import CopyButton from "./CopyButton";
@@ -23,8 +24,8 @@ export function PromptComparison({ result, text }: { result: AnalyzeResponse; te
         signal: AbortSignal.timeout(55000),
       });
       if (res.status === 429) {
-        const delay = Number(res.headers.get("retry-after"));
-        setMessage("Comparison limit reached. Try again in " + (delay > 0 ? Math.ceil(delay) : 60) + " seconds.");
+        const delay = retrySeconds(res.headers.get("retry-after")) ?? 60;
+        setMessage("Comparison limit reached. Try again in " + delay + " seconds.");
         return;
       }
       const data = await res.json();
@@ -40,7 +41,7 @@ export function PromptComparison({ result, text }: { result: AnalyzeResponse; te
     i.polarity === "exclude" ? "Exclude" : "", formatValue(i)].filter(Boolean).join(" · "));
   return <div className="prompt-compare">
     <h3>Would a plain prompt agree?</h3>
-    <p className="group-note">Send the same request for one more AI check with a short prompt. The comparison stays out of your brief.</p>
+    <p className="group-note">This uses one more of the five AI requests per minute shared by your IP address. The comparison stays out of your brief.</p>
     {!comparison && <button type="button" disabled={busy} className="btn btn-secondary" onClick={compare}>
       {busy ? "Comparing…" : "Compare with a plain prompt"}
     </button>}

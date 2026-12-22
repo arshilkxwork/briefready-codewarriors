@@ -16,7 +16,11 @@ function occurrences(text: string, quote: string): number[] {
   return out;
 }
 
-const path = process.argv[2] ?? "eval/requests.json";
+const path = process.argv[2];
+if (!path || path === "--help") {
+  console.log("Usage: npm run eval:locate -- <file.json>\nUpdates quote offsets in place. Copy eval/requests.example.json to a working file first.");
+  process.exit(0);
+}
 const data = JSON.parse(readFileSync(path, "utf8")) as EvalFile;
 const errors: string[] = [];
 

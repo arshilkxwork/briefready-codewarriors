@@ -1,14 +1,21 @@
 import type { AnalyzeError, AnalyzeResponse } from "./contracts";
 
+// Retry-After may be a delay or a UTC HTTP date. A zero delay still
+// needs a one-second floor to avoid a tight retry loop.
+export function retrySeconds(header?: string | null): number | null {
+  const value = header?.trim();
+  if (!value) return null;
+  const seconds = /^\d+(?:\.\d+)?$/.test(value) ? Number(value)
+    : /[a-z]/i.test(value) ? (Date.parse(value) - Date.now()) / 1000 : NaN;
+  return Number.isFinite(seconds) ? Math.max(1, Math.ceil(seconds)) : null;
+}
+
 // Proxies often send an HTML error page. Never display its contents.
 export async function readAnalysis(res: Response): Promise<AnalyzeResponse | AnalyzeError> {
   const data = await res.json().catch(() => null);
   if (res.status === 429 || data?.error?.code === "rate_limited") {
-    const header = res.headers.get("retry-after");
-    const wait = header && !Number.isFinite(Number(header))
-      ? (Date.parse(header) - Date.now()) / 1000
-      : Number(header || data?.error?.retryAfterSeconds);
-    const seconds = Number.isFinite(wait) && wait > 0 ? Math.ceil(wait) : 60;
+    const seconds = retrySeconds(res.headers.get("retry-after"))
+      ?? retrySeconds(String(data?.error?.retryAfterSeconds ?? "")) ?? 60;
     return { error: { code: "rate_limited", message: "AI request limit reached.", retryAfterSeconds: seconds } };
   }
   if (typeof data?.error?.message === "string" && typeof data.error.code === "string") return data;
