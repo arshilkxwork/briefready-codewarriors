@@ -4,11 +4,17 @@
 
 A freelancer can copy the right number and still make the wrong promise. BriefReady keeps the limit, the evidence and the open question together in an editable project brief.
 
-[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Demo video (2:34, recorded before the price check and client link)](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
+[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Quote to approval · 54s](docs/BriefReady-quote-to-approval.mp4) · [Original narrated demo · 2:34](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
 **CodeWarriors India 2026 · Round 2 · Team ayanalamxnaruto**
 
 ![BriefReady checking the message below. 50,000 breaks the client's limit of under 50k. Website, budget and pages are Confirmed. The app and login are Unclear, with the reason for each.](docs/review-screen.png)
+
+**Watch one decision change.** The [54-second captioned demo](docs/BriefReady-quote-to-approval.mp4) uses real Chrome screenshots and synthetic input. The quote fails at ₹50,000 and passes at ₹49,999. The client approves only login. The trainer’s app suggestion stays open.
+
+[Browser test output](docs/evidence/browser.txt) · [Price check](docs/evidence/demo-03-boundary.png) · [Client view](docs/evidence/demo-06-client.png) · [Updated brief](docs/evidence/demo-08-approved.png) · [Offline fallback](docs/evidence/4-no-network.png) · [Study kit](docs/study.md) · [Judge rehearsal](docs/judge-rehearsal.md)
+
+**A failure worth seeing.** [20 frozen synthetic cases](https://github.com/arshilkxwork/briefready-codewarriors/blob/1af93c0f9984c6aa6a75de4cf411bbbe736fd957/docs/frozen-pairs.md) caught a temporary checkout restriction that became a permanent exclusion. The first patch had one false confirmation out of 46. After the fix, the same local test had zero out of 45. Those inputs are now regression cases. Independent labels and a paired live comparison remain pending.
 
 ## Try the boundary case in 30 seconds
 
@@ -166,4 +172,4 @@ We still need independently labelled real requests and the [five-person timing s
 - [ ] We did **not** use an LLM or AI tool to build this project.
 - [x] We used an LLM / AI agent, details below.
 
-Claude Code (claude-opus-5-5 and claude-opus-5-6) assisted planning, implementation, review, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script, record and edit the demo video. Its narration is a synthetic voice, and the AI answers in it are saved responses from the live site. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
+Claude Code (claude-opus-5-5 and claude-opus-5-6) assisted planning, implementation, review, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script and edit the demos. The original 2:34 walkthrough uses synthetic narration and saved AI responses from the live site. The 54-second captioned companion uses local mode and browser test captures. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).

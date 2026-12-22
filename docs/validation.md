@@ -1,5 +1,9 @@
 # How to challenge BriefReady
 
+## Captured run on 23 December
+
+[47 browser checks and 10 HTTP checks](evidence/browser.txt) passed on [build 3ceaf97](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/51171166790/job/158041081308). The text file reproduces the result lines with CI prefixes removed. A stand-in supplied model responses. The [54-second video](BriefReady-quote-to-approval.mp4) uses the local path and crops of the screenshots from that same run. The existing narrated demo predates the price check and link.
+
 ## Two-minute walkthrough
 
 | Time | Action | What to inspect |
@@ -17,20 +21,7 @@
 
 ## Five-person timing study
 
-No participant results are included. Recruit five consenting volunteers. Use two synthetic projects. Give each participant the project card privately, then show questions generated from “Need a website.” Start at reveal and stop at the first complete reply. Record seconds, completion, errors, clarifications and an anonymous observation. Mark incomplete at 180 seconds. No recordings or names needed.
-
-* A needs 5 pages by 20 January. The client supplies copy and images. Include booking. Finish when live on the client's domain.
-* B needs 3 pages by 12 March. The developer supplies content. Include a contact form. Finish after final review.
-
-| ID | First | Second | Open seconds | Choices seconds | Errors and follow-ups | Observation |
-|---|---|---|---|---|---|---|
-| P1 | A open | B choices | | | | |
-| P2 | B choices | A open | | | | |
-| P3 | B open | A choices | | | | |
-| P4 | A choices | B open | | | | |
-| P5 | A open | B choices | | | | |
-
-Report median seconds, completed counts and errors per mode, plus median paired difference among participants completing both. Keep changes tied to observations.
+[Moderator script, project cards, task order and scoring instructions](study.md) · **0/5 volunteers**. No measured speedup. The script uses the same five app questions in both formats. Neither card repeats the sample answers in the reply hint.
 
 ## Release checks
 
