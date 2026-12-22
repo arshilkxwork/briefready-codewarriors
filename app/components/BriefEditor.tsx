@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { TBC, type EditableBrief, type EditableChecklist } from "@/lib/templates";
 
 export default function BriefEditor({
@@ -19,11 +19,7 @@ export default function BriefEditor({
   onChecklistChange: (next: EditableChecklist) => void;
 }) {
   // A newly added checklist line gets the cursor, so typing goes into it.
-  const [focusId, setFocusId] = useState<string | null>(null);
-  const lineRefs = useRef<Record<string, HTMLInputElement | null>>({});
-  useEffect(() => {
-    if (focusId) lineRefs.current[focusId]?.focus();
-  }, [focusId]);
+  const pendingFocus = useRef<string | null>(null);
 
   return (
     <div className="brief-editor">
@@ -71,7 +67,10 @@ export default function BriefEditor({
               <input
                 id={`check-${c.id}`}
                 ref={(el) => {
-                  lineRefs.current[c.id] = el;
+                  if (el && pendingFocus.current === c.id) {
+                    pendingFocus.current = null;
+                    el.focus();
+                  }
                 }}
                 placeholder="Describe a deliverable"
                 value={c.text}
@@ -95,9 +94,9 @@ export default function BriefEditor({
           type="button"
           className="btn btn-quiet"
           onClick={() => {
-            const id = `custom-${Date.now()}`;
+            const id = `custom-${crypto.randomUUID()}`;
+            pendingFocus.current = id;
             onChecklistChange([...checklist, { id, text: "", edited: true }]);
-            setFocusId(id);
           }}
         >
           Add a line

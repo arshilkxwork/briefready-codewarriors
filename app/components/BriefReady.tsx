@@ -1,5 +1,6 @@
 "use client";
 
+import { sameRequest, StoredDraft, type Stored } from "@/lib/storedDraft";
 import QuoteCheck from "./QuoteCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
@@ -52,17 +53,6 @@ const STEPS = [
 
 const STORE_KEY = "briefready:v2";
 
-type Stored = {
-  text: string;
-  analyzedText: string;
-  clientName: string | null;
-  result: AnalyzeResponse;
-  origin: Origin;
-  brief: EditableBrief;
-  generatedBrief: EditableBrief;
-  checklist: EditableChecklist;
-};
-
 // A daily limit can take hours to reset, so long waits read as minutes.
 function waitText(seconds: number): string {
   return seconds > 120 ? "in about " + Math.ceil(seconds / 60) + " minutes" : "in " + seconds + " seconds";
@@ -107,7 +97,16 @@ export default function BriefReady() {
       : defaultClient(thread.speakers)
     : null;
 
-  const preview = useMemo(() => text.trim() && text.length <= 1200 && text !== analyzedText
+  // null: follow the text. Edits stay for the same request, not for a new project.
+  const [preserve, setPreserve] = useState<boolean | null>(null);
+  const sameClient = !!result && clientName === result.thread.clientName;
+  const stale = !!result && (text.trim() !== analyzedText.trim() || !sameClient);
+  const removed = useMemo(() => result ? freshChecklist(result).filter(line =>
+    !checklist.some(c => c.id === line.id)) : [], [result, checklist]);
+  const hasEdits = brief.some(s => s.edited) || checklist.some(c => c.edited) || removed.length > 0;
+  const keepChecked = preserve ?? sameRequest(analyzedText, text);
+  const keepEdits = sameClient && keepChecked;
+  const preview = useMemo(() => text.trim() && text.length <= 1200 && text.trim() !== analyzedText.trim()
     ? localAnalysis(text, clientName) : null, [text, clientName, analyzedText]);
   const coverage = useMemo(() => scopeCoverage(analyzedText, result?.items ?? []), [result, analyzedText]);
   const [wait, setWait] = useState(0);
@@ -124,7 +123,7 @@ export default function BriefReady() {
     try {
       const raw = sessionStorage.getItem(STORE_KEY);
       if (!raw) return;
-      const s = JSON.parse(raw) as Stored;
+      const s = StoredDraft.parse(JSON.parse(raw));
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage
       setText(s.text);
       setClientChoice(s.clientName);
@@ -165,12 +164,15 @@ export default function BriefReady() {
         const prev = brief.find((b) => b.key === s.key);
         return prev?.edited ? { ...s, value: prev.value, edited: true } : s;
       });
+      // A newly generated line can reuse a deleted line's positional ID.
+      nextChecklist = nextChecklist.filter(c => !removed.some(old => old.text === c.text));
       const editedPrev = checklist.filter((c) => c.edited);
       nextChecklist = [
         ...nextChecklist.map((c) => editedPrev.find((p) => p.id === c.id) ?? c),
         ...editedPrev.filter((p) => !nextChecklist.some((c) => c.id === p.id)),
       ];
     }
+    setPreserve(null);
     setSentQuestions(res.questions.slice(0, TOP_QUESTIONS));
     setReply("");
     setShowMasked(false);
@@ -341,7 +343,7 @@ export default function BriefReady() {
           className="intake-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void analyze(text);
+            void analyze(text, { keepEdits });
           }}
         >
           <label htmlFor="request" className="field-label">
@@ -390,11 +392,17 @@ export default function BriefReady() {
               {FIELD_LABELS[i.field]} · {i.polarity === "exclude" ? "Exclude " : ""}{formatValue(i)} · {i.status}
             </span>)}
           </div>}
+          {result && hasEdits && sameClient && (
+            <label className="group-note">
+              <input type="checkbox" checked={keepChecked} onChange={e => setPreserve(e.target.checked)} />
+              Keep my brief and checklist edits when rechecking. Use Clear for a new project.
+            </label>
+          )}
           <div className="intake-actions">
             <button type="submit" className="btn btn-primary" disabled={phase === "loading" || wait > 0}>
               {phase === "loading" ? "Checking…" : wait ? "Try again " + waitText(wait) : "Check with AI"}
             </button>
-            <button type="button" className="btn btn-secondary" disabled={phase === "loading"} onClick={() => runLocal(text)}>Check locally</button>
+            <button type="button" className="btn btn-secondary" disabled={phase === "loading"} onClick={() => runLocal(text, keepEdits)}>Check locally</button>
             {text && phase !== "loading" ? (
               <button
                 type="button"
@@ -471,21 +479,23 @@ export default function BriefReady() {
                 : "Nothing was confirmed"}
           </h2>
           <p>{error.message}</p>
-          {validateInput(text).ok && <button type="button" className="btn btn-secondary" onClick={() => runLocal(text, analyzedText !== "" && text.startsWith(analyzedText))}>Check locally instead</button>}
+          {validateInput(text).ok && <button type="button" className="btn btn-secondary" onClick={() => runLocal(text, keepEdits)}>Check locally instead</button>}
           {!["empty", "too_long", "bad_request", "not_configured"].includes(error.code) ? (
             <div className="row-actions">
-              <button type="button" className="btn btn-primary" onClick={() => void analyze(text)}>
-                Try again
+              <button type="button" className="btn btn-primary" disabled={wait > 0} onClick={() => void analyze(text, { keepEdits })}>
+                {wait ? "Try again " + waitText(wait) : "Try again"}
               </button>
             </div>
           ) : null}
         </section>
       ) : null}
 
-      {phase === "done" && result && origin && (text !== analyzedText || clientName !== result.thread.clientName) ? (
-        <p role="status">The request or client changed. Check again to refresh the draft.</p>
-      ) : phase === "done" && result && origin ? (
+      {phase === "done" && result && origin ? (
         <div className="results" ref={resultsRef} tabIndex={-1} aria-label="Checked draft" role="region">
+          {stale && <p className="unread" role="status">
+            <strong>Previous draft.</strong> Recheck the updated request before sharing or adding a reply.
+            {!sameClient && " The client changed. Rechecking will discard the previous edits."}
+          </p>}
           {error && (origin.kind === "local" || origin.kind === "saved") && <p className="unread" role="status">
             <strong>AI unavailable. {origin.kind === "saved" ? "Showing a saved AI answer for this example." : "Showing a local draft."}</strong> {error.message}
             {wait > 0 && <> Try again {waitText(wait)}.</>}
@@ -587,6 +597,7 @@ export default function BriefReady() {
                     />
                   </ReviewStep>
 
+                  {!stale && (<>
                   <ReviewStep title="3 · Ask the client">
                     <QuestionsPanel key={analyzedText + clientName + origin.kind} questions={result.questions} onChosenChange={setSentQuestions} />
                     <ClientReview key={analyzedText + clientName} brief={brief} checklist={checklist} />
@@ -631,6 +642,7 @@ export default function BriefReady() {
                       </div>
                     </div>
                   </ReviewStep>
+                  </>)}
                 </>
               ) : null}
 
