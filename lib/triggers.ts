@@ -4,7 +4,7 @@
 export type Trigger = { re: RegExp; label: string; before?: boolean };
 
 export const TENTATIVE_PATTERNS: Trigger[] = [
-  { re: /\b(?:not|never|cannot|(?:is|are|was|were|has|have|had|did|does|do|wo|would|ca|could|should|ai)n['’]?t)\s+(?:(?:yet|been)\s+){0,2}(?:approv(?:e|ed)|sign(?:ed)?\s+off)\b|\b(?:awaiting|pending|waiting\s+for|subject\s+to)\s+(?:\w+\s+){0,2}approval\b/i, label: "approval pending" },
+  { re: /\b(?:not|never|cannot|(?:is|are|was|were|has|have|had|did|does|do|wo|would|ca|could|should|must|need|sha|ai)n['’]?t)\s+(?:(?:yet|been|really|actually|formally|officially|fully)\s+){0,3}(?:approv(?:e|ed)|sign(?:ed)?\s+off)\b|\b(?:awaiting|pending|waiting\s+for|subject\s+to)\s+(?:\w+(?:['’]s)?\s+){0,4}approval\b|\bno\s+approval(?:\s+yet)?\b/i, label: "approval pending" },
   { re: /\b(?:don['’]?t|do\s+not)\s+(?:touch|change|break)\b/i, label: "don't touch" },
   { re: /\bmaybe\b/i, label: "maybe" },
   { re: /\bmay\s+be\b/i, label: "may be" },
@@ -148,7 +148,7 @@ export const APPROXIMATE_PATTERNS: Trigger[] = [
 
 // Words that rule something out when they come BEFORE it ("no login").
 export const EXCLUSION_PATTERNS: Trigger[] = [
-  { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection)\b|\s+need\s+to\s+(?:skip|avoid|remove|drop)\b)/i, label: "no" },
+  { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection|approval)\b|\s+need\s+to\s+(?:skip|avoid|remove|drop)\b)/i, label: "no" },
   { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement|put|keep|show)\b/i, label: "do not include" },
   // "Useless without booking" and "don't launch without it" ask for the thing.
   { re: /(?<!(?:n['’]t|\b(?:cannot|cant|dont|never|useless|incomplete|pointless))\s+(?:[a-z]+\s+){0,2})\bwithout\b/i, label: "without" },
