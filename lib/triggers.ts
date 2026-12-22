@@ -126,6 +126,7 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection)\b)/i, label: "no" },
   { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement)\b/i, label: "do not include" },
   { re: /\bwithout\b/i, label: "without" },
+  { re: /(?<!\bke\s+)\bbina\s+$/i, label: "bina", before: true },
   // "not asking for", "aren't looking for", "don't really want", but not "don't forget to include".
   { re: /(?:\b(?:not|never|dont|doesnt|wont)|n['’]t)\s+(?!forget|hesitate|miss)(?:[a-z]+\s+){0,2}?(?:ask(?:ed|ing)?\s+for|looking\s+for|interested\s+in|planning|want(?:ing)?|need(?:ing)?|requir(?:e|ing)|includ(?:e|ing))\b/i, label: "not wanted" },
   { re: /(?<!\b(?:why|if|or)\s)\bnot\s+$/i, label: "not", before: true },
@@ -142,7 +143,7 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /\bdon['’]?t\s+(?:want|need)\s*[.!]?$/i, label: "don't need" },
   { re: /^\s*[:–-]\s*no\b/i, label: "no" },
   { re: /^\s+(?:is|are|seems|looks)\s+(?:too|very)\s+(?:expensive|costly|slow|complicated)\b/i, label: "too expensive" },
-  { re: /^\s+(?:ke\s+)?bina\b/i, label: "ke bina" },
+  { re: /^\s+ke\s+bina\b/i, label: "ke bina" },
   { re: /^\s+abhi\s+nah(?:i|in|ee)\b/i, label: "abhi nahi" },
   { re: /\bnah(?:i|in|ee)\s+(?:chahiye|chaiye|hona|chahte|chahta|chahti)\b/i, label: "nahi chahiye" },
   // "App nahi, website chahiye", but not "website nahi hai" or "nahi pata".
