@@ -5,6 +5,7 @@ import { FIELD_LABELS } from "@/lib/templates";
 import { callModel } from "@/lib/model";
 import { buildAnalysis, clientToken, prepare } from "@/lib/pipeline";
 import { clientKey, RateLimiter } from "@/lib/rateLimit";
+import { addSkipped } from "@/lib/skipped";
 import { validateInput } from "@/lib/validate";
 
 export const maxDuration = 60;
@@ -122,11 +123,11 @@ export async function POST(request: Request) {
     return Response.json({ model: result.model, lines }, { headers: { "Cache-Control": "no-store" } });
   }
 
-  const analysis: AnalyzeResponse = buildAnalysis(
+  const analysis: AnalyzeResponse = addSkipped(prep, buildAnalysis(
     prep,
     result.output.items,
     { kind: "live", model: result.model },
     result.rejected,
-  );
+  ));
   return Response.json(analysis, { headers: { "Cache-Control": "no-store" } });
 }

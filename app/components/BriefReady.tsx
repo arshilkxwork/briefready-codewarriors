@@ -22,6 +22,7 @@ import ReviewStep from "./ReviewStep";
 import { defaultClient, parseThread } from "@/lib/threads";
 import { readAnalysis } from "@/lib/http";
 import { scopeCoverage } from "@/lib/coverage";
+import { SKIPPED_RULE } from "@/lib/skipped";
 import { localAnalysis } from "@/lib/local";
 import { replyHint, formatValue, FIELD_LABELS } from "@/lib/templates";
 import { validateInput } from "@/lib/validate";
@@ -39,7 +40,7 @@ type Origin = { kind: "local" } | { kind: "live"; model: string | null } | { kin
 
 function changes(result: AnalyzeResponse) {
   return result.dropped.length + result.items.filter(i => i.status !== i.proposedStatus ||
-    i.rulesApplied.some(r => ["limit","approximate","correction-verified","duplicate-merged"].includes(r))).length;
+    i.rulesApplied.some(r => ["limit","approximate","correction-verified","duplicate-merged",SKIPPED_RULE].includes(r))).length;
 }
 
 const STEPS = [
@@ -557,7 +558,7 @@ export default function BriefReady() {
               <details className="step checks-step">
                 <summary>
                   <span className="summary-title">Before and after checks</span>
-                  <span className="summary-note">{changes(result)} proposals changed or removed</span>
+                  <span className="summary-note">{changes(result)} proposals changed, added or removed</span>
                 </summary>
                 <ChecksView result={result} />
               </details>
