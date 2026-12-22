@@ -64,11 +64,11 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 | Mode | Proposal source | What to expect |
 |---|---|---|
 | Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms only. Unfamiliar wording can be missed. Sentences with no match are listed under the request. |
-| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Two 20-second attempts at most for a schema error. Failed calls show no confirmations. |
+| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Two 20-second attempts at most for a schema error or a Groq 400. Failed calls show no confirmations. |
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
 
-The Round 2 report documents the earlier Claude implementation. The app now also supports Groq strict structured outputs with openai/gpt-oss-20b. No live provider comparison has been run; the archive remains labelled separately.
+An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, and Claude is the fallback when no Groq key is set. No live provider comparison has been run; the archive remains labelled separately.
 
 ## Run locally
 
@@ -102,7 +102,7 @@ For consented, redacted real examples use the ignored eval/requests.json. The ru
 
 Local checks run in the tab. AI mode sends original text to the application server. The server masks common names, emails, phones, URLs, handles, some addresses and ID patterns before contacting Groq or Anthropic, depending on server configuration. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
 
-The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. Shared networks share the allowance. Cross-instance enforcement has yet to be tested. See [release checks](docs/validation.md). Clients must approve final scope.
+The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. The live site returned 429 above the limit the same day. Shared networks share the allowance. Groq has its own limit and can refuse checks sent at the same moment. Cross-instance enforcement has yet to be tested. See [release checks](docs/validation.md). Clients must approve final scope.
 
 ## How we built it
 
@@ -117,11 +117,11 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 
 ## Round 3
 
-1. Freeze independently labelled English and Hinglish requests. Compare both prompts, checked results and Missing with false-confirmation and coverage counts.
-2. Link non-adjacent approvals to specific suggestions. Measure ambiguous approvals, changed decisions and conflicts across multi-party chats.
-3. Run paired trials for one-reply versus open questions. Compare median completion time, errors and follow-ups.
+1. **Client approval link.** The freelancer sends the client one private link. The client sees each item beside their own words and taps Approve, Change or Not sure, with no login. Every answer is saved with the time and updates the brief.
+2. **Scope change tracker.** Paste later messages and compare them with the approved brief. Work that was added, changed or dropped is listed with the client's quote, so the freelancer can price extra work before starting it.
+3. **Voice notes.** Upload a WhatsApp voice note in Hindi, English or Hinglish. The transcript goes through the same checks, and every item links back to the words that were spoken.
 
-A first studio pilot could show the quote behind each added, removed or revised commitment, then ask the client to approve only the differences. Measure disputed changes and time to approval.
+We still need independently labelled real requests and the [five-person timing study](docs/validation.md).
 
 ## AI usage disclosure
 
