@@ -147,7 +147,7 @@ export const APPROXIMATE_PATTERNS: Trigger[] = [
 
 // Words that rule something out when they come BEFORE it ("no login").
 export const EXCLUSION_PATTERNS: Trigger[] = [
-  { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection)\b)/i, label: "no" },
+  { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection)\b|\s+need\s+to\s+(?:skip|avoid|remove|drop)\b)/i, label: "no" },
   { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement|put|keep|show)\b/i, label: "do not include" },
   // "Useless without booking" and "don't launch without it" ask for the thing.
   { re: /(?<!(?:n['’]t|\b(?:cannot|cant|dont|never|useless|incomplete|pointless))\s+(?:[a-z]+\s+){0,2})\bwithout\b/i, label: "without" },
@@ -161,7 +161,7 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /(?<!\b(?:why|if|or)\s)\bnot\s+$/i, label: "not", before: true },
   { re: /\bnot\s+an?\b(?!\s+(?:problem|issue|big)\b)/i, label: "not a" },
   { re: /\b(?:must|should)(?:\s+not|n['’]t)\s+have\b(?!\s+(?:more|less|fewer|over|under)\b)/i, label: "must not have" },
-  { re: /\b(?:skip|avoid|leave\s+out|get\s+rid\s+of)\b/i, label: "skip" },
+  { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\b(?:skip|avoid|leave\s+out|get\s+rid\s+of)\b(?!\s+(?:mat|na|nahi)\b)/i, label: "skip" },
   { re: /\b(?:remove|drop)\s+(?:the|our|that|this)\b/i, label: "remove" },
   { re: /\bexclud(?:e|ing)\b/i, label: "exclude" },
   { re: /^\s*nahi\s+(?:chahiye|chaiye)\s+$/i, label: "nahi chahiye", before: true },
@@ -211,7 +211,7 @@ const NEW_ASK_RE = /(?<=\bwithout\s+[\w ]{1,20}\s)with\s|(?<!\b(?:no|not|never|d
 
 // "Login mat bhoolna" and "login skip mat karna" ask for the login. Words after
 // that belong to something else.
-const KEEP_RE = /\b(?:mat\s+(?:bh?(?:oo|u)l|hata|chh?od|nikal|miss|skip|ignore|cancel|remove|delete|drop)\w*|(?:bh?(?:oo|u)l\w*|chh?odna|hatana)\s+mat|(?:miss|skip|ignore|cancel|remove|delete|drop|avoid)\s+mat)\b/i;
+const KEEP_RE = /\b(?:mat\s+(?:bh?(?:oo|u)l|hata|chh?od|nikal|miss|skip|ignore|cancel|remove|delete|drop)\w*|(?:bh?(?:oo|u)l\w*|chh?odna|hatana)\s+mat|(?:miss|skip|ignore|cancel|remove|delete|drop|avoid)\s+(?:mat|na|nahi)\s+kar\w*|(?:miss|skip|ignore|cancel|remove|delete|drop|avoid)\s+mat)\b/i;
 function beforeKeep(quote: string, post: string): [string, string] {
   const inQuote = KEEP_RE.exec(quote);
   if (inQuote) return [quote.slice(0, inQuote.index), ""];
@@ -253,13 +253,49 @@ const LIST_WORD = String.raw`(?!(?:need|want|add|include|just|only|please|build|
 const LIST_ENTRY = String.raw`${LIST_WORD}(?: ${LIST_WORD}){0,2}`;
 const LIST_JOIN = String.raw`(?:, ?(?:(?:and|or|aur) )?| (?:and|or|aur) )`;
 const EXCLUDED_LIST_RE = new RegExp(
-  String.raw`\b(?:no|without|skip|avoid|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)) ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
+  String.raw`\b(?:no|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to) )(?:skip|avoid)(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)) ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
+
+const LIST_GOES_ON_RE = new RegExp(String.raw`^(?:, ?${LIST_ENTRY})*,? (?:and|or|aur) ${LIST_ENTRY}\s*(?:[.!?;,\n]|$)`, "iu");
+
+function excludedList(textBefore: string) {
+  const text = textBefore.slice(-120).replace(/\bno\s+wait\b/gi, "correction");
+  const hit = EXCLUDED_LIST_RE.exec(text);
+  if (!hit) return null;
+  return {
+    word: /^\p{L}+/u.exec(hit[0])?.[0].toLowerCase(),
+    opensSentence: /(?:^|[.!?;\n])\s*$/.test(text.slice(0, hit.index)),
+    joinedByWord: / (?:and|or|aur) /i.test(hit[0]),
+    endsInOr: / or $/i.test(hit[0]),
+    endsInComma: /,\s*$/.test(hit[0]),
+    hasNumber: /\d/.test(hit[0]),
+  };
+}
 
 // textBefore: the sentence up to the item. Only its end matters.
-export function followsExcludedList(textBefore: string, explicitOnly = false): boolean {
-  const hit = EXCLUDED_LIST_RE.exec(textBefore.slice(-120).replace(/\bno\s+wait\b/gi, "correction"));
-  // A bare "no" followed by a comma can also start a new instruction.
-  return !!hit && !(explicitOnly && /^(?:no|without)\b/i.test(hit[0]));
+export function followsExcludedList(textBefore: string): boolean {
+  return !!excludedList(textBefore);
+}
+
+// The list clearly covers the item too. After a bare "no", or a comma list in the
+// middle of a sentence, the next entry can be a new instruction ("no login, gallery").
+export function surelyExcluded(textBefore: string, after: string): boolean {
+  const list = excludedList(textBefore);
+  if (!list || list.hasNumber || list.word === "no") return false;
+  if (startsRequest(after)) return false;
+  return list.word !== "without" || list.opensSentence || list.joinedByWord || LIST_GOES_ON_RE.test(after);
+}
+
+// "No login, blog is required": the item after the list is wanted.
+export function requestAfterList(textBefore: string, after: string): boolean {
+  const list = excludedList(textBefore);
+  if (!list || !startsRequest(after)) return false;
+  if (list.word !== "no" && list.word !== "without") return true;
+  return list.endsInComma && /\b(?:must|needed|required|chahiye|chaiye|zaroori|essential|mandatory)\b/i.test(after.split(/[.!?;,\n]/)[0]);
+}
+
+// "Without login, 5 pages": a page count, price or date isn't another entry.
+export function quantityAfterList(textBefore: string): boolean {
+  return !!excludedList(textBefore) && !excludedList(textBefore)?.endsInOr;
 }
 
 // "Skip login, gallery is a must": the comma starts a new request.

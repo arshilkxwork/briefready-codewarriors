@@ -50,6 +50,13 @@ const SIGNED_NAME_RE = new RegExp(
 // First words of a contact name that are ordinary words in a request.
 const NOT_A_FIRST_NAME = /^(?:web|site|website|shop|store|studio|design|designer|digital|dev|app|client|the|new|my|team|clinic|salon|gym|cafe|bakery|logo|brand|smart|royal|green|blue|media|tech|creative|home|school|hotel|dr|mr|mrs|ms|shri|smt)$/i;
 
+// "5 login block" and "1000 word blog post road map" are scope. No street has these names.
+const NEVER_A_STREET_RE = /\b(?:log ?in|sign ?up|users?|words?|blogs?|checkout|dashboards?|homepage|navbar|faqs?|pricing|testimonials?|cta)\b/i;
+// These can be part of a real name ("Church Gate Road"), so only typed in lower case.
+const LAYOUT_BLOCK_RE = /\b(?:hero|text|image|video|content|feature|header|footer|card|code|form|contact|menu|booking|payment|info|quote) block$/;
+
+const CITY = String.raw`(?:greater |new |navi )?(?:noida|delhi|mumbai|gurgaon|gurugram|faridabad|ghaziabad|chandigarh|mohali|panchkula|dwarka|rohini|vashi|nerul|kharghar|belapur|airoli|gandhinagar|jaipur|lucknow|bengaluru|bangalore|hyderabad|pune|kolkata|chennai|ahmedabad|indore|bhopal|bhilai|raipur|ranchi|patna)`;
+
 function collectSpans(text: string, extraNames: string[]): RawSpan[] {
   const spans: RawSpan[] = [];
   const push = (start: number, end: number, kind: MaskKind) => spans.push({ start, end, kind });
@@ -61,7 +68,8 @@ function collectSpans(text: string, extraNames: string[]): RawSpan[] {
     ["ADDRESS", /\b\d{1,5}(?!k\b)[A-Z]?,?[ \t]+(?:(?!(?:pages?|items?|screens?|products?|photos?|images?|days?|weeks?|months?|years?|logos?|banners?|landing|websites?|sites?|apps?|for|the|in|my|our|an?|and|with|of|to|on|at|near|need|want|chahiye|ke|ka|ki|budget|lakh|thousand|hazaa?r)\b)[A-Z][\w.-]*[ \t]+){1,5}(?:street|st|road|rd|avenue|lane|nagar|marg|sector|block)\b/gi],
     ["ADDRESS", /\b(?:Flat|Plot|House|Door|Shop|H\.?)[ \t]{0,3}(?:[Nn]o\.?)?[ \t]{0,3}[A-Z]?-?\d+[A-Z]?\b(?:,[ \t]{0,3}[A-Z][\w.]*(?:[ \t]{1,3}[A-Z][\w.]*){0,3}(?=[ \t]{0,3}(?:[,.\n-]|$)))+(?:[ \t]{0,3}-?[ \t]{0,3}\d{6}\b)?/g],
     ["ADDRESS", /\b(?:pin ?code|pin)[ \t]{0,3}[:-]?[ \t]{0,3}\d{6}\b/gi],
-    ["ADDRESS", /\b(?:Sector|sector|SECTOR)[ \t-]+\d{1,3}[a-zA-Z]?\b(?:,[ \t]*[A-Z][a-z]+)?/g],
+    ["ADDRESS", new RegExp(String.raw`\bsector[ \t-]+\d{1,3}[a-z]?\b,?[ \t]*${CITY}\b`, "gi")],
+    ["ADDRESS", /\b(?:Sector|sector|SECTOR)[ \t-]+\d{1,3}[a-zA-Z]?\b(?:,[ \t]*(?!(?:Need|Want|We|I|My|Our|Please|Website|Site|App|Logo|Budget|Deadline|Call|Contact)\b)[A-Z][a-z]+)?/g],
     ["ADDRESS", /\baddress\s*:\s*[^\n;]{3,100}/gi],
     ["ID", /(?<![\w.@-])[\w.-]{2,}@[a-z]{3,}(?![\w-]|\.\w)/gi], // UPI
     ["ID", /\b[A-Z]{4}0[A-Z0-9]{6}\b/g], // IFSC
@@ -71,7 +79,10 @@ function collectSpans(text: string, extraNames: string[]): RawSpan[] {
     ["ORG", /(?<=here from )[A-Z][\w-]*(?: [A-Z][\w-]*){0,4}/g],
   ];
   for (const [kind, pattern] of patterns) {
-    for (const m of text.matchAll(pattern)) push(m.index, m.index + m[0].length, kind);
+    for (const m of text.matchAll(pattern)) {
+      if (kind === "ADDRESS" && /^\d/.test(m[0]) && (NEVER_A_STREET_RE.test(m[0]) || LAYOUT_BLOCK_RE.test(m[0]))) continue;
+      push(m.index, m.index + m[0].length, kind);
+    }
   }
   for (const m of text.matchAll(EMAIL_RE)) push(m.index!, m.index! + m[0].length, "EMAIL");
   for (const m of text.matchAll(URL_RE)) push(m.index!, m.index! + m[0].length, "URL");

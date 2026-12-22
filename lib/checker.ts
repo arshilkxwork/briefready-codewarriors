@@ -28,7 +28,8 @@ import {
   followsExcludedList,
   quantityPrefix,
   quantitySuffix,
-  startsRequest,
+  quantityAfterList,
+  requestAfterList,
   hasDigit,
   type Trigger,
 } from "./triggers";
@@ -519,7 +520,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".
     if (item.polarity === "include" && !exclusion && !/^(?:only|just|sirf)\b/i.test(quote) && followsExcludedList(before)
-      && !(followsExcludedList(before, true) && startsRequest(original.slice(range.end, bounds.end)))) {
+      && !(numeric && quantityAfterList(before)) && !requestAfterList(before, original.slice(range.end, bounds.end))) {
       lower("excluded-list", "it follows a list of things the client doesn't want");
     }
     if (item.polarity === "include" && exclusion) {

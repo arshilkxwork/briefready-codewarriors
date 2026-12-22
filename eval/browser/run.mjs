@@ -1,0 +1,165 @@
+// Uses the built site in a real browser, the way a freelancer and a client would.
+// Needs playwright-core, Google Chrome and a server started with overconfident-model.cjs.
+//   node eval/browser/run.mjs http://localhost:3000 [folder for screenshots]
+import { chromium, devices } from "playwright-core";
+
+const base = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
+const shots = process.argv[3];
+const browser = await chromium.launch({ channel: "chrome" });
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+const page = await context.newPage();
+page.setDefaultTimeout(10_000);
+const problems = [];
+const watch = (p) => {
+  p.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
+  p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) problems.push(`console: ${m.text()}`); });
+};
+watch(page);
+
+let failed = 0;
+async function check(name, run) {
+  try {
+    const seen = await run();
+    console.log(`PASS  ${name}${seen ? `\n        ${seen}` : ""}`);
+  } catch (error) {
+    failed++;
+    console.log(`FAIL  ${name}\n        ${String(error.message).split("\n")[0]}`);
+    if (shots) await page.screenshot({ path: `${shots}/failed-${failed}.png`, fullPage: true });
+  }
+}
+const same = (got, want) => {
+  if (got !== want) throw new Error(`wanted ${want}, got ${got}`);
+  return got;
+};
+const shot = async (name, p = page) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
+const button = (name, p = page) => p.getByRole("button", { name, exact: true });
+const ready = (p) => p.waitForFunction(() => Object.keys(document.querySelector("#request") ?? {}).some((k) => k.startsWith("__reactProps")));
+const fresh = async (p = page) => {
+  // The app saves a restored draft again, so clear it from a page that isn't running the app.
+  await p.goto(`${base}/not-a-page`);
+  await p.evaluate(() => sessionStorage.clear());
+  await p.goto(base);
+  // A click before React has taken over the page does nothing.
+  await ready(p);
+};
+// What the page shows, e.g. "confirmed website; unclear app".
+const shown = async (p = page) => (await p.locator("li[id^=item-]").evaluateAll((rows) => rows.map((r) => {
+  const text = (c) => r.querySelector(c)?.textContent?.trim() ?? "";
+  return `${text(".chip")} ${text(".item-value")}`.toLowerCase();
+}))).sort().join("; ");
+async function locally(text, p = page) {
+  await fresh(p);
+  await p.locator("#request").fill(text);
+  await button("Check locally", p).click();
+  await p.locator(".results").waitFor();
+  return shown(p);
+}
+
+const N = "Need a website. ";
+for (const [name, text, want] of [
+  ["skip mat karna", `${N}Login skip mat karna, dark mode bhi.`, "confirmed dark mode; confirmed login; confirmed website"],
+  ["don't skip", `${N}Don't skip login, blog.`, "confirmed blog; confirmed login; confirmed website"],
+  ["request under a heading", "Don't want:\nblog\nWebsite chahiye", "confirmed website; confirmed, excluded no blog"],
+  ["list after without", `${N}Without login and blog, 5 pages.`, "confirmed 5 pages; confirmed website; confirmed, excluded no blog; confirmed, excluded no login"],
+  ["request after no", `${N}No login, blog is required.`, "confirmed blog; confirmed website; confirmed, excluded no login"],
+  ["mat bhoolna", `${N}Login mat bhoolna.`, "confirmed login; confirmed website"],
+  ["brother's opinion", `${N}Mera bhai bolta hai app chahiye.`, "confirmed website; unclear app"],
+  ["no wait", `${N}No wait, a landing page.`, "confirmed landing page"],
+  ["shop hours and a deadline", "Need a website for my shop that is open 24/7 by 15 Jan.", "confirmed 15 jan; confirmed website"],
+]) await check(`Check locally · ${name}`, async () => same(await locally(text), want));
+
+await check("Masking preview hides the whole address and keeps the login", async () => {
+  await locally(`${N}Need 5 login block. Shop in sector 5, noida.`);
+  await button("Show masking preview").click();
+  return same(await page.locator(".masked-text").innerText(), `${N}Need 5 login block. Shop in [ADDRESS_1].`);
+});
+await check("Reload keeps the draft, and Clear removes it for good", async () => {
+  const before = await locally(`${N}Blog bhi chahiye.`);
+  await page.reload();
+  await page.locator(".results").waitFor();
+  same(await shown(), before);
+  await button("Clear").click();
+  await page.reload();
+  await ready(page);
+  await page.waitForTimeout(500);
+  same(await page.locator("#request").inputValue(), "");
+  return same(`${await page.locator(".results").count()} results`, "0 results");
+});
+await check("Empty message", async () => {
+  await fresh();
+  await button("Check locally").click();
+  return page.getByRole("heading", { name: "Paste a client request" }).innerText();
+});
+await check("Message over the limit", async () => {
+  await fresh();
+  await page.locator("#request").fill("a".repeat(10_001));
+  await button("Check locally").click();
+  return page.getByRole("heading", { name: "That's over the length limit" }).innerText();
+});
+await check("Not a request, and HTML in the message", async () => {
+  await locally("😀 <img src=x onerror=alert(1)> ???");
+  return page.getByRole("heading", { name: "This doesn't look like a project request" }).innerText();
+});
+
+const text = `${N}Maybe a WhatsApp button. My trainer thinks we need an app.`;
+await check("Check with AI · a model that confirms everything is corrected", async () => {
+  await fresh();
+  await page.locator("#request").fill(text);
+  await button("Check with AI").click();
+  await page.locator(".source-live").waitFor();
+  await shot("1-ai-check");
+  return same(await shown(), "confirmed website; unclear app; unclear whatsapp button");
+});
+await check("Client approves only the WhatsApp button, and only that is confirmed", async () => {
+  await page.getByText("Create a client review link").click();
+  await page.getByLabel("To confirm · Features · WhatsApp button").first().check();
+  const [client] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Open client view" }).click()]);
+  watch(client);
+  await client.getByLabel("Approve").check();
+  await shot("2-client-view", client);
+  await button("Copy my reply", client).click();
+  const reply = await client.evaluate(() => navigator.clipboard.readText());
+  await client.close();
+  await page.bringToFront();
+  await page.locator("#reply").fill(reply);
+  await button("Add reply and check again").click();
+  await page.waitForFunction(() => document.querySelector("#request")?.value.includes("My scope review") && !document.querySelector(".progress"));
+  await page.locator(".item-confirmed", { hasText: "WhatsApp button" }).waitFor();
+  await shot("3-after-approval");
+  return same(await shown(), "confirmed website; confirmed whatsapp button; unclear app");
+});
+await check("Download brief", async () => {
+  const [file] = await Promise.all([page.waitForEvent("download"), button("Download brief").click()]);
+  return same(file.suggestedFilename(), "project-brief.txt");
+});
+await check("Broken review link", async () => {
+  await page.goto(`${base}/review#v1=%7Bbroken`);
+  return page.getByRole("heading", { name: "This link is incomplete" }).innerText();
+});
+await check("No network · Check with AI falls back to a local draft", async () => {
+  await fresh();
+  await page.locator("#request").fill(`${N}Login skip mat karna, dark mode.`);
+  await context.setOffline(true);
+  await button("Check with AI").click();
+  const note = await page.locator(".results .unread").first().innerText();
+  await shot("4-no-network");
+  const items = await shown();
+  await context.setOffline(false);
+  same(items, "confirmed dark mode; confirmed login; confirmed website");
+  return note;
+});
+await check("Phone screen · nothing is cut off sideways", async () => {
+  const phone = await browser.newContext({ ...devices["Pixel 7"] });
+  const p = await phone.newPage();
+  watch(p);
+  await locally(`${N}Without login and blog, 5 pages.`, p);
+  await shot("5-phone", p);
+  const extra = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await phone.close();
+  if (extra > 0) throw new Error(`${extra}px too wide`);
+});
+await check("No errors in the browser console", async () => { if (problems.length) throw new Error(problems.join(" | ")); });
+
+await browser.close();
+console.log(failed ? `${failed} failed` : "all passed");
+process.exit(failed ? 1 : 0);

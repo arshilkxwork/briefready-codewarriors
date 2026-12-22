@@ -1,0 +1,159 @@
+# Every job first merges the latest main into the branch, so a green
+# "Safe to merge" describes the code main would have after merging.
+name: Merge safety
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: merge-safety-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  GIT_AUTHOR_NAME: merge-check
+  GIT_AUTHOR_EMAIL: merge-check@localhost
+  GIT_COMMITTER_NAME: merge-check
+  GIT_COMMITTER_EMAIL: merge-check@localhost
+jobs:
+  clean-merge:
+    name: Merges into main without conflicts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Merge the latest main
+        run: |
+          if ! git merge --no-edit origin/main; then
+            { echo "### Conflicts with main"; git diff --name-only --diff-filter=U; } | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: No conflict markers left in any file
+        run: |
+          if git grep -nE '^(<<<<<<<|>>>>>>>)( |$)'; then exit 1; fi
+
+  new-tests:
+    name: All tests, Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { node: [22, 24] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: git merge --no-edit origin/main
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}", cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npx next typegen && npx tsc --noEmit
+      - run: npm test
+      - name: Reproduce published offline results
+        run: |
+          npm run --silent eval:offline > "$RUNNER_TEMP/results.md"
+          diff -u docs/results.md "$RUNNER_TEMP/results.md"
+
+  original-tests:
+    name: Original tests against the new code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: git merge --no-edit origin/main
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Uses main's copy of every test, so a test edited or deleted here still counts.
+      - name: Put back main's tests and run them
+        run: |
+          rm eval/*.test.ts
+          git checkout origin/main -- 'eval/*.test.ts'
+          npm test
+
+  original-behaviour:
+    name: Original messages give the same results
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: git merge --no-edit origin/main
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Compare with main
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/original" origin/main
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/original/node_modules"
+          node --import tsx eval/compare-base.ts "$RUNNER_TEMP/original"
+
+  app:
+    name: Built app works in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: git merge --no-edit origin/main
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright-core@1.66.1
+      - name: Start the app with a stand-in AI
+        run: |
+          NODE_OPTIONS="--require $PWD/eval/browser/overconfident-model.cjs" GROQ_API_KEY=stand-in \
+            npx next start -p 3417 > "$RUNNER_TEMP/server.log" 2>&1 &
+          curl --silent --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://localhost:3417
+      - run: node eval/browser/smoke.mjs http://localhost:3417
+      - name: Use every changed screen
+        run: |
+          mkdir -p "$RUNNER_TEMP/screens"
+          node eval/browser/run.mjs http://localhost:3417 "$RUNNER_TEMP/screens"
+      - if: always()
+        run: cat "$RUNNER_TEMP/server.log"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+
+  security:
+    name: No secrets or known vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: git merge --no-edit origin/main
+      - name: No env files or keys
+        run: |
+          if git ls-files | grep -E '(^|/)\.env' | grep -v '^\.env\.example$'; then echo "An env file is committed"; exit 1; fi
+          if git grep -nIE 'gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY'; then echo "This looks like a key"; exit 1; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm audit --audit-level=high
+
+  safe-to-merge:
+    name: Safe to merge
+    if: always()
+    needs: [clean-merge, new-tests, original-tests, original-behaviour, app, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          { echo "| Check | Result |"; echo "|---|---|"
+            echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          if echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null; then
+            echo "Safe to merge" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Do not merge yet" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1
+          fi
