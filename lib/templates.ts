@@ -317,7 +317,7 @@ export function replyHint(questions: Question[]): string {
 export function expandReply(reply: string, questions: Question[]): string {
   const raw = reply.trim();
   if (!raw || questions.length === 0) return raw;
-  const parts = raw.split(/[,;\n]+(?!\d{3}\b)/).map((p) => p.trim()).filter(Boolean);
+  const parts = raw.split(/[;\n]+|,(?!(?:\d{2},)*\d{3}\b)/).map((p) => p.trim()).filter(Boolean);
   const answered: string[] = [];
   const other: string[] = [];
   for (const part of parts) {
