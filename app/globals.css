@@ -1062,3 +1062,14 @@ textarea:focus {
   .source-text { max-height: 28vh; overflow-y: auto; }
   .results { scroll-margin-top: .5rem; }
 }
+
+.review-step summary { cursor: pointer; font-weight: 650; }
+.review-step > summary { font-size: 1.12rem; }
+.review-step[open] > summary { margin-bottom: .9rem; }
+.brief-glance { display: none; }
+@media (max-width: 700px) {
+  .brief-glance { display: block; margin-bottom: .75rem; overflow-wrap: anywhere; }
+  .brief-glance p { margin: .3rem 0; }
+  .work-pane .step { padding: 1rem; }
+  .source-sticky .source-text { max-height: 32vh; overflow: auto; }
+}

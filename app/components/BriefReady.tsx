@@ -17,6 +17,7 @@ import {
   type EditableBrief,
   type EditableChecklist,
 } from "@/lib/templates";
+import ReviewStep from "./ReviewStep";
 import { defaultClient, parseThread } from "@/lib/threads";
 import { readAnalysis } from "@/lib/http";
 import { scopeCoverage } from "@/lib/coverage";
@@ -89,6 +90,7 @@ export default function BriefReady() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const restored = useRef(false);
   // Blocks a second request while one is in flight, even between renders.
+  const pending = useRef<AbortController | null>(null);
   const inFlight = useRef(false);
 
   const thread = useMemo(() => parseThread(text), [text]);
@@ -199,6 +201,9 @@ export default function BriefReady() {
       return;
     }
     inFlight.current = true;
+    const controller = new AbortController();
+    pending.current = controller;
+    const timeout = window.setTimeout(() => controller.abort("timeout"), 55000);
     setPhase("loading");
     setStep(0);
     setError(null);
@@ -216,11 +221,12 @@ export default function BriefReady() {
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
-        signal: AbortSignal.timeout(55_000),
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: src, clientName: client }),
       });
       const json = await readAnalysis(res);
+      if (controller.signal.aborted) throw controller.signal.reason;
       if ("error" in json) {
         if (["empty", "too_long", "bad_request"].includes(json.error.code)) failWith(json.error);
         else fallback(json.error);
@@ -228,13 +234,19 @@ export default function BriefReady() {
       }
       applyResult(json, src, { kind: "live", model: json.source.model }, !!opts.keepEdits);
     } catch (err) {
-      const timedOut = err instanceof Error && err.name === "TimeoutError";
+      if (controller.signal.reason === "local") {
+        applyResult(localAnalysis(src, client), src, {kind:"local"}, !!opts.keepEdits);
+        return;
+      }
+      const timedOut = controller.signal.reason === "timeout" || (err instanceof Error && err.name === "TimeoutError");
       fallback({
         code: timedOut ? "timeout" : "provider_error",
         message: timedOut ? "The server took too long. Retry or check locally." : "Couldn't reach BriefReady's server. Check your connection and try again.",
         retryAfterSeconds: null,
       });
     } finally {
+      window.clearTimeout(timeout);
+      pending.current = null;
       inFlight.current = false;
     }
   }
@@ -279,6 +291,8 @@ export default function BriefReady() {
     setSelected((cur) => (cur === id ? null : id));
     const target =
       from === "source" ? document.getElementById(`item-${id}`) : document.querySelector(`[data-item="${id}"]`);
+    const panel = target?.closest("details");
+    if (panel) panel.open = true;
     target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
   }
 
@@ -413,6 +427,9 @@ export default function BriefReady() {
               </li>
             ))}
           </ol>
+          {step >= 2 && <button type="button" className="btn btn-secondary" onClick={()=>pending.current?.abort("local")}>
+            Stop waiting and use local results
+          </button>}
         </section>
       ) : null}
 
@@ -464,6 +481,12 @@ export default function BriefReady() {
             </section>
           ) : null}
 
+          {result.requestType === "project" && <section className="step brief-glance">
+            <h2>Brief at a glance</h2>
+            {brief.filter(b=>b.edited || b.itemIds.length).map(b=>
+              <p key={b.key}><strong>{b.label}{b.edited ? " (proposed)" : ""}</strong> · {b.value}</p>)}
+            <p>{result.items.filter(i=>i.status === "Unclear").length} unclear · {result.missingFields.length} missing</p>
+          </section>}
           <div className="workspace">
             <aside className="source-pane" aria-labelledby="source-title">
               <div className="source-sticky">
@@ -494,17 +517,14 @@ export default function BriefReady() {
             </aside>
 
             <div className="work-pane">
-              <section className="step" aria-labelledby="step-review">
-                <h2 id="step-review">
-                  <span className="step-n">1</span> Review
-                </h2>
+              <ReviewStep title="1 · Review decisions">
                 <ReviewList
                   items={result.items}
                   missing={result.missingFields}
                   selected={selected}
                   onSelect={(id) => selectItem(id, "list")}
                 />
-              </section>
+              </ReviewStep>
 
               <details className="step checks-step">
                 <summary>
@@ -515,10 +535,7 @@ export default function BriefReady() {
               </details>
               {result.requestType === "project" ? (
                 <>
-                  <section className="step" aria-labelledby="step-brief">
-                    <h2 id="step-brief">
-                      <span className="step-n">2</span> Edit the brief
-                    </h2>
+                  <ReviewStep title="2 · Edit the brief">
                     <p className="group-note">
                       Filled from Confirmed items only. Everything else reads “{TBC}”. Your changes are marked and
                       copied as Proposed, never as the client&apos;s words.
@@ -539,21 +556,15 @@ export default function BriefReady() {
                       }
                       onChecklistChange={setChecklist}
                     />
-                  </section>
+                  </ReviewStep>
 
-                  <section className="step" aria-labelledby="step-questions">
-                    <h2 id="step-questions">
-                      <span className="step-n">3</span> Ask the client
-                    </h2>
+                  <ReviewStep title="3 · Ask the client">
                     <QuestionsPanel key={analyzedText + clientName + origin.kind} questions={result.questions} onChosenChange={setSentQuestions} />
                     <ClientReview key={analyzedText + clientName} brief={brief} checklist={checklist} />
-                    {origin.kind === "live" && <PromptComparison key={analyzedText + clientName} result={result} text={analyzedText} />}
-                  </section>
+                    {origin.kind === "live" && <details><summary>Optional AI comparison</summary><PromptComparison key={analyzedText + clientName} result={result} text={analyzedText} /></details>}
+                  </ReviewStep>
 
-                  <section className="step" aria-labelledby="step-copy">
-                    <h2 id="step-copy">
-                      <span className="step-n">4</span> Copy
-                    </h2>
+                  <ReviewStep title="4 · Copy or add a reply">
                     <p className="group-note">Both copies include the original, unmasked request. Review it before sharing.</p>
                     <div className="row-actions">
                       <CopyButton
@@ -587,7 +598,7 @@ export default function BriefReady() {
                         <span className="group-note">Edits are kept. Recheck {origin.kind === "live" ? "with AI" : "locally using common phrases"}.</span>
                       </div>
                     </div>
-                  </section>
+                  </ReviewStep>
                 </>
               ) : null}
 
