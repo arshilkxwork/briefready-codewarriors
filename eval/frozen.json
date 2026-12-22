@@ -1,0 +1,690 @@
+{
+  "requests": [
+    {
+      "id": "F01",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "For the music studio, build a website. Add booking and a gallery.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "booking",
+          "quote": "booking",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "gallery",
+          "quote": "gallery",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F02",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "I want a logo. The manager says we need a poster too.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "logo",
+          "quote": "logo",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "deliverable",
+          "value": "poster",
+          "quote": "poster",
+          "qualifier": "attributed",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F03",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Need a dashboard. Export to Excel would be nice.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "dashboard",
+          "quote": "dashboard",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "Export to Excel",
+          "quote": "Export to Excel",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F04",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Wedding website. Keep the budget below 65k. I will send photos.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "65k",
+          "quote": "65k",
+          "qualifier": "below",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "contentOwner",
+          "value": "I will send photos",
+          "quote": "I will send photos",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F05",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Need a landing page. Please leave out the newsletter.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "landing page",
+          "quote": "landing page",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "newsletter",
+          "quote": "newsletter",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F06",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "An app for my store. No checkout until the bank signs off.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "checkout",
+          "quote": "checkout",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F07",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Need a website. Our marketing team is waiting for approval on the blog.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "blog",
+          "quote": "blog",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F08",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Please create a brochure. 8 pages maximum. Need it by 21 February.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "brochure",
+          "quote": "brochure",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "8",
+          "quote": "8",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "deadline",
+          "value": "21 February",
+          "quote": "21 February",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F09",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Build a website. The old site had a gallery. We want a contact form.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "gallery",
+          "quote": "gallery",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "contact form",
+          "quote": "contact form",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F10",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Need an app. Don't drop the search. Please remove the cart.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "search",
+          "quote": "search",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "cart",
+          "quote": "cart",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F11",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Build a website. Budget is around ₹75k. No login.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "₹75k",
+          "quote": "₹75k",
+          "qualifier": "approximate",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "login",
+          "quote": "login",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F12",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Create a website. Newsletter only if the board agrees.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "Newsletter",
+          "quote": "Newsletter",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F13",
+      "set": "synthetic-holdout",
+      "language": "hi-Latn",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Website chahiye. Blog mat hatana. Budget 30k.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "Website",
+          "quote": "Website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "Blog",
+          "quote": "Blog",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "30k",
+          "quote": "30k",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F14",
+      "set": "synthetic-holdout",
+      "language": "hi-Latn",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "App chahiye. Bina login aur search ke. Gallery zaroor chahiye.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "App",
+          "quote": "App",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "login",
+          "quote": "login",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "search",
+          "quote": "search",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "Gallery",
+          "quote": "Gallery",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F15",
+      "set": "synthetic-holdout",
+      "language": "hi",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "मुझे वेबसाइट चाहिए। 8 पेज। बजट 45 हजार।",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "वेबसाइट",
+          "quote": "वेबसाइट",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "8",
+          "quote": "8",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "45 हजार",
+          "quote": "45 हजार",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F16",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Need a website. Is a chat button possible? Keep the FAQ.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "chat button",
+          "quote": "chat button",
+          "qualifier": "question",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "FAQ",
+          "quote": "FAQ",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F17",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Website for a dentist. No more than 7 pages. Must cost under 42k.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "Website",
+          "quote": "Website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "7",
+          "quote": "7",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "42k",
+          "quote": "42k",
+          "qualifier": "below",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F18",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "Build an app. Add login unless we go with guest access. Include a gallery.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "login",
+          "quote": "login",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "gallery",
+          "quote": "gallery",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F19",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "I need a poster. My cousin wants a logo, I haven't decided.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "poster",
+          "quote": "poster",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "deliverable",
+          "value": "logo",
+          "quote": "logo",
+          "qualifier": "attributed",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "F20",
+      "set": "synthetic-holdout",
+      "language": "en",
+      "source": "synthetic",
+      "clientName": null,
+      "text": "I need a website. 4 pages. Actually 6 pages. Please add reviews.",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "6",
+          "quote": "6",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "reviews",
+          "quote": "reviews",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    }
+  ]
+}
