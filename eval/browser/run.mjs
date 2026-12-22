@@ -31,7 +31,12 @@ const same = (got, want) => {
   if (got !== want) throw new Error(`wanted ${want}, got ${got}`);
   return got;
 };
-const shot = async (name, p = page) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
+const shot = async (name, p = page) => {
+  if (!shots) return;
+  // Right after the page scrolls to the results, Chrome may not have drawn them yet.
+  await p.waitForTimeout(200);
+  await p.screenshot({ path: `${shots}/${name}.png` });
+};
 const button = (name, p = page) => p.getByRole("button", { name, exact: true });
 const ready = (p) => p.waitForFunction(() => Object.keys(document.querySelector("#request") ?? {}).some((k) => k.startsWith("__reactProps")));
 const fresh = async (p = page) => {
@@ -69,6 +74,14 @@ for (const [name, text, want] of [
   ["bhi nahi", `${N}Blog bhi nahi.`, "confirmed website; confirmed, excluded no blog"],
   ["keep one, bhi nahi the next", `${N}Login skip mat karo, blog bhi nahi.`, "confirmed login; confirmed website; confirmed, excluded no blog"],
   ["chat spelling", `${N}Login mt skip kro, blog bhi nhi.`, "confirmed login; confirmed website; confirmed, excluded no blog"],
+  ["skip nahi", `${N}Login skip nahi.`, "confirmed login; confirmed website"],
+  ["skip nhi", `${N}Login skip nhi.`, "confirmed login; confirmed website"],
+  ["skip na", `${N}Login skip na.`, "confirmed login; confirmed website"],
+  ["skip nahi, then skip karo", `${N}Login skip nahi, dark mode skip karo.`, "confirmed login; confirmed website; confirmed, excluded no dark mode"],
+  ["skip karo na", `${N}Login skip karo na.`, "confirmed website; confirmed, excluded no login"],
+  ["skip nahi chahiye", `${N}Login skip nahi chahiye.`, "confirmed website; unclear login"],
+  ["bilkul nahi", `${N}Login bilkul nahi.`, "confirmed website; confirmed, excluded no login"],
+  ["add karo after avoid", `${N}Avoid blog, login add karo.`, "confirmed login; confirmed website; confirmed, excluded no blog"],
   ["mat bhoolna", `${N}Login mat bhoolna.`, "confirmed login; confirmed website"],
   ["brother's opinion", `${N}Mera bhai bolta hai app chahiye.`, "confirmed website; unclear app"],
   ["no wait", `${N}No wait, a landing page.`, "confirmed landing page"],
@@ -116,6 +129,14 @@ await check("Check with AI · a model that confirms everything is corrected", as
   await page.locator(".source-live").waitFor();
   await shot("1-ai-check");
   return same(await shown(), "confirmed website; unclear app; unclear whatsapp button");
+});
+await check("Check with AI · skip nahi keeps the login, skip karo doesn't keep dark mode", async () => {
+  await fresh();
+  await page.locator("#request").fill(`${N}Login skip nahi, dark mode skip karo.`);
+  await button("Check with AI").click();
+  await page.locator(".source-live").waitFor();
+  await shot("1b-skip-nahi");
+  return same(await shown(), "confirmed login; confirmed website; unclear dark mode");
 });
 await check("Check with AI · a refused feature is never confirmed as wanted", async () => {
   await fresh();
