@@ -569,7 +569,9 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       if (w.item.status === "Confirmed") {
         w.item.status = "Unclear";
         w.item.rulesApplied.push("no-deliverable");
-        w.item.reason = "Unclear: no clear project deliverable in this request";
+        w.item.reason = w.hasCorrectionMarker && w.item.rulesApplied.includes("correction-verified")
+          ? `Unclear: ${q(w.hasCorrectionMarker.text)} changes the answer to ${q(w.item.value)}. Which project is this for?`
+          : "Unclear: no clear project deliverable in this request";
       }
     }
   }

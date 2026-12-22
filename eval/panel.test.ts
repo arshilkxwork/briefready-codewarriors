@@ -22,6 +22,9 @@ it("keeps the corrected deadline and explains it", () => {
   const date = localAnalysis("Need a website by 1 March, no wait, 15 March").items.find(i => i.field === "deadline");
   expect(date).toMatchObject({ status: "Confirmed", value: "15 March" });
   expect(date?.reason).toContain("no wait");
+  const bare = localAnalysis("1 March, no wait, 15 March").items[0];
+  expect(bare).toMatchObject({ status: "Unclear", value: "15 March" });
+  expect(bare.reason).toContain("no wait");
 });
 const proposal = (field: Proposal["field"], value: string, quote = value): Proposal => ({
   field, value, quote, qualifier: "none", proposedStatus: "Confirmed", polarity: "include", note: "", supersedes: [],
