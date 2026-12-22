@@ -16,6 +16,8 @@ export const TENTATIVE_PATTERNS: Trigger[] = [
   { re: /\bthinking\s+(?:of|about)\b/i, label: "thinking of" },
   { re: /\bconsidering\b/i, label: "considering" },
   { re: /\bif\s+(?:needed|possible|required|necessary|time\s+permits|budget\s+allows)\b/i, label: "if needed" },
+  { re: /\bif\s+(?:there(?:['’]s|\s+is|\s+are)|we\s+have|you\s+(?:have|get))\s+(?:any\s+|enough\s+|some\s+)?(?:time|budget|money)\b/i, label: "if there is time" },
+  { re: /\bho\s+ja(?:ye|e|y)\s+to(?:h)?\s+(?:a+c+ha+|badhiya|the+k|sahi)\b/i, label: "ho jaye to accha" },
   { re: /\boptional(?:ly)?\b/i, label: "optional" },
   { re: /(?<!\bno\s)(?<!\bnot\s)\blater\b/i, label: "later" },
   { re: /\bsome\s*time\b/i, label: "sometime" },
@@ -81,7 +83,7 @@ export const VAGUE_PATTERNS: Trigger[] = [
   { re: /\baffordable\b/i, label: "affordable" },
   { re: /\breasonable\b/i, label: "reasonable" },
   { re: /\blow\s+budget\b/i, label: "low budget" },
-  { re: /\ba+cha\b/i, label: "accha" },
+  { re: /\ba+c+ha+\b/i, label: "accha" },
   { re: /\bbadhiya\b/i, label: "badhiya" },
   { re: /\bsasta\b/i, label: "sasta" },
   { re: /\bstylish\b/i, label: "stylish" },
@@ -128,6 +130,8 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /^\s+(?:ke\s+)?bina\b/i, label: "ke bina" },
   { re: /^\s+abhi\s+nah(?:i|in|ee)\b/i, label: "abhi nahi" },
   { re: /\bnah(?:i|in|ee)\s+(?:chahiye|chaiye|hona|chahte|chahta|chahti)\b/i, label: "nahi chahiye" },
+  // "App nahi, website chahiye", but not "website nahi hai" or "nahi pata".
+  { re: /^\s+nah(?:i|in|ee)(?:\s*$|\s+(?!(?:hai|hain|h|tha|thi|the|pata|to|toh|ho|hua|hui|bana|bani|chal|chala|chalta|chalti|kaam|khul|khulta|khulti|mil|mila|mili|aa|aata|aati|dikh|kar|karta|karti)\b)[\w-]+)/i, label: "nahi" },
   { re: /\b(?:zarurat|zaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
   { re: /\bmat\s+(?:dalo|daalo|karo|rakho|banao)\b/i, label: "mat karo" },
 ];
@@ -162,13 +166,26 @@ export function followsExcludedList(textBefore: string): boolean {
 // A fact about the past, an existing product or another business, not this job.
 export const BACKGROUND_PATTERNS: Trigger[] = [
   { re: /\bcompet(?:itor|ition)(?:['’]?s|s['’])?\b/i, label: "competitor" },
-  { re: /\b(?:old|previous|existing|current|last|earlier)\s+(?:web)?(?:site|app|page|version|agency|developer|designer|budget|project|logo)\s+(?:had|has|have|was|were|is|cost|used|came)\b/i, label: "the existing one" },
+  { re: /\b(?:old|previous|existing|current|last|earlier)\s+(?:web)?(?:site|app|page|version|agency|developer|designer|budget|project|logo)\s+(?:had|has|have|was|were|is|cost|used|came|took)\b/i, label: "the existing one" },
+  { re: /\b(?:friend|neighbou?r|cousin|brother|sister|uncle|aunt|partner|boss)\s+(?:paid|spent|got|built|made|used)\b/i, label: "someone else's project" },
   { re: /\b(?:friend|neighbou?r|cousin|brother|sister|uncle|aunt)['’]?s\s+(?:[a-z]+\s+){1,3}(?:has|have|had|uses)\b/i, label: "someone else's business" },
+  { re: /\b(?:friend|neighbou?r|cousin|brother|sister|uncle|aunt)\s+(?:has|have|had|uses|runs)\b/i, label: "someone else's business" },
+  { re: /\b(?:saw|seen|visited|came\s+across)\s+(?:a|an|one|some|this|that)\b/i, label: "something they saw" },
   { re: /\bother\s+(?:shops?|stores?|compan(?:y|ies)|business(?:es)?|brands?|sites?|websites?|apps?)\s+(?:has|have|use|uses)\b/i, label: "other businesses" },
   { re: /\bused\s+to\s+(?:have|be|cost|run|use)\b/i, label: "used to" },
   { re: /\balready\s+(?:have|has|had|got|paid|own|built|made)\b/i, label: "already have" },
   { re: /\bpehle\s+(?:se|tha|thi|wal[aie])\b/i, label: "pehle se" },
 ];
+
+// "I paid 1 lakh for the last website": the words right before the item.
+export const EARLIER_ONE_RE =
+  /\b(?:last|previous|old|existing|current|earlier|pichh?l[aie]|puran[aie])\s+(?:[\w-]+\s+)?$/i;
+
+// "Don't start before 1 March" gives a start date, not a due date.
+export const START_DATE_RE = /\b(?:start|begin|kick\s?off|shuru)(?:ing|s)?\b(?!\s+(?:to\s+finish|selling|using|taking|accepting|advertising)\b)[^.!?\n]{0,25}$/i;
+
+// "If budget allows, add reminders": the condition sits before the comma.
+export const CONDITION_BEFORE_RE = /(?:^|[.!?\n]\s*)((?:if|agar|in\s+case|provided)\b[^.!?\n,]*\b(?:budget|funding|funds|time|money|cost|price|possible|needed|required|allows?|permits?|fits?|works?|zarurat|zaroorat|sake|bach\w*)\b[^.!?\n,]*),\s*(?:then\s+|to\s+|toh\s+)?$/i;
 
 // Someone else's price ("we were quoted 80k by another agency").
 export const OTHER_PRICE_PATTERNS: Trigger[] = [

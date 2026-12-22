@@ -174,6 +174,8 @@ export function locateInMasked(
   m: Masked,
   quote: string,
   used: Set<number> = new Set(),
+  // When the quote appears more than once, prefer a place this accepts.
+  fits: (start: number, end: number) => boolean = () => true,
 ): { start: number; end: number } | null {
   const q = quote.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").replace(/(?:\.\.\.|…)$/, "").trim();
   if (q.length === 0) return null;
@@ -185,7 +187,11 @@ export function locateInMasked(
     i = m.masked.indexOf(q, i + 1);
   }
   if (hits.length > 0) {
-    const start = hits.find((h) => !used.has(h)) ?? hits[0];
+    // "site" also sits inside "website", so whole words come first.
+    const whole = hits.filter((h) => !/[\p{L}\p{N}]{2}/u.test(m.masked.slice(Math.max(0, h - 1), h + 1))
+      && !/[\p{L}\p{N}]{2}/u.test(m.masked.slice(h + q.length - 1, h + q.length + 1)));
+    const free = (whole.length ? whole : hits).filter((h) => !used.has(h));
+    const start = free.find((h) => fits(h, h + q.length)) ?? free[0] ?? hits[0];
     return { start, end: start + q.length };
   }
 
@@ -196,6 +202,7 @@ export function locateInMasked(
   const re = new RegExp(pattern, "gi");
   const fuzzyHits = [...m.masked.matchAll(re)];
   if (fuzzyHits.length === 0) return null;
-  const hit = fuzzyHits.find((h) => !used.has(h.index!)) ?? fuzzyHits[0];
+  const free = fuzzyHits.filter((h) => !used.has(h.index!));
+  const hit = free.find((h) => fits(h.index!, h.index! + h[0].length)) ?? free[0] ?? fuzzyHits[0];
   return { start: hit.index!, end: hit.index! + hit[0].length };
 }

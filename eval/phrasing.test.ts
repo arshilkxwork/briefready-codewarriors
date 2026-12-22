@@ -137,3 +137,138 @@ it("doesn't call a chat answer unread when its question was read", () => {
   expect(unread("mascot zaroor banana hai")).toEqual(["Client: mascot zaroor banana hai"]);
   expect(unread("haan lekin abhi nahi", "Mascot banau kya?")).toContain("Client: haan lekin abhi nahi");
 });
+
+const confirmed = (text: string) => localAnalysis(text).items
+  .filter((i) => i.status === "Confirmed")
+  .map((i) => `${i.field}:${i.value.toLowerCase()}:${i.polarity}`);
+
+it("doesn't confirm the earlier website as this job", () => {
+  const got = confirmed("I paid 1 lakh for the last website and it was bad. Now I want a mobile app for my gym, budget 80k max.");
+  expect(got.filter((x) => x.startsWith("deliverable"))).toEqual(["deliverable:mobile app:include"]);
+  expect(confirmed("Redesign our old website, budget 30k.")).toContain("deliverable:website:include");
+});
+
+it("keeps a feature unclear when a condition comes before it", () => {
+  expect(find("Need a booking app. If budget allows, add WhatsApp reminders.", "WhatsApp reminders")?.status).toBe("Unclear");
+  expect(find("If you are free, I need a website with 6 pages.", "6")?.status ?? "Confirmed").toBe("Confirmed");
+});
+
+it("doesn't read a start date as the deadline", () => {
+  expect(confirmed("Please don't start before 1 March. I want an online store.").some((x) => x.startsWith("deadline"))).toBe(false);
+  expect(brief("Work can start on 5 Feb. Need the website live by 20 March.", "deadline")).toContain("20 March");
+});
+
+it("reads 'app nahi, website chahiye' as website only", () => {
+  const got = confirmed("Hame app nahi website chahiye.");
+  expect(got).toContain("deliverable:website:include");
+  expect(got).not.toContain("deliverable:app:include");
+  expect(confirmed("Website nahi hai abhi, banana hai.")).toContain("deliverable:website:include");
+});
+
+it("lets a real date stand next to ASAP", () => {
+  expect(brief("Need an app ASAP, by 9 April at the latest.", "deadline")).toContain("9 April");
+});
+
+it("takes '5 nahi, 8 pages kar do' as a correction", () => {
+  expect(brief("Client: ek website banani hai\nYou: 5 pages theek rahenge?\nClient: 5 nahi, 8 pages kar do", "pages")).toContain("8");
+});
+
+it("judges a repeated word where the client talks about this job", () => {
+  const text = "Our current website has a chatbot nobody uses. Please build a new website without a chatbot.";
+  const p = (field: string, value: string, polarity: string) => ({
+    field, value, quote: value, qualifier: "none", polarity, proposedStatus: "Confirmed", supersedes: [], note: "",
+  }) as Proposal;
+  const { items } = buildAnalysis(prepare(text), [p("deliverable", "website", "include"), p("feature", "chatbot", "exclude")], { kind: "live", model: null });
+  expect(items.map((i) => [i.value, i.status, i.sourceStart])).toEqual([
+    ["website", "Confirmed", text.lastIndexOf("website")],
+    ["chatbot", "Confirmed", text.lastIndexOf("chatbot")],
+  ]);
+  const onlyOld = buildAnalysis(prepare("Our current website has a chatbot nobody uses. Need a logo."), [p("deliverable", "website", "include")], { kind: "live", model: null });
+  expect(onlyOld.items[0].status).toBe("Unclear");
+});
+
+it("keeps start dates and counts when the quote holds the whole phrase", () => {
+  const text = "Please don't start before 1 March. I want an e-commerce store, maximum 40 products.";
+  const p = (field: string, value: string, quote: string) => ({
+    field, value, quote, qualifier: "none", polarity: "include", proposedStatus: "Confirmed", supersedes: [], note: "",
+  }) as Proposal;
+  const { items } = buildAnalysis(prepare(text), [
+    p("deliverable", "e-commerce store", "e-commerce store"),
+    p("deadline", "1 March", "Please don't start before 1 March"),
+    p("feature", "products", "maximum 40 products"),
+  ], { kind: "live", model: null });
+  expect(Object.fromEntries(items.map((i) => [i.field, i.status]))).toEqual({ deliverable: "Confirmed", deadline: "Unclear", feature: "Unclear" });
+});
+
+it.each([["20k each", "Unclear"], ["20k", "Unclear"]])("reads a rate quoted as %s", (quote, status) => {
+  const { items } = buildAnalysis(prepare("Need a website and brochure, 20k each."), [
+    { field: "deliverable", value: "website", quote: "website", qualifier: "none", polarity: "include", proposedStatus: "Confirmed", supersedes: [], note: "" },
+    { field: "budget", value: "20k", quote, qualifier: "none", polarity: "include", proposedStatus: "Confirmed", supersedes: [], note: "" },
+  ] as Proposal[], { kind: "live", model: null });
+  expect(items.find((i) => i.field === "budget")?.status).toBe(status);
+});
+
+it("doesn't find 'site' inside 'website'", () => {
+  const got = confirmed("The existing site has 20 pages. The new website needs only 8 pages.");
+  expect(got.filter((x) => x.startsWith("deliverable"))).toEqual(["deliverable:website:include"]);
+});
+
+it.each([
+  ["Need a clinic website. Add a blog if there is time.", "blog"],
+  ["Ek chatbot chahiye. 2 hafte mein ho jaye to accha hai.", "2 hafte"],
+  ["Need a restaurant website. My cousin paid 15k for his site.", "site"],
+])("keeps the loose part unclear in %s", (text, value) => {
+  expect(find(text, value)?.status).toBe("Unclear");
+});
+
+it("separates this job from the last one and from hearsay", () => {
+  expect(brief("Our old website took 3 months. The new website should be done in 4 weeks.", "deadline")).toContain("4 weeks");
+  expect(confirmed("Someone told me a website costs 1 lakh, is that true? I need a website for my salon.")).toContain("deliverable:website:include");
+  expect(brief("Need a website. Deadline is the 15th of April.", "deadline")).toContain("15th of April");
+});
+
+it.each(["15th April", "1st May", "April 22nd", "3rd of June"])("reads the date in 'by %s'", (date) => {
+  expect(brief(`Need a website by ${date}.`, "deadline")).toContain(date);
+});
+
+it.each(["yes fine", "haan ji", "ok thanks", "ji bilkul"])("counts '%s' as the client's yes", (reply) => {
+  const { items } = localAnalysis(`Client: I need a portfolio\nYou: WordPress ok?\nClient: ${reply}`);
+  expect(items.find((i) => i.value === "WordPress")?.status).toBe("Confirmed");
+});
+
+it.each(["yes but not now", "ok let me check", "fine, ask my partner", "haan dekhte hai"])("doesn't count '%s' as a yes", (reply) => {
+  const { items } = localAnalysis(`Client: I need a portfolio\nYou: WordPress ok?\nClient: ${reply}`);
+  expect(items.find((i) => i.value === "WordPress")?.status).toBe("Unclear");
+});
+
+it.each([
+  "If we get funding, we will build an app. For now a website is enough.",
+  "My brother has an app for his shop. Need a website.",
+  "I saw an app with a chatbot, looked cool. Need a website.",
+])("confirms only the website in %s", (text) => {
+  expect(confirmed(text).filter((x) => x.endsWith("include"))).toEqual(["deliverable:website:include"]);
+});
+
+it("reads 'nahi chal raha' as broken, not as unwanted", () => {
+  expect(localAnalysis("App nahi chal raha, naya app chahiye.").items.some((i) => i.polarity === "exclude")).toBe(false);
+});
+
+it("treats the day sales start as the deadline", () => {
+  expect(brief("Need an online store. We want to start selling by 5 March.", "deadline")).toContain("5 March");
+});
+
+it("keeps product counts, 'only' and hearsay apart", () => {
+  const p = (field: string, value: string, quote: string, qualifier = "none") => ({
+    field, value, quote, qualifier, polarity: "include", proposedStatus: "Confirmed", supersedes: [], note: "",
+  }) as Proposal;
+  const run = (text: string, list: Proposal[]) => buildAnalysis(prepare(text), list, { kind: "live", model: null }).items;
+  const store = run("Build us an online store. No COD, only UPI payments. Not more than 30 products for launch.", [
+    p("deliverable", "online store", "online store"),
+    p("feature", "UPI payments", "only UPI payments"),
+    p("pages", "30", "Not more than 30 products for launch", "at_most"),
+  ]);
+  expect(store.map((i) => [i.field, i.status])).toEqual([["deliverable", "Confirmed"], ["feature", "Confirmed"], ["pages", "Unclear"]]);
+  const site = [p("deliverable", "website", "website")];
+  expect(run("Someone told me a website costs 1 lakh, is that true? I need a 4 page website.", site)[0].status).toBe("Confirmed");
+  expect(run("My partner wants an app. The app should be blue.", [p("deliverable", "app", "app")])[0].status).toBe("Unclear");
+});

@@ -175,7 +175,9 @@ async function callGroqOnce(key: string, maskedText: string, opts: CallOptions):
         return { ok: false, code: "rate_limited", message: "Groq is rate limited. Try again shortly or check locally.", retryAfterSeconds: wait };
       }
       if (response.status === 408 || response.status === 504) return { ok: false, code: "timeout", message: "The AI took too long to answer. Try again or check locally.", retryAfterSeconds: null };
-      return { ok: false, code: "provider_error", message: "Groq returned an error (" + response.status + "). Try again or check locally.", retryAfterSeconds: null };
+      // Groq sometimes answers 400 when its own output breaks the schema. The
+      // same request usually works the second time, so it gets the one retry.
+      return { ok: false, code: "provider_error", message: "Groq returned an error (" + response.status + "). Try again or check locally.", retryAfterSeconds: null, schemaFailure: response.status === 400 };
     }
     const data = await response.json() as { model?: string; usage?: unknown; choices?: Array<{ finish_reason?: string; message?: { content?: unknown; refusal?: unknown } }> };
     const choice = data?.choices?.[0];

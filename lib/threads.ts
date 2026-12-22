@@ -155,7 +155,7 @@ export function findAcceptance(
     }
     if (!immediate || ambiguous || !ACCEPTANCE_RE.test(text)) continue;
     const rest = text.replace(ACCEPTANCE_RE, "").trim();
-    if (/^[\s,!]*(?:(?:chalega|theek hai|go ahead|please|sounds good|that works|kar do|do it|proceed|sure|yes)[\s,!]*)?[.!]*$/.test(rest)
+    if (/^[\s,!.]*(?:(?:chalega|chal jayega|the+k hai|go ahead|please|sounds good|that works|works for me|kar do|do it|proceed|sure|yes|fine|ok(?:ay)?|great|perfect|done|ji|haan|bilkul|no problem|thanks|thank you|bro|bhai|sir)[\s,!]*){0,3}[.!]*$/.test(rest)
         && !TENTATIVE_PATTERNS.some(p => p.re.test(text))) return reply;
   }
   return null;

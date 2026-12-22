@@ -12,11 +12,14 @@ import {
   ATTRIBUTED_PATTERNS,
   BACKGROUND_PATTERNS,
   CONCRETE_DATE_RE,
+  CONDITION_BEFORE_RE,
   CORRECTION_PATTERNS,
   DIRECT_REQUEST_RE,
+  EARLIER_ONE_RE,
   INJECTION_PATTERNS,
   OTHER_PRICE_PATTERNS,
   QUESTION_PATTERNS,
+  START_DATE_RE,
   TENTATIVE_PATTERNS,
   VAGUE_PATTERNS,
   exclusionAround,
@@ -39,6 +42,7 @@ export type CheckResult = {
 };
 
 // "Redesign our existing website" is the job itself, not background.
+const ASKS_FOR_RE = /\b(?:need|want|build|make|create|design|looking for|chahiye|banan[ai]|banwan[ai])\b/i;
 const REWORK_RE = /\b(?:re-?(?:design|build|do|make|vamp|write|fresh)|update|upgrade|improve|fix|replace|convert|migrate)\b/i;
 
 // "At most 50k" for "under 50k" has the right direction but the wrong edge.
@@ -76,7 +80,7 @@ const NUMBER_WORDS: Record<string, number> = {
 export function numbersIn(text: string): number[] {
   const out: number[] = [];
   const t = text.toLowerCase();
-  for (const m of t.matchAll(/(\d+(?:[.,]\d+)*)\s*(k|thousand|haz+a+r|lakh|lac|l|cr|crore)?\b/g)) {
+  for (const m of t.matchAll(/(\d+(?:[.,]\d+)*)\s*(k|thousand|haz+a+r|lakh|lac|l|cr|crore|st|nd|rd|th)?\b/g)) {
     const raw = m[1];
     const n = Number(raw.replace(/,(?=\d{2,3}\b)/g, "").replace(/,/g, ""));
     if (!Number.isFinite(n)) continue;
@@ -199,7 +203,22 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     const injected = match(INJECTION_PATTERNS, p.quote) ?? match(INJECTION_PATTERNS, p.value);
     if (injected) return drop(`The quote is an instruction to the AI (${q(injected.text)}), not a requirement.`);
 
-    let located = locateInMasked(masked, p.quote, usedStarts);
+    // "Our current website has a chatbot. Build a new website without a chatbot":
+    // a quote of just "website" means the new one, and "not wanted" means the second chatbot.
+    const fits = (start: number, end: number) => {
+      const r = toOriginalRange(masked, start, end);
+      // Several proposals with the same quote already cover the mentions in order.
+      if (!r || !["deliverable", "feature"].includes(p.field) || proposals.some((o) => o !== p && o.quote === p.quote)) return true;
+      const m = thread.isThread ? messageAt(thread, r.start) : null;
+      const c = clauseAround(original, r.start, r.end, m ? { start: m.start, end: m.end } : { start: 0, end: original.length });
+      return p.polarity === "exclude"
+        ? !!exclusionAround(c.pre.split(/\s(?:and|aur|or|plus|also|&)\s/i).pop() ?? "", original.slice(r.start, r.end), c.post)
+        : !match(BACKGROUND_PATTERNS, c.full) && !EARLIER_ONE_RE.test(c.pre)
+          // Next to hearsay, only the client's own "I need a website" counts.
+          && (p.field !== "deliverable" || !match(ATTRIBUTED_PATTERNS, original)
+            || (!match(ATTRIBUTED_PATTERNS, c.full) && ASKS_FOR_RE.test(c.full)));
+    };
+    let located = locateInMasked(masked, p.quote, usedStarts, fits);
     if (!located) return drop("The quote isn't in the request.");
     let range = toOriginalRange(masked, located.start, located.end);
     if (!range) return drop("The quote couldn't be mapped back to the request.");
@@ -332,6 +351,10 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     if (!accepted) {
       const tentative = match(TENTATIVE_PATTERNS, context);
       if (tentative) lower("tentative", `${q(tentative.text)} (tentative)`, "tentative");
+      const condition = tentative ? null
+        : CONDITION_BEFORE_RE.exec(original.slice(bounds.start, range.start - clause.pre.length));
+      // "If possible, I need a website" is politeness. "If we get funding" isn't.
+      if (condition && (p.field !== "deliverable" || /\b(?:budget|funding|funds|money)\b/i.test(condition[1]))) lower("tentative", `${q(condition[1])} (a condition)`, "tentative");
 
       const attributed = match(ATTRIBUTED_PATTERNS, context);
       if (attributed) {
@@ -359,13 +382,31 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     // Facts about an existing product, a competitor or someone else's price.
     if (item.polarity === "include" && !REWORK_RE.test(context)) {
       const background = match(BACKGROUND_PATTERNS, context)
-        ?? (p.field === "budget" ? match(OTHER_PRICE_PATTERNS, context) : null);
+        ?? (p.field === "budget" ? match(OTHER_PRICE_PATTERNS, context) : null)
+        ?? (p.field === "deliverable" ? match([{ re: EARLIER_ONE_RE, label: "the earlier one" }], clause.pre) : null);
       if (background) lower("background", `${q(background.text)} describes something else, not what this job needs`);
     }
 
+    // "Maximum 40 products" shown as just "products" would lose the client's limit.
+    const counted = p.field === "feature" && !hasDigit(value) && limitIn(quote)
+      ? new RegExp("\\d[\\d,]*\\s+" + value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i").exec(quote) : null;
+    if (counted) lower("lost-number", `Check the exact limit in ${q(quote)}`);
+
+    // "30 products" is not a page count.
+    const otherUnit = p.field === "pages"
+      ? /\d\s+((?:products?|items?|images?|photos?|pictures?|users?|people|members?|days?|weeks?|months?|posts?|videos?|copies|orders?)\b)/i.exec(quote + clause.post) : null;
+    if (otherUnit && !/\bpages?\b/i.test(quote)) lower("other-unit", `it counts ${otherUnit[1].toLowerCase()}, not pages`);
+
     // "2000 each" is a rate, not the budget.
-    const rate = p.field === "budget" ? /^\s*(?:each|per\s+\w+|\/\s*\w+|a\s+(?:month|page|day)|monthly)\b/i.exec(clause.post) : null;
+    const afterAmount = quote.replace(/^.*\d[\d,.]*\s*(?:k|thousand|haz+a+r|lakh|lac|l|cr|crore)?\b/i, "") + clause.post;
+    const rate = p.field === "budget" ? /^\s*(?:each|per\s+\w+|\/\s*\w+|a\s+(?:month|page|day)|monthly)\b/i.exec(afterAmount) : null;
     if (rate) lower("rate", `${q(rate[0])} makes this a rate, not a total`);
+
+    // The quote may hold the whole phrase, so look at everything before the date.
+    const untilDate = clause.pre + quote.slice(0, Math.max(0, quote.search(/\d/)));
+    if (p.field === "deadline" && START_DATE_RE.test(untilDate)) {
+      lower("start-date", "it says when work starts, not when it is due");
+    }
 
     // "before 10 Jan" is not "10 Jan": keep the word with the date.
     const dateWord = p.field === "deadline"
@@ -405,7 +446,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
     const exclusion = limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
-    if (item.polarity === "include" && !exclusion && followsExcludedList(before)) {
+    // "No COD, only UPI payments" stops the list at "only".
+    if (item.polarity === "include" && !exclusion && !/^(?:only|just|sirf)\b/i.test(quote) && followsExcludedList(before)) {
       lower("excluded-list", "it follows a list of things the client doesn't want");
     }
     if (item.polarity === "include" && exclusion) {
@@ -460,7 +502,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
 
     // Corrections the model claimed: verify the marker.
     const correction = match(CORRECTION_PATTERNS, context)
-      ?? (msg && /^\s*nahi[n]?,/i.test(msg.text) ? match(CORRECTION_PATTERNS, msg.text) : null);
+      ?? (msg && /^\s*(?:\S+\s+)?nahi[n]?,/i.test(msg.text) ? match(CORRECTION_PATTERNS, msg.text) : null);
     if (p.supersedes.length > 0) {
       const hist: HistoryEntry[] = [];
       for (const s of p.supersedes) {
@@ -615,6 +657,14 @@ function mergeDuplicates(list: Working[]): Working[] {
       if (aBack) out[out.indexOf(twin)] = w;
       continue;
     }
+    // "Someone told me a website costs 1 lakh. I need a website." Same idea.
+    const asked = [twin, w].map((x) => x.item.field === "deliverable" && x.item.status === "Confirmed"
+      && ASKS_FOR_RE.test(x.context));
+    const hearsay = [a, b].map((x) => x.rulesApplied.includes("attributed"));
+    if ((asked[0] && hearsay[1]) || (asked[1] && hearsay[0])) {
+      if (asked[1]) out[out.indexOf(twin)] = w;
+      continue;
+    }
     const status = minStatus(a.status, b.status);
     if (status !== a.status) {
       a.status = status;
@@ -636,8 +686,15 @@ function mergeDuplicates(list: Working[]): Working[] {
 function resolveConflicts(list: Working[]): Working[] {
   let out = [...list];
   for (const field of SINGLE_VALUE_FIELDS) {
+    const has = (w: Working, rule: string) => w.item.rulesApplied.includes(rule);
+    // "ASAP, by 9 April": the date says more than "ASAP", so they don't disagree.
+    const stated = (w: Working) => w.item.field === field && w.item.polarity === "include"
+      && !has(w, "vague") && !has(w, "background") && !has(w, "start-date");
+    if ((field === "deadline" || field === "budget") && out.some(stated)) {
+      out = out.filter((w) => w.item.field !== field || !has(w, "vague"));
+    }
     const group = out
-      .filter((w) => w.item.field === field && w.item.polarity === "include" && !w.item.rulesApplied.includes("background"))
+      .filter((w) => w.item.field === field && w.item.polarity === "include" && !has(w, "background") && !has(w, "start-date"))
       .sort((a, b) => a.order - b.order);
     const values = new Set(group.map((w) => normalizeValue(field, w.item.value) + (w.item.qualifier in limitLabels ? w.item.qualifier : "")));
     if (group.length < 2 || values.size < 2) continue;
