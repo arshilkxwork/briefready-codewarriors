@@ -2,6 +2,7 @@
 // verdicts itself. Each becomes one more proposal, quoted from the client's line,
 // and goes through the same checks as the model's.
 
+import { normalizeValue } from "./checker";
 import type { Field } from "./contracts";
 import type { Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
@@ -21,6 +22,14 @@ const FIELDS: Record<string, Field[]> = {
   "Done when": ["definitionOfDone"],
 };
 
+const LETTER = String.raw`[\p{L}\p{M}\p{N}]`;
+
+// Whole words only: "app" isn't in "WhatsApp".
+function wordsAt(text: string, value: string): number {
+  const literal = value.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return literal ? text.search(new RegExp(`(?<!${LETTER})${literal}(?!${LETTER})`, "iu")) : -1;
+}
+
 export function withReviewReply(prep: Prepared, proposals: Proposal[]): Proposal[] {
   const text = prep.masked.masked;
   const start = text.search(/My scope review$/m);
@@ -39,9 +48,15 @@ export function withReviewReply(prep: Prepared, proposals: Proposal[]): Proposal
       seen.add(field + value.toLowerCase());
       added.push({ field, value, quote: text.slice(at, at + value.length), at, qualifier: "none", polarity, proposedStatus: "Confirmed", supersedes: [], note: "" });
     };
-    for (const p of proposals) {
-      const i = p.value ? rest.toLowerCase().indexOf(p.value.toLowerCase()) : -1;
-      if (i >= 0 && fields.includes(p.field) && p.polarity === polarity) add(p.field, p.value, restAt + i);
+    const named = proposals
+      .filter((p) => fields.includes(p.field) && p.polarity === polarity)
+      .map((p) => ({ p, i: wordsAt(rest, p.value), length: p.value.trim().length }))
+      .filter(({ i }) => i >= 0);
+    for (const { p, i, length } of named) {
+      // An open line names one item, so approving "app login" says nothing about "app".
+      if (open && normalizeValue(p.field, p.value) !== normalizeValue(p.field, rest)) continue;
+      const insideLonger = named.some((o) => o.length > length && o.i <= i && o.i + o.length >= i + length);
+      if (!insideLonger) add(p.field, p.value.trim(), restAt + i);
     }
     if (seen.size === 0 && open) add(fields[0], rest.trim(), restAt);
   }

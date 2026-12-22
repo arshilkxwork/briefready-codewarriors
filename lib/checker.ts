@@ -386,8 +386,12 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       // A comma can continue the speaker's list. A new direct request resets it.
       const sentence = original.slice(bounds.start, range.start)
         .split(/[.!?;\n…]|\b(?:but|however|lekin)\b|,\s*(?=(?:i|we)\s+(?:want|need|approve|require)\b)/i).pop() ?? "";
+      // "App chahiye, mera bhai bolta hai." names the speaker at the end.
+      const saidBy = /^[^,.!?;\n]*,\s*([^,.!?;\n]*\b(?:hai|hain|h|says?|said|thinks?|bol[aei]|kaha))\s*(?:[.!?\n]|$)/i
+        .exec(original.slice(range.end, bounds.end))?.[1];
       const attributed = match(ATTRIBUTED_PATTERNS, context)
-        ?? (sentence.includes(",") ? match(ATTRIBUTED_PATTERNS, sentence) : null);
+        ?? (sentence.includes(",") ? match(ATTRIBUTED_PATTERNS, sentence) : null)
+        ?? (saidBy ? match(ATTRIBUTED_PATTERNS, saidBy) : null);
       if (attributed) {
         lower("attributed", `${q(attributed.text)}: someone else's opinion, not the client's decision`, "attributed");
       }
@@ -633,14 +637,25 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     working.push({ item, order: range.start, hasCorrectionMarker: correction, context });
   });
 
-  // Local proposals have no supersedes metadata. Only infer a replacement
-  // when the old deliverable ends immediately before "no wait".
+  // Neither local proposals nor every model answer says what "no wait" replaces.
+  // It is the project named just before it.
   for (const w of working) {
-    if (w.item.field !== "deliverable" || w.hasCorrectionMarker?.text !== "no wait" ||
+    if (w.item.field !== "deliverable" || w.item.polarity !== "include" ||
         w.item.history.length || w.item.status !== "Confirmed") continue;
-    const old = working.find(other => other.item.field === "deliverable" && other.item.sourceEnd < w.order &&
-      /^[ \t]*,?[ \t]*no\s+wait\s*[,–—-]?\s*(?:(?:an?|the)\s+)?$/i.test(original.slice(other.item.sourceEnd, w.order)));
-    if (!old) continue;
+    // The quote itself may start at "No wait".
+    const at = w.order + Math.max(0, w.item.quote.toLowerCase().indexOf(w.item.value.toLowerCase()));
+    const old = working.filter(o => o !== w && o.item.field === "deliverable" && o.item.polarity === "include" &&
+      o.item.status === "Confirmed" && o.item.sourceEnd <= at).sort((a, b) => b.item.sourceEnd - a.item.sourceEnd)[0];
+    if (!old || normalizeValue("deliverable", old.item.value) === normalizeValue("deliverable", w.item.value)) continue;
+    const gap = NO_WAIT_GAP_RE.exec(original.slice(old.item.sourceEnd, at));
+    if (!gap || /^[^.!?\n,]{0,20}\b(?:too|also|bhi|as\s+well)\b/i.test(original.slice(at + w.item.value.length))) continue;
+    const between = working.some(o => o !== w && o !== old && o.item.sourceStart >= old.item.sourceEnd && o.item.sourceEnd <= at);
+    if (between || gap[1].length > 60) {
+      old.item.status = "Unclear";
+      old.item.rulesApplied.push("correction-unverified");
+      old.item.reason = `Unclear: “no wait” may replace ${q(old.item.value)} with ${q(w.item.value)}`;
+      continue;
+    }
     const {value, quote, sourceStart, sourceEnd} = old.item;
     w.item.history.push({value, quote, sourceStart, sourceEnd, reason:"superseded"});
     w.item.rulesApplied.push("correction-verified");
@@ -689,6 +704,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
   for (const it of final) assertNotRaised(it);
   return { items: final, dropped, requestType };
 }
+
+const NO_WAIT_GAP_RE = /^([\s\S]{0,160}?)[\s,.;!…–—-]*\bno,?\s+wait\s*[,.…–—-]*\s*(?:(?:make\s+it|(?:(?:i|we)\s+)?(?:want|need))\s+)?(?:(?:an?|the)\s+)?$/i;
 
 // If the offset is on an "A: …" line, the text of the "Q: …" line just above it.
 function questionForAnswer(text: string, offset: number): string | null {

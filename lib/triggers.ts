@@ -71,7 +71,7 @@ export const ATTRIBUTED_PATTERNS: Trigger[] = [
     label: "reported suggestion",
   },
   {
-    re: /\b(?:my|our|the|his|her)\s+(?:business\s+)?(?:partner|friend|boss|wife|husband|brother|sister|team|manager|co-?founder|dad|father|mom|mother|uncle|cousin|colleague|investor|designer|son|daughter|accountant)\b[^.?!\n]{0,25}?\b(?:thinks?|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|likes?|bol(?:ta|ti|a|e|i)|keh(?:ta|ti|a|e|na))\b/i,
+    re: /\b(?:my|our|the|his|her)\s+(?:business\s+)?(?:partner|friend|boss|wife|husband|brother|sister|team|manager|co-?founder|dad|father|mom|mother|uncle|cousin|colleague|investor|designer|son|daughter|accountant)\b[^.?!\n]{0,25}?\b(?:thinks?|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|likes?|bol(?:ta|ti|te|a|e|i)|keh(?:ta|ti|te|a|e|na))\b(?!\s+h(?:u|un|oo|oon)\b)/i,
     label: "someone else's opinion",
   },
   { re: /\baccording\s+to\b/i, label: "according to" },
@@ -81,7 +81,9 @@ export const ATTRIBUTED_PATTERNS: Trigger[] = [
   { re: /\bka\s+kehna\b/i, label: "ka kehna" },
   { re: /\b(?:my|our)\s+(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|mom|dad|son|beta|beti|staff|manager|team|uncle|cousin|designer|mother|father|brother|sister)(?:\s+(?:loves?|insists?|is\s+(?:saying|pushing|insisting|keen|asking)|would\s+love)\b|\s*:|['’]s\s+(?:opinion|idea)\b)/i, label: "someone else's opinion" },
   { re: /\bas\s+per\s+(?:my|our)\s+(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|mom|dad|son|beta|beti|staff|manager|team|uncle|cousin|designer)\b/i, label: "as per someone else" },
-  { re: /\b(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|mom|dad|son|beta|beti|staff|manager|team|uncle|cousin|designer)\s+(?:bol[aei]\b|k[aie]\s+(?:idea|demand|suggestion|salah)\b|ko\b[^.?!\n]{0,25}\b(?:pasand|a+c+h+[ai]\s+lag))/i, label: "someone else's opinion" },
+  { re: /\b(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|mom|dad|son|beta|beti|staff|manager|team|uncle|cousin|designer)\s+(?:(?:bol(?:t?[aei])|keh(?:t[aei]))\b(?!\s+h(?:u|un|oo|oon)\b)|k[aie]\s+(?:idea|demand|suggestion|salah)\b|ko\b[^.?!\n]{0,25}\b(?:pasand|a+c+h+[ai]\s+lag))/i, label: "someone else's opinion" },
+  // "Trainer bolta hai", but not "main bolta hoon" or "jise blog kehte hain".
+  { re: /(?<!\b(?:jise|jisko|ise|isko|use|usko)\s)\b(?!(?:main?|mein|hum|ham|a?ap|tum|tu|jo|kya|jaise|jise|jisko|ise|isko|use|usko|bhi)\b)[a-z]+\s+(?:bol|keh)t[aei]\s+(?:hai|hain|h)\b/i, label: "bolta hai" },
   { re: /\b(?:log|sab)\s+(?:bol|keh)t[aei]\b|\bunhone\b[^.?!\n]{0,20}\bbol[ai]\b/i, label: "log bolte hain" },
   // Hinglish reported speech. The client's own "maine bola", "mujhe lagta hai" and "hum chahte hain" don't count.
   { re: /\b(?:(?!(?:main?|mein|hum|ham|a?ap|tum)\b)[a-z]+\s+ne|usne|unhone)\s+(?:bhi\s+)?(?:bol[ai]|kaha|bataya|suggest\s+kiya)\b/i, label: "ne bola" },
@@ -207,11 +209,22 @@ const FIRST_VERB_RE = /(?<=\b(?:chahiye|chaiye|banwan[ai] hai|banan[ai] hai|bana
 // "no blog need gallery" and "without blog with gallery": a new request word ends the "no".
 const NEW_ASK_RE = /(?<=\bwithout\s+[\w ]{1,20}\s)with\s|(?<!\b(?:no|not|never|dont|do)\s)(?<!n['’]t\s)(?<!really\s)\b(?:need|want|add|bas|sirf|budget)\s/i;
 
+// "Login mat bhoolna" and "login skip mat karna" ask for the login. Words after
+// that belong to something else.
+const KEEP_RE = /\b(?:mat\s+(?:bh?(?:oo|u)l|hata|chh?od|nikal|miss|skip|ignore|cancel|remove|delete|drop)\w*|(?:bh?(?:oo|u)l\w*|chh?odna|hatana)\s+mat|(?:miss|skip|ignore|cancel|remove|delete|drop|avoid)\s+mat)\b/i;
+function beforeKeep(quote: string, post: string): [string, string] {
+  const inQuote = KEEP_RE.exec(quote);
+  if (inQuote) return [quote.slice(0, inQuote.index), ""];
+  const inPost = KEEP_RE.exec(post);
+  return [quote, inPost ? post.slice(0, inPost.index) : post];
+}
+
 export function exclusionAround(pre: string, quote: string, post: string): { label: string; text: string } | null {
   const written = pre + quote + post;
   pre = oneNahi(pre).split(NEW_ASK_RE).pop() ?? "";
   quote = oneNahi(quote);
   post = oneNahi(post).split(FIRST_VERB_RE)[0];
+  [quote, post] = beforeKeep(quote, post);
   // "No login contact form chahiye": the verb belongs to the form.
   if (/^\s+(?:bhi\s+)?(?:chahiye|chaiye)\b(?!\s+nahi)/i.test(post) && /\bno\s+[\w-]+\s+$/i.test(pre)) pre = "";
   // "Remove the newsletter from the site" rules out the newsletter, not the site.
