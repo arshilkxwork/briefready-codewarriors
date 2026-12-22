@@ -79,7 +79,7 @@ const NUMBER_WORDS: Record<string, number> = {
 // Every number a piece of text mentions, including "20k", "1.5 lakh", "five".
 export function numbersIn(text: string): number[] {
   const out: number[] = [];
-  const t = text.toLowerCase();
+  const t = text.toLowerCase().replace(/हज[़]?ार/g, "thousand");
   for (const m of t.matchAll(/(\d+(?:[.,]\d+)*)\s*(k|thousand|haz+a+r|lakh|lac|l|cr|crore|st|nd|rd|th)?\b/g)) {
     const raw = m[1];
     const n = Number(raw.replace(/,(?=\d{2,3}\b)/g, "").replace(/,/g, ""));
@@ -361,7 +361,11 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       // "If possible, I need a website" is politeness. "If we get funding" isn't.
       if (condition && (p.field !== "deliverable" || /\b(?:budget|funding|funds|money)\b/i.test(condition[1]))) lower("tentative", `${q(condition[1])} (a condition)`, "tentative");
 
-      const attributed = match(ATTRIBUTED_PATTERNS, context);
+      // A comma can continue the speaker's list. A new direct request resets it.
+      const sentence = original.slice(bounds.start, range.start)
+        .split(/[.!?;\n…]|\b(?:but|however|lekin)\b|,\s*(?=(?:i|we)\s+(?:want|need|approve|require)\b)/i).pop() ?? "";
+      const attributed = match(ATTRIBUTED_PATTERNS, context)
+        ?? (sentence.includes(",") ? match(ATTRIBUTED_PATTERNS, sentence) : null);
       if (attributed) {
         lower("attributed", `${q(attributed.text)}: someone else's opinion, not the client's decision`, "attributed");
       }
@@ -389,7 +393,15 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       const background = match(BACKGROUND_PATTERNS, context)
         ?? (p.field === "budget" ? match(OTHER_PRICE_PATTERNS, context) : null)
         ?? (p.field === "deliverable" ? match([{ re: EARLIER_ONE_RE, label: "the earlier one" }], clause.pre) : null);
-      if (background) lower("background", `${q(background.text)} describes something else, not what this job needs`);
+      // Resolve only an adjacent, explicit replacement of the same object.
+      const replacement = background && p.field === "deliverable" && /^(?:website|site|app)$/i.test(value)
+        && /\b(?:my|our) (?:current|old|existing) (?:website|site|app)\b/i.test(context)
+        && /^[ \t]+is on [\w.-]+[. …,;]+(?:i |we )?(?:need|want) a new one(?=[.!?,;]|$)/i.exec(original.slice(range.end,bounds.end));
+      if (replacement) {
+        item.sourceEnd += replacement[0].length;
+        item.quote = original.slice(item.sourceStart, item.sourceEnd);
+        reasons.push("The client explicitly asks for a new one");
+      } else if (background) lower("background", `${q(background.text)} describes something else, not what this job needs`);
     }
 
     // "Maximum 40 products" shown as just "products" would lose the client's limit.
@@ -514,6 +526,18 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     const wait = /\bno\s+wait\s*[,–—-]?\s*$/i.exec(original.slice(bounds.start, range.start));
     const correction = (wait ? { text: "no wait", label: "correction" } : null) ?? match(CORRECTION_PATTERNS, context)
       ?? (msg && /^\s*(?:\S+\s+)?nahi[n]?,/i.test(msg.text) ? match(CORRECTION_PATTERNS, msg.text) : null);
+    // A model may return only the final date. Recover the preceding
+    // date from this same message without inventing a new commitment.
+    if (wait && p.field === "deadline" && !p.supersedes.length) {
+      const prior = /\b(\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?)\s*,?\s*$/i
+        .exec(original.slice(bounds.start, bounds.start + wait.index));
+      if (prior && !working.some(w => w.item.field === "deadline" && w.item.sourceStart <= bounds.start + prior.index && w.item.sourceEnd >= bounds.start + prior.index + prior[1].length)) {
+        const sourceStart = bounds.start + prior.index;
+        item.history.push({ value:prior[1], quote:prior[1], sourceStart, sourceEnd:sourceStart + prior[1].length, reason:"superseded" });
+        item.rulesApplied.push("correction-verified");
+        reasons.push(`“no wait” replaces ${q(prior[1])} with ${q(quote)}`);
+      }
+    }
     if (p.supersedes.length > 0) {
       const hist: HistoryEntry[] = [];
       for (const s of p.supersedes) {

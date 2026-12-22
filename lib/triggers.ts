@@ -45,6 +45,12 @@ export const DIRECT_REQUEST_RE =
   /\b(?:could|can|would|will)\s+you\s+(?:please\s+)?(?:build|make|create|design|develop|do|set\s*up|help|code|redo|revamp|add|include|integrate|implement)\b|\bplease\s+(?:add|include|integrate)\b|\b(?:bhi\s+)?daal\s+do\b|\bbana\s+(?:sakte|doge|do|dena|denge)\b|\bbanwan[ae]\b/i;
 
 export const ATTRIBUTED_PATTERNS: Trigger[] = [
+  // Look for reported speech, regardless of the speaker's name or job.
+  // "I want" and "we really want" are direct requests.
+  {
+    re: /(?<![\p{L}\p{M}])(?!(?:i|we|you|to|and|or|but|just|also|really|still|now|currently|already|only|definitely|would|do|don't|not|never|please|can|could|may|might|will|they'll)\b)[\p{L}\p{M}][\p{L}\p{M}'’-]*(?:[ \t]+(?:also|really|still|now|currently|already|only|definitely|would|just|strongly|recently|has|have)){0,3}[ \t]+(?:thinks?|thought|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|insists?|asked|believes?|requested|told)\b/iu,
+    label: "reported suggestion",
+  },
   {
     re: /\b(?:my|our|the|his|her)\s+(?:business\s+)?(?:partner|friend|boss|wife|husband|brother|sister|team|manager|co-?founder|dad|father|mom|mother|uncle|cousin|colleague|investor|designer|son|daughter|accountant)\b[^.?!\n]{0,25}?\b(?:thinks?|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|likes?|bol(?:ta|ti|a|e|i)|keh(?:ta|ti|a|e|na))\b/i,
     label: "someone else's opinion",
