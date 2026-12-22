@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Question } from "@/lib/contracts";
 import { formatOpenQuestions, formatWhatsApp, replyHint, TOP_QUESTIONS } from "@/lib/templates";
 import CopyButton from "./CopyButton";
@@ -18,15 +18,11 @@ export default function QuestionsPanel({
   const [mode, setMode] = useState<"choices" | "open">("choices");
   const [extra, setExtra] = useState<string[]>([]);
 
-  const top = questions.slice(0, TOP_QUESTIONS);
   const more = questions.slice(TOP_QUESTIONS);
-  const chosen = [...top, ...more.filter((q) => extra.includes(q.id))];
-  const chosenKey = JSON.stringify(chosen);
+  const chosen = useMemo(() => questions.filter((q, i) => i < TOP_QUESTIONS || extra.includes(q.id)), [questions, extra]);
   useEffect(() => {
     onChosenChange?.(chosen);
-    // chosenKey captures every change to the list
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosenKey]);
+  }, [chosen, onChosenChange]);
 
   if (questions.length === 0) {
     return <p className="empty">No questions needed: everything required is confirmed.</p>;

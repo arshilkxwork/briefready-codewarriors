@@ -37,7 +37,9 @@ function collectSpans(text: string, extraNames: string[]): RawSpan[] {
   const patterns: [MaskKind, RegExp][] = [
     ["HANDLE", /(?<![\w.])@[\w.-]*\w/g],
     ["ID", /\b(?:\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]|[A-Z]{5}\d{4}[A-Z])\b/gi],
-    ["ADDRESS", /\b\d{1,5}[A-Z]?,?\s+(?:[A-Z][\w.-]*\s+){1,5}(?:street|st|road|rd|avenue|lane|nagar|marg|sector|block)\b/gi],
+    // "3 pages for login road map" is scope, not a street.
+    ["ADDRESS", /\b\d{1,5}[A-Z]?,?[ \t]+(?!(?:pages?|items?|screens?|products?|photos?|images?|days?|weeks?|months?)\b)(?:[A-Z][\w.-]*[ \t]+){1,5}(?:street|st|road|rd|avenue|lane|nagar|marg|sector|block)\b/gi],
+    ["ADDRESS", /\b(?:Sector|sector|SECTOR)[ \t-]+\d{1,3}[a-zA-Z]?\b(?:,[ \t]*[A-Z][a-z]+)?/g],
     ["ADDRESS", /\baddress\s*:\s*[^\n;]{3,100}/gi],
     ["PERSON", /\b[A-Z][a-z]+(?: [A-Z][a-z]+)?(?= here\b)/g],
     ["ORG", /(?<=here from )[A-Z][\w-]*(?: [A-Z][\w-]*){0,4}/g],

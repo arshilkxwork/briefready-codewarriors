@@ -4,7 +4,8 @@ import type { Field } from "./contracts";
 import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
-import { exclusionAround } from "./triggers";
+import { limitIn } from "./precision";
+import { exclusionAround, followsExcludedList, startsRequest } from "./triggers";
 import type { ReviewItem } from "./contracts";
 
 const fields: [Field, RegExp][] = [
@@ -17,7 +18,7 @@ const fields: [Field, RegExp][] = [
   ["platform", /\b(?:WordPress|Shopify|Webflow|React|Next\.js|Wix|Flutter|Figma)\b/gi],
   ["pages", /\b(\d+(?:\s*(?:[-–]|to|se)\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|teen|cha+r|pa+nch)\s*[- ]?pages?\b|\bpages\s*[:=]\s*(\d+)\b/gi],
   ["deadline", /\b(?:\d+\s*(?:weeks?|days?|months?|din|hafte)|\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b(?!\s*(?:-|–|to)?\s*\d*\s*(?:pages?|k|lakh)\b)|\d{4}-\d\d-\d\d|Diwali|Holi|Christmas|New Year|(?:next )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month)|tomorrow|today|kal|parso|quickly|ASAP|jaldi|soon|urgent)\b/gi],
-  ["budget", /\bbetween\s+(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|haz+a+r|rupees|INR)\b|(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*)\d[\d,.]*\d(?:\s*(?:k|lakh|lac|crore|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|haz+a+r|rupees|INR)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi],
+  ["budget", /\bbetween\s+(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r|rupees|INR)\b|(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*)\d[\d,.]*\d(?:\s*(?:k|lakh|lac|crore|cr|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r|rupees|INR)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?<![\w.,+])\d{5,7}(?=\s+for\s+(?:(?:an? |the )?(?:website|app)|\d+ pages?)\b)|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi],
   ["style", /\b(?:modern|simple|clean|premium|professional|stylish|sleek|minimal|accha|beautiful)\b/gi],
   ["contentOwner", /\b(?:logo|content|photos|text|images) (?:hum|main) (?:bhej )?(?:denge|dunga|dungi)\b/gi],
   ["contentOwner", /\b(?:I|we|you)(?:'ll| will| can)? (?:supply|provide|send|write|handle) (?:the )?(?:copy|content|text|images|photos|logo)(?: and (?:text|images|photos|logo))?\b/gi],
@@ -45,10 +46,12 @@ export function localProposals(prep: Prepared) {
       const after = text.slice(m.index + m[0].length, m.index + m[0].length + 28);
       if (field === "deliverable" && /^logo$/i.test(m[0]) &&
         (/^\s+(?:hum|main)\b/i.test(after) || /\b(?:supply|send|provide|handle) (?:the )?$/i.test(before))) continue;
-      const exclude = /^\s*नहीं/.test(after) || !["pages", "budget", "deadline"].includes(field)
-        && exclusionAround(before, m[0], after.split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or)\s/i)[0]) !== null;
-      const uncertain = /शायद|बाद में/.test(before) || /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
-        /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|or|ya)\b/i.test(before)
+      const post = after.split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or)\s/i)[0];
+      const numeric = ["pages", "budget", "deadline"].includes(field);
+      const exclude = !(numeric && limitIn(before + m[0] + post)?.negated) &&
+        (/^\s*नहीं/.test(after) || exclusionAround(before, m[0], post) !== null || followsExcludedList(line, true) && !startsRequest(text.slice(m.index + m[0].length)));
+      const uncertain = /शायद|बाद में/.test(before) || !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
+        /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before);
       hits.push({ start: m.index, item: {
         field, value: PAGE_WORDS[m[1]?.toLowerCase()] ?? m[1]?.replace(/\s*(?:to|se)\s*/i, "-") ?? m[2] ?? m[0].replace(/^between\s+(.+?)\s+and\s+/i, "$1-").replace(/\s+/g, " "), quote: m[0], qualifier: "none",

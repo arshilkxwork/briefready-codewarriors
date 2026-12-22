@@ -177,13 +177,24 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
 }
 
 // "No login, blog or payments": the words between "no" and a later list entry.
-const LIST_ENTRY = String.raw`(?:(?!(?:need|want|add|include|just|only|please|build|make|but|with)\b)[\w-]+)(?: (?!(?:need|want|add|include|just|only|please|build|make|but|with)\b)[\w-]+){0,2}`;
+const LIST_WORD = String.raw`(?!(?:need|want|add|include|just|only|please|build|make|but|with|ke|and|aur|or|also|plus|then)\b)[\p{L}\p{M}\p{N}-]+`;
+const LIST_ENTRY = String.raw`${LIST_WORD}(?: ${LIST_WORD}){0,2}`;
+const LIST_JOIN = String.raw`(?:, ?(?:(?:and|or|aur) )?| (?:and|or|aur) )`;
 const EXCLUDED_LIST_RE = new RegExp(
-  String.raw`\b(?:no|without|(?:don['’]?t|do not) (?:want|need)) ${LIST_ENTRY}(?:, ?${LIST_ENTRY})*, ?(?:(?:and|or) )?(?:an? )?$`, "i");
+  String.raw`\b(?:no|without|skip|avoid|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)) ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
 
 // textBefore: the sentence up to the item. Only its end matters.
-export function followsExcludedList(textBefore: string): boolean {
-  return EXCLUDED_LIST_RE.test(textBefore.slice(-120).replace(/\bno\s+wait\b/gi, "correction"));
+export function followsExcludedList(textBefore: string, explicitOnly = false): boolean {
+  const hit = EXCLUDED_LIST_RE.exec(textBefore.slice(-120).replace(/\bno\s+wait\b/gi, "correction"));
+  // A bare "no" followed by a comma can also start a new instruction.
+  return !!hit && !(explicitOnly && /^(?:no|without)\b/i.test(hit[0]));
+}
+
+// "Skip login, gallery is a must": the comma starts a new request.
+export function startsRequest(after: string) {
+  const rest = after.split(/[.!?;,\n]|\s(?:but|lekin)\s/i)[0];
+  return !/^\s*ke\b/i.test(rest) && !/\b(?:not|nahi|nahin)\b|n['’]t\b/i.test(rest)
+    && /\b(?:is|are|should|must|needed|required|chahiye|chaiye|zaroori|hona|honi|daal|rakho|banao)\b/i.test(rest);
 }
 
 // A fact about the past, an existing product or another business, not this job.
