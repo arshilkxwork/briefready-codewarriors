@@ -452,6 +452,8 @@ export default function BriefReady() {
               : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
           </p>
 
+          <QuoteCheck key={analyzedText} items={result.items} />
+
           {result.requestType === "no-clear-deliverable" ? (
             <section className="no-deliverable" role="status">
               <h2>This doesn&apos;t look like a project request</h2>
@@ -496,7 +498,6 @@ export default function BriefReady() {
             </aside>
 
             <div className="work-pane">
-              <QuoteCheck key={analyzedText} items={result.items} />
               <section className="step" aria-labelledby="step-review">
                 <h2 id="step-review">
                   <span className="step-n">1</span> Review
