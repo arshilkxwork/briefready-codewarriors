@@ -1,6 +1,6 @@
 "use client";
 
-import { StoredDraft, type Stored } from "@/lib/storedDraft";
+import { sameRequest, StoredDraft, type Stored } from "@/lib/storedDraft";
 import QuoteCheck from "./QuoteCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
@@ -97,13 +97,15 @@ export default function BriefReady() {
       : defaultClient(thread.speakers)
     : null;
 
-  const [preserve, setPreserve] = useState(true);
+  // null: follow the text. Edits stay for the same request, not for a new project.
+  const [preserve, setPreserve] = useState<boolean | null>(null);
   const sameClient = !!result && clientName === result.thread.clientName;
   const stale = !!result && (text.trim() !== analyzedText.trim() || !sameClient);
   const removed = useMemo(() => result ? freshChecklist(result).filter(line =>
     !checklist.some(c => c.id === line.id)) : [], [result, checklist]);
   const hasEdits = brief.some(s => s.edited) || checklist.some(c => c.edited) || removed.length > 0;
-  const keepEdits = sameClient && preserve;
+  const keepChecked = preserve ?? sameRequest(analyzedText, text);
+  const keepEdits = sameClient && keepChecked;
   const preview = useMemo(() => text.trim() && text.length <= 1200 && text.trim() !== analyzedText.trim()
     ? localAnalysis(text, clientName) : null, [text, clientName, analyzedText]);
   const coverage = useMemo(() => scopeCoverage(analyzedText, result?.items ?? []), [result, analyzedText]);
@@ -170,7 +172,7 @@ export default function BriefReady() {
         ...editedPrev.filter((p) => !nextChecklist.some((c) => c.id === p.id)),
       ];
     }
-    setPreserve(true);
+    setPreserve(null);
     setSentQuestions(res.questions.slice(0, TOP_QUESTIONS));
     setReply("");
     setShowMasked(false);
@@ -392,7 +394,7 @@ export default function BriefReady() {
           </div>}
           {result && hasEdits && sameClient && (
             <label className="group-note">
-              <input type="checkbox" checked={preserve} onChange={e => setPreserve(e.target.checked)} />
+              <input type="checkbox" checked={keepChecked} onChange={e => setPreserve(e.target.checked)} />
               Keep my brief and checklist edits when rechecking. Use Clear for a new project.
             </label>
           )}

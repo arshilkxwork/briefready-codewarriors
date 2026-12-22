@@ -37,3 +37,11 @@ export const StoredDraft = z.object({
   }),
 });
 export type Stored = z.infer<typeof StoredDraft>;
+
+// A corrected or longer message keeps most of its words. A new client's doesn't.
+export function sameRequest(before: string, after: string): boolean {
+  const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []);
+  const old = [...words(before)];
+  const now = words(after);
+  return old.filter((w) => now.has(w)).length >= old.length * 0.8;
+}
