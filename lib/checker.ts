@@ -383,11 +383,18 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       // Do not apply "without login except for staff" to the site itself.
       const conditionContext = clause.pre + quote + original.slice(range.end, bounds.end)
         .split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or|plus)\s/i)[0];
-      const exception = /\b(?:unless|except(?:\s+for)?)\s+[^.!?;,\n]{1,80}/i.exec(conditionContext)
-        ?? /^\s*,\s*((?:unless|except(?:\s+for)?)\s+[^.!?;,\n]{1,80})/i.exec(original.slice(range.end, bounds.end));
+      const exception = /\b(?:unless|until|except(?:\s+for)?)\s+[^.!?;,\n]{1,80}/i.exec(conditionContext)
+        ?? /^\s*,\s*((?:unless|until|except(?:\s+for)?)\s+[^.!?;,\n]{1,80})/i.exec(original.slice(range.end, bounds.end));
+      const timeBound = exception && /^until/i.test(exception[1] ?? exception[0]);
       const subjectAt = conditionContext.toLowerCase().lastIndexOf(value.toLowerCase());
       const namedException = exception && !exception[1] && /^except/i.test(exception[0]) && subjectAt > exception.index;
-      if (exception && !namedException && !(p.field === "deliverable" && /\bwithout\b/i.test(context))) {
+      if (exception && (!timeBound || p.polarity === "exclude") && !namedException && !(p.field === "deliverable" && /\bwithout\b/i.test(context))) {
+        // Keep the exception visible in the linked quote and client question.
+        const start = exception[1] ? range.end : range.start - clause.pre.length + exception.index;
+        if (p.field === "feature" && start >= range.end) {
+          item.sourceEnd = start + exception[0].trimEnd().length;
+          item.quote = original.slice(item.sourceStart, item.sourceEnd);
+        }
         lower("tentative", "Check the condition " + q((exception[1] ?? exception[0]).trim()), "tentative");
       }
       const tentative = match(TENTATIVE_PATTERNS, context);

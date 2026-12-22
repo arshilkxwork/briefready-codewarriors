@@ -59,3 +59,23 @@ it.each([
 it.each(["40k for design and 15k for design", "40k or 15k", "5 pages and 8 pages"])("still challenges %s",phrase=>{
   expect(localAnalysis("Need a website. "+phrase).items[1].status).toBe("Unclear");
 });
+
+it.each(["No checkout until the bank signs off.", "Don't add checkout until launch."])("keeps a time-limited refusal open in %s", clause=>{
+  const text = "Need an app. "+clause;
+  for (const item of [localAnalysis(text).items[1],proposed(text,"checkout",clause,"exclude"),proposed(text,"checkout","checkout","exclude")]) {
+    expect(item.status).toBe("Unclear");
+    expect(item.reason).toContain("until");
+  }
+});
+it("keeps optional export and chat controls intact",()=>{
+  const items = localAnalysis("Need a dashboard. Export to Excel would be nice. Is a chat button possible?").items;
+  expect(items.slice(1).map(i=>[i.value,i.status])).toEqual([["Export to Excel","Unclear"],["chat button","Unclear"]]);
+});
+
+it("passes the staff exception through to the client's question",()=>{
+  const text = "Build a website without login, except for staff.";
+  const result = localAnalysis(text);
+  expect(result.questions.find(q=>q.field==="feature")?.text).toContain("except for staff");
+  const item = result.items[1];
+  expect(text.slice(item.sourceStart,item.sourceEnd)).toBe(item.quote);
+});

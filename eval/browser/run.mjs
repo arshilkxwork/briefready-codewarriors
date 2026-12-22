@@ -62,6 +62,8 @@ async function locally(text, p = page) {
 
 const N = "Need a website. ";
 for (const [name, text, want] of [
+  ["temporary exclusion", "An app for my store. No checkout until the bank signs off.", "confirmed app; unclear no checkout"],
+  ["optional export and chat", "Need a dashboard. Export to Excel would be nice. Is a chat button possible?", "confirmed dashboard; unclear chat button; unclear export to excel"],
   ["approval pending", N + "The client hasn't approved the payment gateway yet.", "confirmed website; unclear payment gateway"],
   ["keep blog", N + "Don't remove the blog.", "confirmed blog; confirmed website"],
   ["staff exception", "Build a website without login except for staff.", "confirmed website; unclear no login"],
