@@ -277,6 +277,15 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       }
     }
 
+    // A shared quote can contain opposite decisions. Anchor each deliverable
+    // to its own words before applying polarity and the ordinary status rules.
+    const contrast = p.field === "deliverable" ? hinglishContrast(quote, value) : null;
+    if (contrast) {
+      const start = range.start + contrast.offset;
+      quote = contrast.quote;
+      range = { start, end: start + quote.length };
+    }
+
     // Numbers in the value must appear in the quote.
     const vNums = valueNumbers(value);
     if (vNums.length > 0) {
@@ -463,7 +472,12 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     const limit = numeric ? limitIn(evidence) : null;
     // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
     const hindiNo = /नहीं/.exec(quote + clause.post.split(/[।,]/)[0]);
-    const exclusion = hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
+    if (contrast?.excluded) {
+      item.polarity = "exclude";
+      item.rulesApplied.push("explicit-contrast");
+      reasons.push("“nahi” rules out " + q(value));
+    }
+    const exclusion = contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
     if (/शायद|बाद में/.test(context)) lower("tentative", "The client left this open", "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".
@@ -639,6 +653,17 @@ function sentenceAround(text: string, start: number, end: number): string {
   let e = end;
   while (e < text.length && !/[.!?\n]/.test(text[e])) e++;
   return text.slice(s, e);
+}
+
+// Only an explicit "X nahi Y chahiye" contrast settles both sides.
+// "App nahi chal raha" describes a fault, not an exclusion.
+function hinglishContrast(quote: string, value: string) {
+  const match = /\b((mobile app|web app|app|website|site)\s+nah(?:i|in|ee))\s*,?\s+((mobile app|web app|app|website|site)\s+(?:chahiye|chaiye))\b/i.exec(quote);
+  if (!match || match[2].toLowerCase() === match[4].toLowerCase()) return null;
+  const excluded = value.toLowerCase() === match[2].toLowerCase();
+  if (!excluded && value.toLowerCase() !== match[4].toLowerCase()) return null;
+  const part = excluded ? match[1] : match[3];
+  return { excluded, quote: part, offset: match.index + match[0].indexOf(part) };
 }
 
 function findValueIn(text: string, value: string): { start: number; end: number } | null {

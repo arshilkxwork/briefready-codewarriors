@@ -442,3 +442,35 @@ describe("answers quoted by their question's words", () => {
     expect(find(r, "feature").status).toBe("Unclear");
   });
 });
+
+it("separates an excluded app from a requested website in a shared AI quote", () => {
+  const sentence = "Hame app nahi website chahiye.";
+  const text = sentence + " Contact form zaroor ho. Kam se kam 6 pages.";
+  const result = run(text, [
+    P("deliverable", "app", sentence),
+    P("deliverable", "website", sentence),
+    P("feature", "Contact form", "Contact form zaroor ho."),
+    P("pages", "6", "Kam se kam 6 pages."),
+  ]);
+  expect(find(result, "deliverable", "app")).toMatchObject({
+    status: "Confirmed", polarity: "exclude", qualifier: "excluded", quote: "app nahi",
+  });
+  expect(find(result, "deliverable", "website")).toMatchObject({
+    status: "Confirmed", polarity: "include", quote: "website chahiye",
+  });
+  expect(find(result, "feature")).toMatchObject({status:"Confirmed", polarity:"include"});
+  expect(find(result, "pages")).toMatchObject({status:"Confirmed", qualifier:"at_least"});
+  const brief = buildBrief(result.items);
+  expect(brief.find(b => b.key === "notIncluded")?.value).toBe("app");
+  expect(brief.find(b => b.key === "deliverable")?.value).toBe("website");
+});
+
+it("follows the order of the contrast without raising an uncertain proposal", () => {
+  const text = "Website nahi, app chahiye.";
+  const result = run(text, [
+    P("deliverable", "website", text, "Unclear"),
+    P("deliverable", "app", text),
+  ]);
+  expect(find(result, "deliverable", "website")).toMatchObject({status:"Unclear", polarity:"exclude"});
+  expect(find(result, "deliverable", "app")).toMatchObject({status:"Confirmed", polarity:"include"});
+});
