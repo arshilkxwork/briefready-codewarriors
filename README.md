@@ -91,7 +91,7 @@ An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Gr
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 375 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and all 400 tests work without an API key.
 
 ~~~sh
 npm ci
@@ -129,10 +129,10 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 
 | Member | Review area | In the commit history |
 |---|---|---|
-| Ayan Alam · lead | Acceptance cases, labels, presentation | Limit and wording fixes with their tests, demo video |
-| Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq support, evaluation, README |
-| Bhavya Nayal | Checker, triggers and thread rules | No separate commits |
-| Vaidik Garg | Review UI, editing and accessibility | No separate commits |
+| Ayan Alam · lead | Acceptance cases, labels, presentation | Rate-limit backup, check for opinions the AI skips, limit and wording fixes, demo video |
+| Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq and Cloudflare support, price check, client link, evaluation, README |
+| Bhavya Nayal | Checker, triggers and thread rules | Rules for Hinglish exclusions, approximate amounts, features that can wait and more business types |
+| Vaidik Garg | Review UI, editing and accessibility | Brief download, WhatsApp button, keyboard shortcut, 404 page and review page title |
 
 ## From Round 1 to Round 3
 
