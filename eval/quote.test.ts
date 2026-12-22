@@ -13,3 +13,9 @@ it("declines uncertain limits and ambiguous inputs", () => {
   expect(amount("₹1,00,000")).toEqual(amount("INR 1 lakh"));
   expect(comparePrice({currency:"₹", cents:5000,edge:"below"}, "$20")).toContain("currency");
 });
+
+it("reads one amount when the value repeats the limit word", () => {
+  const budget = localAnalysis("Website. Budget under 50k.").items.find(i => i.field === "budget")!;
+  expect(comparePrice(budgetLimit([{ ...budget, value: "under 50k" }])!, "50000")).toContain("breaks");
+  expect(budgetLimit([{ ...budget, value: "50k to 60k" }])).toBeNull();
+});
