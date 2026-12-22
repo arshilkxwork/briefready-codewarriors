@@ -29,6 +29,16 @@ describe("Groq adapter", () => {
     expect((await callModel("website")).ok).toBe(true);
     expect(request).toHaveBeenCalledTimes(2);
   });
+  it("retries a 400 once, then reports it", async () => {
+    const request = setup(new Response("PRIVATE TEXT", { status: 400 }), completion(JSON.stringify(proposal)));
+    expect((await callModel("website")).ok).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+    const failing = setup(new Response("PRIVATE TEXT", { status: 400 }), new Response("PRIVATE TEXT", { status: 400 }));
+    const result = await callModel("website");
+    expect(result).toMatchObject({ ok: false, code: "provider_error" });
+    expect(JSON.stringify(result)).not.toContain("PRIVATE TEXT");
+    expect(failing).toHaveBeenCalledTimes(2);
+  });
   it.each([[401, "not_configured"], [403, "not_configured"], [429, "rate_limited"], [504, "timeout"], [500, "provider_error"]])("maps HTTP %s without exposing the response body", async (status, code) => {
     const request = setup(new Response("PRIVATE TEXT", { status: Number(status), headers: { "retry-after": "3" } }));
     const result = await callModel("website");
