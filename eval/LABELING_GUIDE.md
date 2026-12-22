@@ -76,3 +76,7 @@ Report three comparisons, each clearly named:
 ## 6. Privacy handling
 
 Collect only with the sender's consent. Before adding a request, remove names, emails, phone numbers, URLs, company or client identifiers, and confidential project details. Check the Claude API data retention terms for the team's account before any real text is sent. Keep the redacted set out of chat and public repositories. Publish only counts, plus anonymised examples where consent allows.
+
+## Precision extension
+
+Use below and above for strict limits, at_most and at_least for inclusive limits. “Under 50k” differs from “max 50k.” Preserve units and currency. Mark unclear scope references and ambiguous acceptance Unclear. Keep the public, synthetic regression set separate from real and blind sets.

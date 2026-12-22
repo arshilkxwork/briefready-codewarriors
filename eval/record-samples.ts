@@ -1,4 +1,4 @@
-// Replaces the hand-written sample proposals with real model output, so the
+// Refreshes the optional recorded examples with real model output, so the
 // "Try to break it" buttons show what the AI actually proposed. Synthetic
 // sample text only. Spaced to stay under 8 calls a minute.
 //

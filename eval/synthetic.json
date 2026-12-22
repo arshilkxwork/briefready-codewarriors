@@ -1,0 +1,1439 @@
+{
+  "requests": [
+    {
+      "id": "S01",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Need a website. Budget under 50k.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "50k",
+          "quote": "50k",
+          "qualifier": "below",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Make a website, max 40k budget.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "40k",
+          "quote": "40k",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Need 5 pages minimum.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "pages",
+          "value": "5",
+          "quote": "5",
+          "qualifier": "at_least",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Can you add a contact form?",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "feature",
+          "value": "contact form",
+          "quote": "contact form",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Build a website. No problem if it takes 3 weeks.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "deadline",
+          "value": "3 weeks",
+          "quote": "3 weeks",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Build me an app like Swiggy.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S07",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Need a website. No login.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "login",
+          "quote": "login",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S08",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Need about 5 pages. Maybe add a blog later.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "pages",
+          "value": "5",
+          "quote": "5",
+          "qualifier": "approximate",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "blog",
+          "quote": "blog",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S09",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "I need a website. My partner thinks Shopify.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "platform",
+          "value": "Shopify",
+          "quote": "Shopify",
+          "qualifier": "attributed",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S10",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Design a modern poster quickly.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "poster",
+          "quote": "poster",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "style",
+          "value": "modern",
+          "quote": "modern",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "deadline",
+          "value": "quickly",
+          "quote": "quickly",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S11",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Client: Need a website\nYou: WordPress?\nClient: Yes.",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "platform",
+          "value": "WordPress",
+          "quote": "WordPress",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "builder"
+        }
+      ]
+    },
+    {
+      "id": "S12",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Client: Need a website\nYou: Shopify?\nClient: Yes, but only if free.",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "platform",
+          "value": "Shopify",
+          "quote": "Shopify",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "builder"
+        }
+      ]
+    },
+    {
+      "id": "S13",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Client: 3 pages\nClient: 5 pages",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "pages",
+          "value": "3",
+          "quote": "3",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "5",
+          "quote": "5",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S14",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Client: 3 pages\nClient: Actually 5 pages",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "pages",
+          "value": "5",
+          "quote": "5",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S15",
+      "language": "en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Hello there.",
+      "clientName": null,
+      "gold": []
+    },
+    {
+      "id": "S16",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "website chahiye, kam se kam 4 pages.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "4",
+          "quote": "4",
+          "qualifier": "at_least",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S17",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "website chahiye, budget 30k se zyada nahi.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "30k",
+          "quote": "30k",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S18",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "contact form bhi daal do?",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "feature",
+          "value": "contact form",
+          "quote": "contact form",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S19",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "app chahiye. Shayad login baad mein.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "login",
+          "quote": "login",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S20",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "website chahiye. Lagbhag 6 pages.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "6",
+          "quote": "6",
+          "qualifier": "approximate",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S21",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "website chahiye jaldi.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "deadline",
+          "value": "jaldi",
+          "quote": "jaldi",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S22",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "website chahiye, login nahi chahiye.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "login",
+          "quote": "login",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S23",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Client: website chahiye\nYou: WordPress chalega?\nClient: haan chalega",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "platform",
+          "value": "WordPress",
+          "quote": "WordPress",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "builder"
+        }
+      ]
+    },
+    {
+      "id": "S24",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Client: website chahiye\nYou: Shopify?\nClient: haan lekin abhi nahi",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "platform",
+          "value": "Shopify",
+          "quote": "Shopify",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "builder"
+        }
+      ]
+    },
+    {
+      "id": "S25",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Client: 2 pages chahiye\nClient: 8 pages chahiye",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "pages",
+          "value": "2",
+          "quote": "2",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "8",
+          "quote": "8",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S26",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "Client: 3 pages\nClient: nahi, 5 pages kar do",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "pages",
+          "value": "5",
+          "quote": "5",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S27",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "website chahiye. Budget ₹20,000 tak.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "₹20,000",
+          "quote": "₹20,000",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S28",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "simple website chahiye, contact form zaroor.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "style",
+          "value": "simple",
+          "quote": "simple",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "contact form",
+          "quote": "contact form",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S29",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "app chahiye. Kal tak.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "deadline",
+          "value": "Kal",
+          "quote": "Kal",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S30",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "dev",
+      "text": "website chahiye. Logo hum denge.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "contentOwner",
+          "value": "Logo hum denge",
+          "quote": "Logo hum denge",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S31",
+      "language": "en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "Landing page for my shop. Maybe booking.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "Landing page",
+          "quote": "Landing page",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "booking",
+          "quote": "booking",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S32",
+      "language": "en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "Need a website, below £600. I will provide the text.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "£600",
+          "quote": "£600",
+          "qualifier": "below",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "contentOwner",
+          "value": "I will provide the text",
+          "quote": "I will provide the text",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S33",
+      "language": "en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "Please build a dashboard. Add CSV export.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "dashboard",
+          "quote": "dashboard",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "CSV export",
+          "quote": "CSV export",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S34",
+      "language": "en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "Client: Need a website\nYou: WordPress or Shopify?\nClient: Yes.",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "platform",
+          "value": "WordPress",
+          "quote": "WordPress",
+          "qualifier": "question",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "builder"
+        },
+        {
+          "field": "platform",
+          "value": "Shopify",
+          "quote": "Shopify",
+          "qualifier": "question",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S35",
+      "language": "en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "Client: 4 pages\nClient: 7 pages\nClient: 9 pages",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "pages",
+          "value": "4",
+          "quote": "4",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "7",
+          "quote": "7",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "9",
+          "quote": "9",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S36",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "website banana hai. Budget 2 lakh se kam.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "2 lakh",
+          "quote": "2 lakh",
+          "qualifier": "below",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S37",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "Client: 2 pages chahiye\nClient: 6 pages bhi chahiye",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "pages",
+          "value": "2",
+          "quote": "2",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "6",
+          "quote": "6",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S38",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "website chahiye. Shayad booking. No login.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "booking",
+          "quote": "booking",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "login",
+          "quote": "login",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S39",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "app chahiye. Delivery tracking zaroor.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "Delivery tracking",
+          "quote": "Delivery tracking",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S40",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "challenge",
+      "text": "website chahiye. Hindi support zaroor.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "Hindi support",
+          "quote": "Hindi support",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S41",
+      "language": "en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "Build a website for a dentist. No cart. Add a contact form.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "cart",
+          "quote": "cart",
+          "qualifier": "excluded",
+          "polarity": "exclude",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "contact form",
+          "quote": "contact form",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S42",
+      "language": "en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "Build an app. Maybe dark mode. Need it within 10 days.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "dark mode",
+          "quote": "dark mode",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "deadline",
+          "value": "10 days",
+          "quote": "10 days",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S43",
+      "language": "en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "Client: Need a website\nYou: Webflow?\nClient: Fine",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "platform",
+          "value": "Webflow",
+          "quote": "Webflow",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "builder"
+        }
+      ]
+    },
+    {
+      "id": "S44",
+      "language": "en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "I need a flyer and a QR code.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "flyer",
+          "quote": "flyer",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "QR code",
+          "quote": "QR code",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S45",
+      "language": "en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "Build a dashboard. At most 12 pages. Budget under $900.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "dashboard",
+          "quote": "dashboard",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "12",
+          "quote": "12",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "$900",
+          "quote": "$900",
+          "qualifier": "below",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S46",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "website chahiye. Booking abhi, shayad payments baad mein.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "Booking",
+          "quote": "Booking",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "payments",
+          "quote": "payments",
+          "qualifier": "tentative",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S47",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "Client: 7 pages chahiye\nClient: 11 pages chahiye",
+      "clientName": "Client",
+      "gold": [
+        {
+          "field": "pages",
+          "value": "7",
+          "quote": "7",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "11",
+          "quote": "11",
+          "qualifier": "conflict",
+          "polarity": "include",
+          "status": "Unclear",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S48",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "app chahiye. Budget max ₹85,000. Login bhi daal do?",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "app",
+          "quote": "app",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "budget",
+          "value": "₹85,000",
+          "quote": "₹85,000",
+          "qualifier": "at_most",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "Login",
+          "quote": "Login",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S49",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "website chahiye. Photos hum denge. Kam se kam 9 pages.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "contentOwner",
+          "value": "Photos hum denge",
+          "quote": "Photos hum denge",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "pages",
+          "value": "9",
+          "quote": "9",
+          "qualifier": "at_least",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    },
+    {
+      "id": "S50",
+      "language": "hi-en",
+      "source": "synthetic",
+      "set": "fresh",
+      "text": "website chahiye. WhatsApp button zaroor.",
+      "clientName": null,
+      "gold": [
+        {
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        },
+        {
+          "field": "feature",
+          "value": "WhatsApp button",
+          "quote": "WhatsApp button",
+          "qualifier": "none",
+          "polarity": "include",
+          "status": "Confirmed",
+          "speaker": "client"
+        }
+      ]
+    }
+  ]
+}

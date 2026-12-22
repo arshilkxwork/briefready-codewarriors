@@ -62,7 +62,9 @@ function record(t: Tally, name: Baseline, preds: Prediction[] | null, req: EvalR
 
 async function main() {
   const data = JSON.parse(readFileSync(file, "utf8")) as EvalFile;
-  const requests = data.requests.filter((r) => set === "all" || r.set === set);
+  const language = opt("language", "all");
+  const requests = data.requests.filter((r) => (set === "all" || r.set === set) &&
+    (language === "all" || r.language === language));
   if (requests.length === 0) {
     console.error(`No requests in set "${set}" in ${file}.`);
     process.exit(1);

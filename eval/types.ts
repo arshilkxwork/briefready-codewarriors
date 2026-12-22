@@ -1,6 +1,6 @@
 import type { Field, Polarity, Qualifier, Speaker, Status } from "../lib/contracts";
 
-export type EvalSet = "bakeoff" | "dev" | "holdout" | "synthetic-holdout";
+export type EvalSet = "fresh" | "challenge" | "bakeoff" | "dev" | "holdout" | "synthetic-holdout";
 
 export type GoldItem = {
   field: Field;
@@ -23,6 +23,7 @@ export type EvalRequest = {
   text: string;
   clientName: string | null;
   gold: GoldItem[];
+  language?: string;
   labelledBy?: string;
 };
 
