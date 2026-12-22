@@ -87,3 +87,29 @@ The run uses 20 synthetic messages, 40 requests spaced 32 seconds apart, tempera
 ### Independent test still needed
 
 Have someone outside the implementation team retain new, consented and anonymized requests. Freeze the code commit before revealing any labels. Two reviewers independently label the requests using the [guide](../eval/LABELING_GUIDE.md). Record disagreement counts on matched field and value pairs, omissions and adjudications before scoring. Keep private inputs and notes out of Git. Release all aggregate scores and failure counts together. Once labels influence a patch, move those cases to regression testing and collect a fresh independent set.
+
+### Cloudflare alternative
+
+PR #35 added a production Workers AI fallback. To measure Cloudflare directly,
+run the separate paired runner with the same frozen cases and model
+`@cf/openai/gpt-oss-20b` in both arms. It does not call Groq or use the production
+API. Credentials stay in the ignored private environment file.
+
+- `node --import tsx eval/pairs-cloudflare.ts --dry-run` estimates allowance with no network.
+- Confirm your account is on Workers Free and check today's remaining neurons.
+  Set `CLOUDFLARE_FREE_NEURONS_REMAINING` to that count and `CONFIRM_FREE_QUOTA=yes`.
+- With the existing Cloudflare account ID and AI token in private `.env.local`,
+  run `node --import tsx --env-file=.env.local eval/pairs-cloudflare.ts`.
+
+[Cloudflare pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+lists 10,000 free neurons per day, with 18,182 input neurons per million tokens
+and 27,273 output neurons per million for this model (checked 23 Dec 2026).
+The runner leaves 3,000 neurons as an estimated demo reserve, uses a 3,072-token
+completion cap in both arms, spaces calls and stops on errors or missing usage.
+Before each call it budgets a conservative estimate using UTF-8 bytes and
+template overhead, then tracks reported usage. Estimates can differ from
+provider billing and cannot see concurrent usage. If fewer than 40 requests fit,
+it stops without publishing a full-set score. This is a separate evaluation
+configuration; the production fallback's 8,192-token limit is unchanged.
+Cloudflare live results are pending until the private credentials and quota are
+available.
