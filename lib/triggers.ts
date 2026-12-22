@@ -186,12 +186,12 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /\b(?:zarurat|zaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
   { re: /\bmat\s+(?:dalo|daalo|dalna|daalna|karo|karna|rakho|rakhna|banao|banana)\b/i, label: "mat karo" },
   { re: /\brehne\s+do\b/i, label: "rehne do" },
-  { re: /^\s+(?:ko\s+)?(?:hata(?:o|na|\s+do|\s+dena)|chh?od\s*(?:o|do)|cancel|skip|nikal\s+do|(?:avoid|remove|delete|exclude|ignore)\s+kar\w*)\b/i, label: "hata do" },
+  { re: /^\s+(?:ko\s+)?(?:hata(?:o|na|\s+do|\s+dena)|hatwa\s*(?:o|do|dena)|chh?od\s*(?:o|do|dena)|cancel|skip|nikal\s*(?:o|do|dena)|bh?(?:oo|u)l\s+ja(?:o|na|iye)|(?:avoid|remove|delete|exclude|ignore)\s+kar\w*)\b/i, label: "hata do" },
   { re: /^\s+(?:ko\s+)?mat(?:\s+\w+|\s*$)/i, label: "mat karo" },
   { re: /^\s+(?:add\s+)?(?:d(?:a|aa)lna|karna|rakhna|banana|lagana)\s+(?:mat|nahi)\b/i, label: "mat dalna" },
   { re: /^\s+(?:chahiye|chaiye)\s+nahi\b/i, label: "chahiye nahi" },
   { re: /^\s+(?:wage?ra\s+)(?:kuch\s+)?nahi\b/i, label: "wagera nahi" },
-  { re: /^\s+na\s+(?:ho|hona|rakhna|dalna)\b/i, label: "na ho" },
+  { re: /^\s+na\s+(?:ho|hona|rakh(?:na|o)|d(?:a|aa)l(?:na|o)|bana(?:na|o)|laga(?:na|o)|kar(?:na|o)|chahiye|chaiye)\b/i, label: "na ho" },
   { re: /\b(?:need|jarurat|jaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
   { re: /^\s*:\s*nahi\b/i, label: "nahi" },
   { re: /^\s+no\s+need\b/i, label: "no need" },
@@ -204,13 +204,13 @@ export function quantityPrefix(pre: string): string {
 }
 
 // One spelling for "nahi" (nhi, nhin, nai).
-const NAHI_RE = /\b(?:nhi|nhin|nahee|(?:nai|ni)(?=\s+(?:chahiye|chaiye|hona)\b|\s*[.,!]|\s*$))\b/gi;
+const NAHI_RE = /\b(?:nhi|nhin|nahee|nahin|(?:nai|ni)(?=\s+(?:chahiye|chaiye|hona)\b|\s*[.,!]|\s*$))\b/gi;
 // Chat spellings of "mat" and "karo" too: "mt kro".
-export const oneNahi = (s: string) => s.replace(NAHI_RE, "nahi").replace(/\bmt\b/gi, "mat").replace(/\bkr(?=(?:o|na|ni|do|e|en|iye)\b)/gi, "kar");
+export const oneNahi = (s: string) => s.replace(NAHI_RE, "nahi").replace(/\bmt\b/gi, "mat").replace(/\bnaa\b/gi, "na").replace(/\bkr(?=(?:o|na|ni|do|e|en|iye)\b)/gi, "kar");
 // The client's own spelling of words matched after oneNahi.
 function asWritten(words: string, written: string): string {
   const spelling = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")
-    .replace(/\bnahi\b/gi, "(?:nahi|nhi|nhin|nahee|nai|ni)").replace(/\bmat\b/gi, "(?:mat|mt)").replace(/\bkar(?=[a-z])/gi, "ka?r");
+    .replace(/\bnahi\b/gi, "(?:nahin|nahi|nhin|nhi|nahee|nai|ni)").replace(/\bmat\b/gi, "(?:mat|mt)").replace(/\bna\b/gi, "naa?").replace(/\bkar(?=[a-z])/gi, "ka?r");
   return new RegExp(spelling, "i").exec(written)?.[0] ?? words;
 }
 // "website chahiye blog nahi chahiye": the first verb ends what is said about the website.
@@ -222,16 +222,27 @@ const NEW_ASK_RE = /(?<=\bwithout\s+[\w ]{1,20}\s)with\s|(?<!\b(?:no|not|never|d
 // whichever side the "mat" is on. Words after that belong to something else.
 const DROP_VERB = "(?:miss|skip|ignore|cancel|remove|delete|drop|avoid|exclude)";
 const DROP_VERB_HINDI = String.raw`(?:bh?(?:oo|u)l|hata|chh?od|nikal)`;
+const FILLER = String.raw`(?:(?:bilkul|kabhi|bhi|toh?|hi|please|pls|plz)\s+)*`;
 const KEEP = [
-  String.raw`mat\s+${DROP_VERB}(?:\s+(?:kar|ho)\w*)?`,
+  String.raw`mat\s+${FILLER}${DROP_VERB}(?:\s+(?:kar|ho)\w*)?`,
   String.raw`mat\s+${DROP_VERB_HINDI}\w*`,
-  String.raw`(?:na|nahi)\s+(?:${DROP_VERB}\s+(?:kar|ho)\w*|${DROP_VERB_HINDI}n\w*)`,
-  String.raw`${DROP_VERB}\s+(?:mat|(?:na|nahi)\s+(?:kar|ho)\w*)`,
-  String.raw`${DROP_VERB_HINDI}\w*\s+mat`,
-  String.raw`${DROP_VERB_HINDI}na\s+(?:na|nahi)`,
+  String.raw`na\s+${DROP_VERB}\s+(?:kar|ho)\w*`,
+  String.raw`nahi\s+${DROP_VERB}\s+(?:karn|kare|ho)\w*`,
+  String.raw`(?:na|nahi)\s+${DROP_VERB_HINDI}n\w*`,
+  // "Skip nahi", "skip bilkul mat karna", "skip karna nahi". But "skip karo na" means go ahead and skip it.
+  String.raw`${DROP_VERB}\s+${FILLER}(?:mat|na|nahi\b(?!\s+(?:chahiye|chaiye)\b))`,
+  String.raw`${DROP_VERB}\s+${FILLER}(?:karn[aei]|hon[aei])\s+${FILLER}(?:mat|nahi)`,
+  String.raw`${DROP_VERB}\s+${FILLER}(?:karo|ho)\s+mat`,
+  String.raw`${DROP_VERB_HINDI}\w*\s+${FILLER}(?:ja\w*\s+)?mat`,
+  String.raw`(?:${DROP_VERB_HINDI}na|bh?(?:oo|u)l)\s+${FILLER}(?:na|nahi)`,
 ].join("|");
 const KEEP_RE = new RegExp(String.raw`\b(?:${KEEP})\b`, "i");
 const ALL_KEEP_RE = new RegExp(KEEP_RE.source, "gi");
+
+// "Skip nahi chahiye" is "don't skip it" or "skip it, not needed". The client has to say which.
+const EITHER_WAY_RE = new RegExp(String.raw`^\s+${FILLER}(?:${DROP_VERB}\s+nahi\s+(?:chahiye|chaiye)|nahi\s+(?:${DROP_VERB}(?:\s+kar(?:o|\s+do|do))?|(?:hata|chh?od|nikal)o)|(?:hata|chh?od|nikal)o\s+nahi|(?:hata|chh?od)\s+na|mat\s+kar\w*\s+${DROP_VERB}|na)\s*$`, "i");
+export const couldGoEitherWay = (post: string) => EITHER_WAY_RE.test(oneNahi(post));
+
 function beforeKeep(quote: string, post: string): [string, string] {
   const inQuote = KEEP_RE.exec(quote);
   if (inQuote) return [quote.slice(0, inQuote.index), ""];
@@ -246,7 +257,7 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
   post = oneNahi(post).split(FIRST_VERB_RE)[0];
   [quote, post] = beforeKeep(quote, post);
   // "Blog bhi nahi" and "blog ko bhi hata do": the small word changes nothing.
-  post = post.replace(/^(?:\s+(?:bhi|toh|hi|(?:to|ko)(?=\s+(?:bhi|nahi|mat|abhi)\b))(?=\s))+/i, "");
+  post = post.replace(/^(?:\s+(?:bhi|toh|hi|(?:to|ko|bilkul|kabhi|ab|filhal|please|pls|plz)(?=\s+(?:bhi|nahi|mat|abhi|bilkul)\b))(?=\s))+/i, "");
   // "No login contact form chahiye": the verb belongs to the form.
   if (/^\s+(?:bhi\s+)?(?:chahiye|chaiye)\b(?!\s+nahi)/i.test(post) && /\bno\s+[\w-]+\s+$/i.test(pre)) pre = "";
   // "Remove the newsletter from the site" rules out the newsletter, not the site.
@@ -274,7 +285,7 @@ const LIST_WORD = String.raw`(?!(?:need|want|add|include|just|only|please|build|
 const LIST_ENTRY = String.raw`${LIST_WORD}(?: ${LIST_WORD}){0,2}`;
 const LIST_JOIN = String.raw`(?:, ?(?:(?:and|or|aur) )?| (?:and|or|aur) )`;
 const EXCLUDED_LIST_RE = new RegExp(
-  String.raw`\b(?:no|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)) ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
+  String.raw`\b(?:no|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to|nahi) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)) ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
 
 const LIST_GOES_ON_RE = new RegExp(String.raw`^(?:, ?${LIST_ENTRY})*,? (?:and|or|aur) ${LIST_ENTRY}\s*(?:[.!?;,\n]|$)`, "iu");
 
@@ -313,7 +324,7 @@ export function requestAfterList(textBefore: string, after: string): boolean {
   const list = excludedList(textBefore);
   if (!list || !startsRequest(after)) return false;
   if (list.word !== "no" && list.word !== "without") return true;
-  if (KEEP_RE.test(oneNahi(after.split(/[.!?;,\n]/)[0]))) return true;
+  if (KEEP_RE.test(oneNahi(after.split(/[.!?;,\n]/)[0])) || HINDI_ADD_RE.test(after)) return true;
   return list.endsInComma && /\b(?:must|needed|required|chahiye|chaiye|zaroori|essential|mandatory)\b/i.test(after.split(/[.!?;,\n]/)[0]);
 }
 
@@ -322,8 +333,11 @@ export function quantityAfterList(textBefore: string): boolean {
   return !!excludedList(textBefore) && !excludedList(textBefore)?.endsInOr;
 }
 
+// "Avoid blog, login add karo", but not "login add mat karo" or "login add nahi karna".
+const HINDI_ADD_RE = /^\s+(?:(?:bhi|to|toh|ko|zaroor|jaroor|zarur|jarur|please|pls|plz)\s+)*(?:(?:add|include)\s+(?:kar\s?(?:o|do|na|dena|iye)|kr\s?(?:o|do|na|dena)|kijiye)|(?:rakh|d(?:aa|a)l|bana|laga)(?:o|na|iye|\s+do|\s+dena|do))\b(?!\s+(?:mat|mt|na|naa|nah\w+|nhi|nhin|nai)\b)/i;
 // "Skip login, gallery is a must": the comma starts a new request.
 export function startsRequest(after: string) {
+  if (HINDI_ADD_RE.test(after)) return true;
   const rest = oneNahi(after.split(/[.!?;,\n]|\s(?:but|lekin)\s/i)[0]);
   if (KEEP_RE.test(rest)) return true;
   return !/^\s*ke\b/i.test(rest) && !/\b(?:not|nahi|nahin|mat)\b|n['’]t\b/i.test(rest)

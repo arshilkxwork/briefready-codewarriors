@@ -11,7 +11,7 @@ const CROSS_RE = /^\s*(?:❌|✗|✘|✖|🚫)/u;
 const WORD = String.raw`(?!(?:need|want|chahiye|chaiye|with|but|lekin|later|baad|not|nahi|nahin|nhi|mat|skip|avoid|kuch|koi|are|is|can|abhi)\b)[\p{L}\p{M}\p{N}-]+`;
 const ENTRY = String.raw`(?:an?\s+|the\s+)?${WORD}(?:\s+${WORD}){0,2}`;
 // "Login aur blog nahi" and "login aur blog mat dalo" are about both.
-const NO_VERB = String.raw`na?hi+n?(?=\s*(?:,|$))|(?:mat|mt)\s+(?:d(?:a|aa)l|rakh|kar|kr|bana|lag)\w*|(?:skip|avoid|remove|cancel)\s+ka?r\w*|hata\s*(?:o|do)`;
+const NO_VERB = String.raw`(?<!\b(?:miss|skip|ignore|cancel|remove|delete|drop|avoid|exclude|hatana|chh?odna|nikalna|bh?(?:oo|u)lna)\s)na?hi+n?(?=\s*(?:,|$))|(?:mat|mt)\s+(?:d(?:a|aa)l|rakh|kar|kr|bana|lag)\w*|(?:skip|avoid|remove|cancel)\s+ka?r\w*|hata\s*(?:o|do)`;
 const NO_TAIL = String.raw`(?:(?:kuch|koi)\s+(?:bhi\s+)?)?na?hi+n?\s+(?:chahiye|chaiye)|${NO_VERB}|(?:(?:are|is)\s+not|(?:are|is)n['’]?t|not)\s+(?:needed|required|necessary)`;
 const LATER_TAIL = String.raw`(?:can\s+(?:come\s+)?|will\s+come\s+)?later|baad\s+m(?:e|ei|ein|ai)n?|not\s+now|can\s+wait|abhi\s+nahi|in\s+phase\s*(?:2|two)`;
 const JOINED_RE = new RegExp(String.raw`^(?:\s*,\s*${ENTRY})*\s*,?\s*(?:and|aur|&)\s+${ENTRY}\s+(?:(${NO_TAIL})|(${LATER_TAIL}))(?![\p{L}])`, "iu");
