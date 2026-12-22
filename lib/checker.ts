@@ -381,21 +381,25 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     if (!accepted) {
       // A qualifier just after a comma still limits the preceding feature.
       // Do not apply "without login except for staff" to the site itself.
-      const conditionContext = clause.pre + quote + original.slice(range.end, bounds.end)
+      const after = original.slice(range.end, bounds.end);
+      const beforeComma = after.split(/[.!?;,\n]|\s(?:but|lekin)\s/i)[0];
+      const conditionContext = clause.pre + quote + after
         .split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or|plus)\s/i)[0];
+      const commaException = /^,\s*((?:unless|until|except(?:\s+for)?)\s+[^.!?;,\n]{1,80})/i.exec(after.slice(beforeComma.length));
       const exception = /\b(?:unless|until|except(?:\s+for)?)\s+[^.!?;,\n]{1,80}/i.exec(conditionContext)
-        ?? /^\s*,\s*((?:unless|until|except(?:\s+for)?)\s+[^.!?;,\n]{1,80})/i.exec(original.slice(range.end, bounds.end));
-      const timeBound = exception && /^until/i.test(exception[1] ?? exception[0]);
+        ?? commaException;
+      const exceptionText = exception ? (exception[1] ?? exception[0]).trim() : "";
+      const timeBound = exception && /^until/i.test(exceptionText);
       const subjectAt = conditionContext.toLowerCase().lastIndexOf(value.toLowerCase());
       const namedException = exception && !exception[1] && /^except/i.test(exception[0]) && subjectAt > exception.index;
       if (exception && (!timeBound || p.polarity === "exclude") && !namedException && !(p.field === "deliverable" && /\bwithout\b/i.test(context))) {
         // Keep the exception visible in the linked quote and client question.
-        const start = exception[1] ? range.end : range.start - clause.pre.length + exception.index;
+        const start = exception[1] ? range.end + beforeComma.length : range.start - clause.pre.length + exception.index;
         if (p.field === "feature" && start >= range.end) {
           item.sourceEnd = start + exception[0].trimEnd().length;
           item.quote = original.slice(item.sourceStart, item.sourceEnd);
         }
-        lower("tentative", "Check the condition " + q((exception[1] ?? exception[0]).trim()), "tentative");
+        lower("tentative", "Check the condition " + q(exceptionText), "tentative");
       }
       const tentative = match(TENTATIVE_PATTERNS, context);
       if (tentative) lower("tentative", `${q(tentative.text)} (tentative)`, "tentative");
