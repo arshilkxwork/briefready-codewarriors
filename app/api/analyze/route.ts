@@ -4,13 +4,15 @@ import { unmaskString } from "@/lib/mask";
 import { FIELD_LABELS } from "@/lib/templates";
 import { callModel } from "@/lib/model";
 import { buildAnalysis, clientToken, prepare } from "@/lib/pipeline";
+import { notInMessage } from "@/lib/quote";
 import { clientKey, RateLimiter } from "@/lib/rateLimit";
+import { withReviewReply } from "@/lib/reviewReply";
 import { addSkipped } from "@/lib/skipped";
 import { validateInput } from "@/lib/validate";
 
 export const maxDuration = 60;
 
-// 5 requests per IP per minute (matches the planned Vercel Firewall rule),
+// 5 requests per IP per minute (matches the published Vercel Firewall rule),
 // and at most 20 a minute through one server instance, to protect the API budget.
 const limiter = new RateLimiter(5, 20, 60_000);
 
@@ -120,12 +122,13 @@ export async function POST(request: Request) {
       FIELD_LABELS[p.field], p.proposedStatus, p.polarity === "exclude" ? "Exclude" : "",
       p.qualifier === "none" ? "" : p.qualifier.replaceAll("_", " "), unmaskString(prep.masked, p.value),
     ].filter(Boolean).join(" · "));
-    return Response.json({ model: result.model, lines }, { headers: { "Cache-Control": "no-store" } });
+    const invented = result.output.items.flatMap((p, i) => notInMessage(unmaskString(prep.masked, p.value), input.text) ? [i] : []);
+    return Response.json({ model: result.model, lines, invented }, { headers: { "Cache-Control": "no-store" } });
   }
 
   const analysis: AnalyzeResponse = addSkipped(prep, buildAnalysis(
     prep,
-    result.output.items,
+    withReviewReply(prep, result.output.items),
     { kind: "live", model: result.model },
     result.rejected,
   ));

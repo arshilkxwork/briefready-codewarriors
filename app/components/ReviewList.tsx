@@ -57,10 +57,12 @@ export default function ReviewList({
   items,
   missing,
   selected,
+  isProject,
   onSelect,
 }: {
   items: ReviewItem[];
   missing: Field[];
+  isProject: boolean;
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -107,7 +109,7 @@ export default function ReviewList({
         </h3>
         <p className="group-note">Decisions every brief needs that the client hasn&apos;t confirmed.</p>
         {missing.length === 0 ? (
-          <p className="empty">Every required decision is confirmed.</p>
+          <p className="empty">{isProject ? "Every required decision is confirmed." : "Not checked, because no project was found."}</p>
         ) : (
           <ul className="missing">
             {missing.map((f) => {

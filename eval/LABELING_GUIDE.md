@@ -60,6 +60,8 @@ Report three comparisons, each clearly named:
 
 ## 5. Data sets, labelling and holdouts
 
+This was the original plan. The real and blind sets have not been collected. The scores in the README use the 50 synthetic requests in `eval/synthetic.json`.
+
 | Set | Size | Who | Rules |
 |---|---|---|---|
 | **Model bake-off** | 12 synthetic | Arshil writes | Used only to choose the model on Day 1; never scored as evaluation |
@@ -75,7 +77,7 @@ Report three comparisons, each clearly named:
 
 ## 6. Privacy handling
 
-Collect only with the sender's consent. Before adding a request, remove names, emails, phone numbers, URLs, company or client identifiers, and confidential project details. Check the Claude API data retention terms for the team's account before any real text is sent. Keep the redacted set out of chat and public repositories. Publish only counts, plus anonymised examples where consent allows.
+Collect only with the sender's consent. Before adding a request, remove names, emails, phone numbers, URLs, company or client identifiers, and confidential project details. Check the data retention terms of every configured provider (Groq, Cloudflare or Claude) before any real text is sent. Keep the redacted set out of chat and public repositories. Publish only counts, plus anonymised examples where consent allows.
 
 ## Precision extension
 

@@ -14,7 +14,7 @@ it.each([
   ["Need a website. Budget can’t exceed 45,000.", "budget", "at most 45,000"],
   ["Need a website. Budget is not less than 60k.", "budget", "at least 60k"],
   ["Need a website. We don't need more than 5 pages.", "pages", "at most 5 pages"],
-  ["Build a dashboard. It shouldn't take longer than 4 weeks.", "deadline", "at most 4 weeks"],
+  ["Build a dashboard. It shouldn't take longer than 4 weeks.", "deadline", "within 4 weeks"],
   ["Logo chahiye. 5000 se upar nahi.", "budget", "at most 5000"],
   ["Website banwani hai, budget 20 hazaar ke andar.", "budget", "at most 20 hazaar"],
   ["Need a website for more than 60k.", "budget", "over 60k"],

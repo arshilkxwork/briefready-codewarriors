@@ -83,7 +83,11 @@ export default function BriefEditor({
                 type="button"
                 className="link-btn"
                 aria-label={`Remove “${c.text}”`}
-                onClick={() => onChecklistChange(checklist.filter((x) => x.id !== c.id))}
+                onClick={(e) => {
+                  // The button goes away with its line, so keep the keyboard nearby.
+                  e.currentTarget.closest(".checklist")?.querySelector<HTMLButtonElement>(".add-line")?.focus();
+                  onChecklistChange(checklist.filter((x) => x.id !== c.id));
+                }}
               >
                 Remove
               </button>
@@ -92,7 +96,7 @@ export default function BriefEditor({
         </ul>
         <button
           type="button"
-          className="btn btn-quiet"
+          className="add-line btn btn-quiet"
           onClick={() => {
             const id = `custom-${crypto.randomUUID()}`;
             pendingFocus.current = id;

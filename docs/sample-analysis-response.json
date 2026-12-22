@@ -65,7 +65,7 @@
       "history": [],
       "proposedStatus": "Confirmed",
       "status": "Unclear",
-      "reason": "Unclear: “My partner thinks”: someone else's opinion, not the client's decision; a question, not a decision",
+      "reason": "Unclear: “partner thinks”: someone else's opinion, not the client's decision; a question, not a decision",
       "rulesApplied": [
         "attributed",
         "question"
@@ -101,9 +101,6 @@
       "allowsFreeText": true,
       "text": "By what date do you need it?",
       "options": [
-        "Within 1 week",
-        "Within 2 weeks",
-        "Within a month",
         "Not sure"
       ],
       "id": "q2"
@@ -153,10 +150,6 @@
       "allowsFreeText": true,
       "text": "What budget do you have in mind?",
       "options": [
-        "Under ₹10,000",
-        "₹10,000–₹30,000",
-        "₹30,000–₹75,000",
-        "Above ₹75,000",
         "Not sure"
       ],
       "id": "q6"

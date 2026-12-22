@@ -12,7 +12,7 @@ it.each([
   ["Need 5 pages minimum", "pages","at least 5 pages"],
   ["At least 3 pages","pages","at least 3 pages"],
   ["Budget below ₹20,000","budget","under ₹20,000"],
-  ["Within 3 weeks", "deadline","at most 3 weeks"],
+  ["Within 3 weeks", "deadline","within 3 weeks"],
   ["Kam se kam 2 pages", "pages","at least 2 pages"],
   ["Budget 50k se zyada nahi", "budget","at most 50k"],
   ["Budget 50k se jyada nahi", "budget","at most 50k"],
@@ -98,10 +98,10 @@ it("refuses to silently invent or strip an amount multiplier",()=>{
 it.each([
   ["A 5-page website for under 50k", "5 pages", "under 50k", "To be confirmed"],
   ["Website under 50k with 5 pages", "5 pages", "under 50k", "To be confirmed"],
-  ["Website, minimum 5 pages within 3 weeks", "at least 5 pages", "To be confirmed", "at most 3 weeks"],
-  ["Website, 5 pages minimum within 3 weeks", "at least 5 pages", "To be confirmed", "at most 3 weeks"],
+  ["Website, minimum 5 pages within 3 weeks", "at least 5 pages", "To be confirmed", "within 3 weeks"],
+  ["Website, 5 pages minimum within 3 weeks", "at least 5 pages", "To be confirmed", "within 3 weeks"],
   ["Website with about 5 pages for max ₹30,000", "about 5 pages", "at most ₹30,000", "To be confirmed"],
-  ["Website with at least 6 pages for under 40k within 2 weeks", "at least 6 pages", "under 40k", "at most 2 weeks"],
+  ["Website with at least 6 pages for under 40k within 2 weeks", "at least 6 pages", "under 40k", "within 2 weeks"],
   ["Website under 50k with about 5 pages", "about 5 pages", "under 50k", "To be confirmed"],
 ])("attaches each limit to its own quantity in %s", (text, pages, budget, deadline) => {
   const brief = buildBrief(localAnalysis(text).items);

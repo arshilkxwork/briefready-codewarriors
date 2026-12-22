@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { AnalyzeResponse } from "@/lib/contracts";
+import type { AnalyzeResponse, ReviewItem } from "@/lib/contracts";
 import { FIELD_LABELS, formatValue, type EditableBrief, type EditableChecklist } from "@/lib/templates";
 import { retrySeconds } from "@/lib/http";
-import { proposalLines } from "@/lib/proposals";
+import { openLines, proposalLines } from "@/lib/proposals";
 import { reviewPath } from "@/lib/share";
 import CopyButton from "./CopyButton";
 
-type Comparison = { model: string; lines: string[] };
+type Comparison = { model: string; lines: string[]; invented?: number[] };
 
 export function PromptComparison({ result, text }: { result: AnalyzeResponse; text: string }) {
   const [comparison, setComparison] = useState<Comparison | null>(null);
@@ -47,20 +47,20 @@ export function PromptComparison({ result, text }: { result: AnalyzeResponse; te
     </button>}
     <p role="status">{message}</p>
     {comparison && <div className="pair">
-      {[{ label: "Plain prompt", model: comparison.model, lines: comparison.lines },
-        { label: "BriefReady", model: result.source.model, lines: checked }].map(side =>
+      {[{ label: "Plain prompt", model: comparison.model, lines: comparison.lines, invented: comparison.invented ?? [] },
+        { label: "BriefReady", model: result.source.model, lines: checked, invented: [] as number[] }].map(side =>
         <section key={side.label}><h4>{side.label}</h4><p>{side.model}</p>
-          {side.lines.length ? <ul>{side.lines.map((line,n) => <li key={n}>{line}</li>)}</ul> : <p>No items returned.</p>}
+          {side.lines.length ? <ul>{side.lines.map((line,n) => <li key={n}>{line}{side.invented.includes(n) && <strong> · not in the message</strong>}</li>)}</ul> : <p>No items returned.</p>}
         </section>)}
     </div>}
   </div>;
 }
 
-export function ClientReview({ brief, checklist }: { brief: EditableBrief; checklist: EditableChecklist }) {
+export function ClientReview({ items, brief, checklist }: { items: ReviewItem[]; brief: EditableBrief; checklist: EditableChecklist }) {
   const proposals = proposalLines(brief, checklist);
   const [votes, setVotes] = useState<Record<string,string>>({});
   const lines = [...new Set([...brief.filter(s => !s.edited && s.itemIds.length).map(s => s.label + " · " + s.value),
-    ...proposals.map(p => "Proposed · " + p)])];
+    ...openLines(items), ...proposals.map(p => "Proposed · " + p)])];
   const [selected,setSelected] = useState<string[]>([]);
   const included = lines.filter(line=>selected.includes(line));
   const path = reviewPath(included);
@@ -71,7 +71,7 @@ export function ClientReview({ brief, checklist }: { brief: EditableBrief; check
       <CopyButton label="Copy proposals" getText={() => "Proposed for your review\n" + proposals.join("\n")} /></>}
     <details>
       <summary>Create a client review link</summary>
-      <p>Choose what to share. Anyone with the link can read or change its contents. Leave out private details. Links can appear in browser history and cannot be revoked.</p>
+      <p>Choose what to share. Lines marked “To confirm” are still unclear, so the client can settle them. Anyone with the link can read or change its contents. Leave out private details. Links can appear in browser history and cannot be revoked.</p>
       {lines.map(line=><p key={line}><label><input type="checkbox" checked={selected.includes(line)}
         onChange={e=>setSelected(e.target.checked ? [...selected,line] : selected.filter(l=>l!==line))}/> {line}</label></p>)}
       {!lines.length && <p>Add a proposal first.</p>}

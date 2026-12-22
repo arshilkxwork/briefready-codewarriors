@@ -49,4 +49,8 @@ Synthetic browser checks on a local production build, with no provider requests.
 - A simulated plain-text HTTP 429 with Retry-After set to 12 produced a local draft and a 12-second retry notice. This checks the UI, not the live firewall.
 - At 375 × 812, “मुझे एक वेबसाइट चाहिए, 5 पेज, बजट 20 हजार. photos hum bhej denge” showed four values in the compact summary. Results were 1,015 CSS pixels high, with no horizontal overflow. Other messages may be longer.
 
+## 22 December backup checks on the live site
+
+We used synthetic messages and filled the rate limits on purpose. With the main Groq model full, `openai/gpt-oss-120b` answered in 2.2 seconds. In a later check both Groq models were full, and Cloudflare's `@cf/openai/gpt-oss-20b` answered in 4.9 seconds. These are single measurements.
+
 The opinion audit uses local proposals. The mock AI tests deliberately supply overconfident proposals to exercise the checker. Neither is a live AI benchmark.

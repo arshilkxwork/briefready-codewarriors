@@ -45,7 +45,7 @@ function changes(result: AnalyzeResponse) {
 }
 
 const STEPS = [
-  "Masking names, emails and phone numbers",
+  "Masking emails, phone numbers and some names",
   "Reading the request",
   "Checking every quote against your text",
   "Building the brief and questions",
@@ -53,9 +53,8 @@ const STEPS = [
 
 const STORE_KEY = "briefready:v2";
 
-// A daily limit can take hours to reset, so long waits read as minutes.
 function waitText(seconds: number): string {
-  return seconds > 120 ? "in about " + Math.ceil(seconds / 60) + " minutes" : "in " + seconds + " seconds";
+  return "in " + seconds + (seconds === 1 ? " second" : " seconds");
 }
 
 function freshBrief(result: AnalyzeResponse): EditableBrief {
@@ -203,7 +202,8 @@ export default function BriefReady() {
   }
 
   async function analyze(src: string, opts: { keepEdits?: boolean } = {}) {
-    if (inFlight.current || wait > 0) return;
+    // An emptied box shouldn't wipe a finished draft. Clear does that.
+    if (inFlight.current || wait > 0 || (!src.trim() && result)) return;
     const check = validateInput(src);
     if (!check.ok) {
       failWith({ code: check.code, message: check.message, retryAfterSeconds: null });
@@ -227,7 +227,8 @@ export default function BriefReady() {
       if (saved) applyResult(saved, src, { kind: "saved", model: saved.source.model }, !!opts.keepEdits);
       else applyResult(localAnalysis(src, client), src, {kind: "local"}, !!opts.keepEdits);
       setError(reason);
-      if (reason.code === "rate_limited") setWait(reason.retryAfterSeconds || 60);
+      // A daily limit can take hours, but the backup may answer sooner.
+      if (reason.code === "rate_limited") setWait(Math.min(reason.retryAfterSeconds || 60, 60));
     }
     try {
       const res = await fetch("/api/analyze", {
@@ -263,6 +264,7 @@ export default function BriefReady() {
   }
 
   function runLocal(src: string, keep = false) {
+    if (!src.trim() && result) return;
     const check = validateInput(src);
     if (!check.ok) return failWith({code: check.code, message: check.message, retryAfterSeconds: null});
     applyResult(localAnalysis(src, clientName), src, {kind:"local"}, keep);
@@ -354,7 +356,14 @@ export default function BriefReady() {
             disabled={phase === "loading"}
             ref={inputRef}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              // Typing answers "Paste a client request".
+              if (phase === "error" && error && ["empty", "too_long"].includes(error.code)) {
+                setError(null);
+                setPhase("idle");
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
                 e.preventDefault();
@@ -430,6 +439,41 @@ export default function BriefReady() {
               </button>
             ) : null}
           </div>
+          {phase === "loading" ? (
+            <section className="progress" aria-live="polite">
+              <ol>
+                {STEPS.map((s, i) => (
+                  <li key={s} className={i < step ? "done" : i === step ? "current" : ""}>
+                    {s}
+                  </li>
+                ))}
+              </ol>
+              {step >= 2 && <button type="button" className="btn btn-secondary" onClick={()=>pending.current?.abort("local")}>
+                Stop waiting and use local results
+              </button>}
+            </section>
+          ) : null}
+
+          {phase === "error" && error ? (
+            <section className="error-box" role="alert">
+              <h2>
+                {error.code === "empty"
+                  ? "Paste a client request"
+                  : error.code === "too_long"
+                    ? "That's over the length limit"
+                    : "Nothing was confirmed"}
+              </h2>
+              <p>{error.message}</p>
+              {validateInput(text).ok && <button type="button" className="btn btn-secondary" onClick={() => runLocal(text, keepEdits)}>Check locally instead</button>}
+              {!["empty", "too_long", "bad_request", "not_configured"].includes(error.code) ? (
+                <div className="row-actions">
+                  <button type="button" className="btn btn-primary" disabled={wait > 0} onClick={() => void analyze(text, { keepEdits })}>
+                    {wait ? "Try again " + waitText(wait) : "Try again"}
+                  </button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
           <p className="privacy" id="privacy-note">
             Local checks stay in this tab and recognise common terms. Choosing AI analysis sends your original to our server,
             which masks some identifiers before calling AI. If Groq is busy or unavailable, Cloudflare may receive the same masked text. Masking can miss details. Remove sensitive information first.
@@ -454,42 +498,6 @@ export default function BriefReady() {
         </div>
       </section>
 
-      {phase === "loading" ? (
-        <section className="progress" aria-live="polite">
-          <ol>
-            {STEPS.map((s, i) => (
-              <li key={s} className={i < step ? "done" : i === step ? "current" : ""}>
-                {s}
-              </li>
-            ))}
-          </ol>
-          {step >= 2 && <button type="button" className="btn btn-secondary" onClick={()=>pending.current?.abort("local")}>
-            Stop waiting and use local results
-          </button>}
-        </section>
-      ) : null}
-
-      {phase === "error" && error ? (
-        <section className="error-box" role="alert">
-          <h2>
-            {error.code === "empty"
-              ? "Paste a client request"
-              : error.code === "too_long"
-                ? "That's over the length limit"
-                : "Nothing was confirmed"}
-          </h2>
-          <p>{error.message}</p>
-          {validateInput(text).ok && <button type="button" className="btn btn-secondary" onClick={() => runLocal(text, keepEdits)}>Check locally instead</button>}
-          {!["empty", "too_long", "bad_request", "not_configured"].includes(error.code) ? (
-            <div className="row-actions">
-              <button type="button" className="btn btn-primary" disabled={wait > 0} onClick={() => void analyze(text, { keepEdits })}>
-                {wait ? "Try again " + waitText(wait) : "Try again"}
-              </button>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
       {phase === "done" && result && origin ? (
         <div className="results" ref={resultsRef} tabIndex={-1} aria-label="Checked draft" role="region">
           {stale && <p className="unread" role="status">
@@ -498,7 +506,6 @@ export default function BriefReady() {
           </p>}
           {error && (origin.kind === "local" || origin.kind === "saved") && <p className="unread" role="status">
             <strong>AI unavailable. {origin.kind === "saved" ? "Showing a saved AI answer for this example." : "Showing a local draft."}</strong> {error.message}
-            {wait > 0 && <> Try again {waitText(wait)}.</>}
           </p>}
           <p className={`source-banner source-${origin.kind}`}>
             {origin.kind === "live" ? "Live analysis · " + origin.model + " · Checked against the original text."
@@ -560,6 +567,7 @@ export default function BriefReady() {
                 <ReviewList
                   items={result.items}
                   missing={result.missingFields}
+                  isProject={result.requestType === "project"}
                   selected={selected}
                   onSelect={(id) => selectItem(id, "list")}
                 />
@@ -568,7 +576,7 @@ export default function BriefReady() {
               <details className="step checks-step">
                 <summary>
                   <span className="summary-title">Before and after checks</span>
-                  <span className="summary-note">{changes(result)} proposals changed, added or removed</span>
+                  <span className="summary-note">{changes(result)} {changes(result) === 1 ? "proposal" : "proposals"} changed, added or removed</span>
                 </summary>
                 <ChecksView result={result} />
               </details>
@@ -600,7 +608,7 @@ export default function BriefReady() {
                   {!stale && (<>
                   <ReviewStep title="3 · Ask the client">
                     <QuestionsPanel key={analyzedText + clientName + origin.kind} questions={result.questions} onChosenChange={setSentQuestions} />
-                    <ClientReview key={analyzedText + clientName} brief={brief} checklist={checklist} />
+                    <ClientReview key={analyzedText + clientName} items={result.items} brief={brief} checklist={checklist} />
                     {origin.kind === "live" && <details><summary>Optional AI comparison</summary><PromptComparison key={analyzedText + clientName} result={result} text={analyzedText} /></details>}
                   </ReviewStep>
 
@@ -654,7 +662,7 @@ export default function BriefReady() {
 
       <footer className="foot">
         <p>
-          BriefReady doesn&apos;t price, estimate or schedule work. It only reports what the request says. Built for
+          BriefReady doesn&apos;t set prices, estimate or schedule work. It checks your price only against the limit the client wrote. Built for
           CodeWarriors India 2026.
         </p>
       </footer>

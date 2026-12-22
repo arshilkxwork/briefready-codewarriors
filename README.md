@@ -4,13 +4,15 @@
 
 A freelancer can copy the right number and still make the wrong promise. BriefReady keeps the limit, the evidence and the open question together in an editable project brief.
 
-[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Demo video (2:34)](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
+[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Demo video (2:34, recorded before the price check and client link)](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
 **CodeWarriors India 2026 · Round 2 · Team ayanalamxnaruto**
 
+![BriefReady checking the message below. 50,000 breaks the client's limit of under 50k. Website, budget and pages are Confirmed. The app and login are Unclear, with the reason for each.](docs/review-screen.png)
+
 ## Try the boundary case in 30 seconds
 
-Paste the message below and select **Check with AI**. For an offline demonstration, select **Check locally**. Press **Try the boundary**. A price of 50,000 breaks the limit. Change **under** to **max** and check again. Exactly 50,000 now fits.
+Paste the message below and select **Check with AI**. For an offline demonstration, select **Check locally**. Press **Try the boundary**. A price of 50,000 breaks the limit. Change **under** to **max**, check again and press **Try the boundary** once more. Exactly 50,000 now fits.
 
 > Need a website. Budget under 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.
 
@@ -32,21 +34,23 @@ Paste **Website for my cafe with menu and table reservation. Maybe add COD. Budg
 
 1. **Inspect the evidence.** Underlined words may be context, paraphrases or omitted work. Read them alongside the draft.
 2. **Test the price.** Enter 49,999. That fits the original strict ceiling. Your price stays in the browser.
-3. **Get an answer.** Expand **Ask the client → Create a client review link**. Select only non-sensitive items and open the client view. Try approving the project and changing the page count. The recipient copies their reply back to chat.
+3. **Get an answer.** Expand **Ask the client → Create a client review link**. Select only non-sensitive items and open the client view. Lines marked **To confirm** are still open, so the client can settle them. Approve the project, mark COD as **Not sure** and copy the reply. Paste it under **Add the client's reply** and check again.
 
 Anyone with the link can read and modify the selected text. The URL fragment can remain in history. Links cannot be revoked and replies are unverified. Nothing sends automatically.
 
 ## What the checks changed
 
-**Can a suggestion become a promise?** We changed just the speaker in 17 synthetic variants of “My trainer thinks we need an app”, adjusting verb agreement. The previous local version at `33e34ce` confirmed 16 of 17 apps. The revised local checker marked all 17 unclear, with no misses. These are targeted regression examples written for this fix. They do not reproduce an independent panel’s full test set.
+**Can a suggestion become a promise?** We changed just the speaker in 17 synthetic variants of “My trainer thinks we need an app”, adjusting verb agreement. The previous local version at `33e34ce` confirmed 16 of 17 apps. The revised local checker marked all 17 unclear, with no misses. We wrote these 17 for this fix, so they work as a regression check.
 
-Run `node --import tsx eval/opinion-audit.ts`. To reproduce the old result, copy [the same script](eval/opinion-audit.ts) into the eval folder of a separate checkout at `33e34ce` and run it there.
+Run `npm ci`, then `node --import tsx eval/opinion-audit.ts`. To reproduce the old result, copy [the same script](eval/opinion-audit.ts) into the eval folder of a separate checkout at `33e34ce` and run it there.
+
+**What did the last review find?** Ordinary wording could still slip past the local rules. “Blog nhi chahiye” (don't want a blog) came back as a confirmed blog, and “10k followers” became a confirmed 10k budget. We fixed those causes and added [103 checks](eval/finalReview.test.ts). The version before the review, `7d8698d`, fails 85 of them when the file is copied into its eval folder. The checks also cover chat formats, masking and the client link.
 
 **Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The optional plain prompt under **Ask the client** uses an additional AI request and may agree with the checked result. The paired benchmark remains pending.
 
 ### Local patterns on synthetic requests
 
-**On ten fresh synthetic requests, the local checker removed all nine false confirmations. The workflow missed two genuine requirements.** Both misses are now regression tests.
+**On ten fresh synthetic requests, the local checker removed all nine false confirmations made by the local patterns. The workflow missed two genuine requirements.** Both misses are now regression tests. The table is a saved record. The first commit of the local patterns already includes both fixes, so these scores cannot be rerun.
 
 | First pass on S41–S50 | False confirmations | Over-flagged | Confirmed coverage |
 |---|---:|---:|---:|
@@ -62,7 +66,7 @@ English covered 11/12 and Hinglish 9/10. The missed items were a QR code and a W
 | Additional challenges | 10 | 9/22 | 0/15 | 15/15 |
 | Reused fresh cases | 10 | 9/26 | 0/22 | 22/22 |
 
-All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. After the first release we wrote more synthetic messages with negated limits, price ranges and facts about other businesses. The first release confirmed several of them wrongly, such as “should not have more than 6 pages” read as over 6. Those cases are now in [phrasing tests](eval/phrasing.test.ts). They sit outside the scores above. There are zero real requests, no independent blind set, no measured labeller agreement and no live provider or single-prompt scores yet.
+All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. After the first release we wrote more synthetic messages with negated limits, price ranges and facts about other businesses. The first release confirmed several of them wrongly, such as “should not have more than 6 pages” read as over 6. Those cases are now in [phrasing tests](eval/phrasing.test.ts). They sit outside the scores above. We have no real requests, independent blind set, measured labeller agreement, or live provider and single-prompt scores yet.
 
 - **Status rules** match predictions one-to-one by field and normalized value. Wrong polarity or a lost qualifier counts as a false confirmation. Over-flagging counts missing or downgraded gold commitments. Coverage counts correct commitments.
 - **Threads** detected 5/5 labelled conflicts across 13 chats, with 0 false confirmations among 11 checked commitments. A delayed approval can name a specific feature or platform. Try “Yes, add a blog” after “Add a blog and newsletter?” Only the blog is approved. Ambiguous replies need review.
@@ -78,7 +82,7 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
                                         ↓
               Confirmed / Unclear / Missing → draft → edit → copy
 
-**Code can lower a status or remove a proposal. It can never raise one.** If the AI leaves out an opinion or a “maybe” that the local patterns recognise, code adds it as Unclear and says so. The checker maps masked offsets back to the original and enforces the invariant with assertNotRaised. Missing fields are computed separately. A new reply triggers a new analysis.
+**Code can lower a status or remove a proposal. It can never raise one.** If the AI leaves out an opinion or a “maybe” that the local patterns recognise, code adds it as Unclear and says so. When a client answers through the review link, code reads their Approve, Change and Not sure lines itself, so an approval doesn't depend on the AI noticing it. The checker maps masked offsets back to the original and enforces the invariant with assertNotRaised. Missing fields are computed separately. A new reply triggers a new analysis.
 
 | Mode | Proposal source | What to expect |
 |---|---|---|
@@ -95,19 +99,23 @@ Use Node 22 LTS and npm. Local checks and the full test suite work without an AP
 
 ~~~sh
 npm ci
-npm run dev
-# Open http://localhost:3000
 npm test
 npm run lint
 npm run build
 npm run eval:offline
 ~~~
 
+To open the app at http://localhost:3000, run:
+
+~~~sh
+npm run dev
+~~~
+
 Built with Next.js App Router, React, TypeScript, Zod, Groq REST API, Cloudflare Workers AI, Anthropic SDK and Vitest. See [contract](lib/contracts.ts), [checker](lib/checker.ts), [local recognizer](lib/local.ts), [threads](lib/threads.ts), [masking](lib/mask.ts), [templates](lib/templates.ts) and [evaluation guide](eval/LABELING_GUIDE.md).
 
 ### Optional live measurement
 
-Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. To enable the optional backup, add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server. See [deployment, testing and rollback](docs/groq.md). Never commit keys. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
+Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. To enable the optional backup, add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server. See [deployment, testing and rollback](docs/groq.md). Never commit keys. For a single-model score, set `BRIEFREADY_GROQ_BACKUP_MODEL=off` and leave the Cloudflare variables unset. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
 
 ~~~sh
 npm run eval -- --file eval/synthetic.json --set dev
@@ -119,7 +127,7 @@ For consented, redacted real examples use the ignored eval/requests.json. The ru
 
 ## Privacy and limits
 
-Local checks run in the tab. AI mode sends original text to the application server. The server masks common names, emails, phones, URLs, handles, some addresses and ID patterns before contacting Groq or Anthropic, depending on server configuration. During a Groq outage or rate limit, Cloudflare may receive that same masked text. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
+Local checks run in the tab. AI mode sends original text to the application server. Before contacting Groq or Anthropic, depending on server configuration, the server masks emails, phone numbers, links, handles, UPI IDs and common ID patterns. It also masks chat speakers’ names, some addresses, and names that follow a greeting, a label or a sign-off. A name in the middle of a sentence can get through. During a Groq outage or rate limit, Cloudflare may receive that same masked text. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
 
 The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. The live site returned 429 above the limit the same day. Shared networks share the allowance. Groq has its own limit and can refuse checks sent at the same moment. Cross-instance enforcement has yet to be tested. See [release checks](docs/validation.md). Clients must approve final scope.
 
@@ -129,7 +137,7 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 
 | Member | Review area | In the commit history |
 |---|---|---|
-| Ayan Alam · lead | Acceptance cases, labels, presentation | Rate-limit backup, check for opinions the AI skips, limit and wording fixes, demo video |
+| Ayan Alam · lead | Acceptance cases, labels, presentation | Rate-limit backup, check for opinions the AI skips, limit and wording fixes, final review fixes, demo video |
 | Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq and Cloudflare support, price check, client link, evaluation, README |
 | Bhavya Nayal | Checker, triggers and thread rules | Rules for Hinglish exclusions, approximate amounts, features that can wait and more business types |
 | Vaidik Garg | Review UI, editing and accessibility | Brief download, WhatsApp button, keyboard shortcut, 404 page and review page title |
@@ -141,8 +149,7 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 | Separate decisions from guesses | Status checks, linked quotes, missing words and editable proposals | Independent labels on unseen requests |
 | Read the conversation | Client selection, corrections and conflicts | Consented client threads |
 | Get answers in one reply | Questions, reply hints and a separate proposal list | Timed trials with participants |
-
-The next step for client replies is a verified approval record. Thread review can then measure changes against that approved scope. Voice input would let clients answer the same questions in their preferred format.
+| Compare with plain AI | A side-by-side view and an evaluation runner | 50 paired live results |
 
 ## Round 3
 
@@ -159,4 +166,4 @@ We still need independently labelled real requests and the [five-person timing s
 - [ ] We did **not** use an LLM or AI tool to build this project.
 - [x] We used an LLM / AI agent, details below.
 
-Claude Code (claude-opus-5-5) assisted planning, implementation, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script, record and edit the demo video. Its narration is a synthetic voice, and the AI answers in it are saved responses from the live site. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
+Claude Code (claude-opus-5-5 and claude-opus-5-6) assisted planning, implementation, review, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script, record and edit the demo video. Its narration is a synthetic voice, and the AI answers in it are saved responses from the live site. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).

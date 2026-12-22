@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { readReview } from "@/lib/share";
 import CopyButton from "../components/CopyButton";
 import "./review.css";
@@ -20,7 +21,12 @@ export default function ClientPage() {
     return () => window.removeEventListener("hashchange",read);
   },[]);
   if (!lines) return <main className="page">Opening review…</main>;
-  if (!lines.length) return <main className="page">This link is incomplete. Ask for a fresh review link.</main>;
+  if (!lines.length) return <main className="page shared-review">
+    <strong>BriefReady · Client review</strong>
+    <h1>This link is incomplete</h1>
+    <p>Part of it may have been cut off when it was copied. Ask the sender for a fresh review link.</p>
+    <p><Link href="/">What is BriefReady?</Link></p>
+  </main>;
   const count = lines.filter((_,i)=>answers[i]).length;
   const reply = ["My scope review", ...lines.map((line,i)=> (i+1) + ". " + answers[i] + " · " + line), note.trim()].join("\n");
   return <main className="page shared-review">
@@ -34,7 +40,7 @@ export default function ClientPage() {
           onChange={()=>setAnswers(prev=>({...prev,[i]:choice}))}/> {choice}</label>)}</div>
     </fieldset>)}
     <label>Changes or questions<textarea maxLength={1200} value={note} onChange={e=>setNote(e.target.value)}/></label>
-    <p role="status">{count} of {lines.length} reviewed</p>
+    <p role="status">{count} of {lines.length} reviewed.{count < lines.length && " Answer every item to get your reply."}</p>
     {count===lines.length && <>
       <pre>{reply}</pre>
       <CopyButton variant="primary" label="Copy my reply" getText={()=>reply}/>

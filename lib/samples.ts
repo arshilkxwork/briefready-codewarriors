@@ -56,7 +56,7 @@ export const SAMPLES: Sample[] = [
   {
     id: "mixed",
     label: "About, maybe, no, partner",
-    hint: "Six decisions in one request",
+    hint: "Four decisions in one request",
     text: "Need about 5 pages. Maybe a blog later. No login. My partner thinks WordPress — could we use it?",
     fixture: [
       P("pages", "5", "5 pages"),

@@ -26,7 +26,8 @@ export const ModelOutputSchema = z
   })
   .strict();
 
-export type Proposal = z.infer<typeof ProposalSchema>;
+// `at` is set only by our own code, when it already knows where the quote starts.
+export type Proposal = z.infer<typeof ProposalSchema> & { at?: number };
 export type ModelOutput = z.infer<typeof ModelOutputSchema>;
 
 // The same shape as a JSON Schema for the Claude API's structured outputs.

@@ -21,14 +21,34 @@ type RawSpan = { start: number; end: number; kind: MaskKind };
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>()]+[^\s<>().,!?;:'"]/gi;
 // 10+ digits, optionally with +, spaces, dashes, dots or brackets between them.
-const PHONE_RE = /(?<![\w])\+?\d(?:[\s().-]?\d){9,14}(?![\w])/g;
+const PHONE_RE = /(?<![\w])\+?\(?[\d०-९](?:[ \t\u00a0\u202f().–-]{0,3}[\d०-९]){9,18}(?!\d)/g;
+// "10-01-2026 15" starts with a date.
+const DATE_START_RE = /^(?:\d{1,2}[.-]\d{1,2}[.-]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)/;
+
+// "50000-75000" has ten digits too, but it is a budget.
+function isPhone(text: string): boolean {
+  if (DATE_START_RE.test(text)) return false;
+  const [from, to, ...rest] = text.split(/\s*[–-]\s*/);
+  const range = !!to && rest.length === 0 && /^[1-9]\d*0$/.test(from) && /^[1-9]\d*0$/.test(to) && Number(from) < Number(to);
+  return !range;
+}
 const SELF_NAME_RE =
   /\b(?:[Mm]y\s+name\s+is|[Tt]his\s+is|I\s+am|I'm|I’m|[Mm]era\s+naam(?:\s+hai)?)\s+([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20})?)\b/g;
 
 const NOT_A_NAME = new Set([
   "Looking", "Planning", "Thinking", "Building", "Starting", "Opening", "Running", "Hoping",
   "Not", "Just", "Also", "Very", "So", "The", "A", "An", "From", "Here", "Interested", "Ready",
+  "Urgent", "Important", "Regarding", "About", "For", "My", "Our",
+  "Website", "App", "Logo", "Budget", "Need", "Deadline", "Pages",
 ]);
+const NAME = String.raw`[A-Z][a-z]+(?: [A-Z][a-z]+){0,2}`;
+// "Regards,\nRahul Verma" and "Contact person: Priya Sharma"
+const SIGNED_NAME_RE = new RegExp(
+  String.raw`(?:\b(?:[Rr]egards|[Tt]hanks|[Tt]hank you|[Cc]heers|[Ss]incerely|[Dd]hanyavaad)[ \t]{0,3}[,.!]?\s{0,6}(?:[-–][ \t]{0,3})?`
+  + String.raw`|(?<!\b(?:[Bb]usiness|[Cc]ompany|[Bb]rand|[Ss]hop|[Ss]tore|[Dd]omain|[Pp]roject|[Ss]ite|[Aa]pp) )\b(?:[Nn]ame|[Cc]ontact person|[Oo]wner)[ \t]{0,3}:[ \t]{0,3})`
+  + `(${NAME})` + String.raw`(?=[ \t]{0,20}(?:[,.\n]|$))`, "g");
+// First words of a contact name that are ordinary words in a request.
+const NOT_A_FIRST_NAME = /^(?:web|site|website|shop|store|studio|design|designer|digital|dev|app|client|the|new|my|team|clinic|salon|gym|cafe|bakery|logo|brand|smart|royal|green|blue|media|tech|creative|home|school|hotel|dr|mr|mrs|ms|shri|smt)$/i;
 
 function collectSpans(text: string, extraNames: string[]): RawSpan[] {
   const spans: RawSpan[] = [];
@@ -38,9 +58,15 @@ function collectSpans(text: string, extraNames: string[]): RawSpan[] {
     ["HANDLE", /(?<![\w.])@[\w.-]*\w/g],
     ["ID", /\b(?:\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]|[A-Z]{5}\d{4}[A-Z])\b/gi],
     // "3 pages for login road map" is scope, not a street.
-    ["ADDRESS", /\b\d{1,5}[A-Z]?,?[ \t]+(?!(?:pages?|items?|screens?|products?|photos?|images?|days?|weeks?|months?)\b)(?:[A-Z][\w.-]*[ \t]+){1,5}(?:street|st|road|rd|avenue|lane|nagar|marg|sector|block)\b/gi],
+    ["ADDRESS", /\b\d{1,5}(?!k\b)[A-Z]?,?[ \t]+(?:(?!(?:pages?|items?|screens?|products?|photos?|images?|days?|weeks?|months?|years?|logos?|banners?|landing|websites?|sites?|apps?|for|the|in|my|our|an?|and|with|of|to|on|at|near|need|want|chahiye|ke|ka|ki|budget|lakh|thousand|hazaa?r)\b)[A-Z][\w.-]*[ \t]+){1,5}(?:street|st|road|rd|avenue|lane|nagar|marg|sector|block)\b/gi],
+    ["ADDRESS", /\b(?:Flat|Plot|House|Door|Shop|H\.?)[ \t]{0,3}(?:[Nn]o\.?)?[ \t]{0,3}[A-Z]?-?\d+[A-Z]?\b(?:,[ \t]{0,3}[A-Z][\w.]*(?:[ \t]{1,3}[A-Z][\w.]*){0,3}(?=[ \t]{0,3}(?:[,.\n-]|$)))+(?:[ \t]{0,3}-?[ \t]{0,3}\d{6}\b)?/g],
+    ["ADDRESS", /\b(?:pin ?code|pin)[ \t]{0,3}[:-]?[ \t]{0,3}\d{6}\b/gi],
     ["ADDRESS", /\b(?:Sector|sector|SECTOR)[ \t-]+\d{1,3}[a-zA-Z]?\b(?:,[ \t]*[A-Z][a-z]+)?/g],
     ["ADDRESS", /\baddress\s*:\s*[^\n;]{3,100}/gi],
+    ["ID", /(?<![\w.@-])[\w.-]{2,}@[a-z]{3,}(?![\w-]|\.\w)/gi], // UPI
+    ["ID", /\b[A-Z]{4}0[A-Z0-9]{6}\b/g], // IFSC
+    ["ID", /(?=\d{8})(?<=\b(?:a\/c|account|acc)(?:[ \t]{0,3}(?:no\.?|number))?[ \t]{0,3}[:.-]?[ \t]{0,3})\d{8,18}\b/gi],
+    ["URL", /(?<![\w@.-])(?:[a-z\d-]+\.)+(?:com|in|org|net|co|io|me|shop|store|app)\/[^\s<>()]*[^\s<>().,!?;:'"]/gi],
     ["PERSON", /\b[A-Z][a-z]+(?: [A-Z][a-z]+)?(?= here\b)/g],
     ["ORG", /(?<=here from )[A-Z][\w-]*(?: [A-Z][\w-]*){0,4}/g],
   ];
@@ -49,14 +75,17 @@ function collectSpans(text: string, extraNames: string[]): RawSpan[] {
   }
   for (const m of text.matchAll(EMAIL_RE)) push(m.index!, m.index! + m[0].length, "EMAIL");
   for (const m of text.matchAll(URL_RE)) push(m.index!, m.index! + m[0].length, "URL");
-  for (const m of text.matchAll(PHONE_RE)) push(m.index!, m.index! + m[0].length, "PHONE");
-  for (const m of text.matchAll(SELF_NAME_RE)) {
+  for (const m of text.matchAll(PHONE_RE)) if (isPhone(m[0])) push(m.index!, m.index! + m[0].length, "PHONE");
+  for (const m of [...text.matchAll(SELF_NAME_RE), ...text.matchAll(SIGNED_NAME_RE)]) {
     const name = m[1];
     if (NOT_A_NAME.has(name.split(/\s+/)[0])) continue;
     const start = m.index! + m[0].lastIndexOf(name);
     push(start, start + name.length, "PERSON");
   }
-  for (const name of extraNames) {
+  // "Priya Sharma" in a chat is often just "Priya" or "priya" later.
+  const firstNames = extraNames.map((n) => n.split(/\s+/)).filter((w) => w.length > 1 && /^\p{L}{3,}$/u.test(w[0]) && !NOT_A_FIRST_NAME.test(w[0]))
+    .flatMap(([first]) => [first, first.toLowerCase()]);
+  for (const name of [...extraNames, ...new Set(firstNames)]) {
     if (name.length < 2) continue;
     const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, "gu");
     for (const m of text.matchAll(re)) push(m.index!, m.index! + m[0].length, "PERSON");
