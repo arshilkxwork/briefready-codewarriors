@@ -382,7 +382,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       // A qualifier just after a comma still limits the preceding feature.
       // Do not apply "without login except for staff" to the site itself.
       const after = original.slice(range.end, bounds.end);
-      const beforeComma = after.split(/[.!?;,\n]|\s(?:but|lekin)\s/i)[0];
+      const beforeComma = after.split(/[.!?;,\n]|\s(?:but|lekin)\s|\s(?:and|aur|or)\s+(?=(?:add|include|remove|delete|drop|keep|skip|avoid|need|want|build|create)\b)/i)[0];
       const conditionContext = clause.pre + quote + after
         .split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or|plus)\s/i)[0];
       const commaException = /^,\s*((?:unless|until|except(?:\s+for)?)\s+[^.!?;,\n]{1,80})/i.exec(after.slice(beforeComma.length));
@@ -392,23 +392,35 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       const timeBound = exception && /^until/i.test(exceptionText);
       const subjectAt = conditionContext.toLowerCase().lastIndexOf(value.toLowerCase());
       const namedException = exception && !exception[1] && /^except/i.test(exception[0]) && subjectAt > exception.index;
+      const exceptionStart = exception
+        ? (exception[1] ? range.end + beforeComma.length : range.start - clause.pre.length + exception.index)
+        : 0;
+      const exceptionEnd = exception ? exceptionStart + exception[0].trimEnd().length : 0;
+      const trailingCondition = exception
+        ? /^(?:\s*,\s*|\s+)((?:unless|until|except\s+if|if\b)\s+[^.!?;,\n]{1,80})/i.exec(original.slice(exceptionEnd, bounds.end))
+        : null;
       const featureException = p.field === "deliverable"
-        && /^except(?:\s+for)?\s+(?!if\b|when\b|that\b|unless\b)/i.test(exceptionText)
+        && !/\b(?:if|when|unless|until|where|phase\s*\d+)\b/i.test(exceptionText)
         && proposals.some((other) => {
           const name = other.value.trim();
           if (other.field !== "feature" || !name) return false;
           const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-          return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu").test(exceptionText);
+          return new RegExp(`^except(?:\\s+for)?\\s+(?:(?:the|an?)\\s+)?${escaped}(?![\\p{L}\\p{N}])`, "iu").test(exceptionText);
         });
       if (exception && (!timeBound || p.polarity === "exclude") && !namedException
-        && !(p.field === "deliverable" && /\bwithout\b/i.test(context)) && !featureException) {
-        // Keep the exception visible in the linked quote and client question.
-        const start = exception[1] ? range.end + beforeComma.length : range.start - clause.pre.length + exception.index;
-        if (p.field === "feature" && start >= range.end) {
-          item.sourceEnd = start + exception[0].trimEnd().length;
-          item.quote = original.slice(item.sourceStart, item.sourceEnd);
+        && !(p.field === "deliverable" && /\bwithout\b/i.test(context))) {
+        if (featureException) {
+          if (trailingCondition) {
+            lower("tentative", "Check the condition " + q(trailingCondition[1].trim()), "tentative");
+          }
+        } else {
+          // Keep the exception visible in the linked quote and client question.
+          if (p.field === "feature" && exceptionStart >= range.end) {
+            item.sourceEnd = exceptionEnd;
+            item.quote = original.slice(item.sourceStart, item.sourceEnd);
+          }
+          lower("tentative", "Check the condition " + q(exceptionText), "tentative");
         }
-        lower("tentative", "Check the condition " + q(exceptionText), "tentative");
       }
       const tentative = match(TENTATIVE_PATTERNS, context);
       if (tentative) lower("tentative", `${q(tentative.text)} (tentative)`, "tentative");
