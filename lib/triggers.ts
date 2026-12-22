@@ -67,6 +67,12 @@ export const ATTRIBUTED_PATTERNS: Trigger[] = [
   { re: /\bi\s+was\s+told\b/i, label: "I was told" },
   { re: /\b(?:he|she|they)\s+(?:thinks?|says?|said|wants?|suggested|prefers?)\b/i, label: "someone else's opinion" },
   { re: /\bka\s+kehna\b/i, label: "ka kehna" },
+  // Hinglish reported speech. The client's own "maine bola", "mujhe lagta hai" and "hum chahte hain" don't count.
+  { re: /\b(?:(?!(?:main?|mein|hum|ham|a?ap|tum)\b)[a-z]+\s+ne|usne|unhone)\s+(?:bhi\s+)?(?:bol[ai]|kaha|bataya|suggest\s+kiya)\b/i, label: "ne bola" },
+  { re: /\b(?!(?:main?|mein|hum|ham|a?ap|tum)\b)[a-z]+\s+(?:bol|keh)\s+rah[aie]\s+(?:hai|hain|tha|thi|the)\b/i, label: "bol raha hai" },
+  { re: /\b(?!(?:mujh|hum|ham|aap|tum)\b)[a-z]+\s+ko\s+lagta\s+hai\b/i, label: "ko lagta hai" },
+  { re: /\b(?!(?:main?|mein|hum|ham|a?ap|tum)\b)[a-z]+\s+chaht[aie]\s+(?:hai|hain)\b/i, label: "chahta hai" },
+  { re: /\b(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|manager|team|uncle|cousin|designer)\s+ke\s+his+a+b\s+se\b/i, label: "ke hisaab se" },
 ];
 
 // Words that describe a wish, not a checkable requirement.

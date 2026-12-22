@@ -605,7 +605,7 @@ export default function BriefReady() {
                   </ReviewStep>
 
                   <ReviewStep title="4 · Copy or add a reply">
-                    <p className="group-note">Both copies include the original, unmasked request. Review it before sharing.</p>
+                    <p className="group-note">Both copies and the download include the original, unmasked request. Review it before sharing.</p>
                     <div className="row-actions">
                       <CopyButton
                         variant="primary"
