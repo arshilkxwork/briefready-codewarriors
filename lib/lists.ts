@@ -19,7 +19,7 @@ export function listRuling(text: string, start: number, end: number): ListRuling
   const segment = text.slice(0, start).split(/[.!?;\n]/).pop() ?? "";
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
   if (CROSS_RE.test(text.slice(lineStart, start))) return { kind: "no", text: "❌", sure: true };
-  const head = HEAD_RE.exec(segment) ?? headingAbove(text.slice(0, lineStart), text.slice(lineStart, start));
+  const head = HEAD_RE.exec(segment) ?? headingAbove(text.slice(0, lineStart), text.slice(lineStart, start), text.slice(lineStart).split("\n")[0]);
   if (head) return { kind: head[1] ? "no" : "later", text: (head[1] ?? head[2]).trim(), sure: true };
 
   // "Need gallery, blog and login later" may only be putting off the last one.
@@ -31,14 +31,21 @@ export function listRuling(text: string, start: number, end: number): ListRuling
   return joined ? { kind: joined[1] ? "no" : "later", text: joined[1] ?? joined[2], sure: false } : null;
 }
 
-// "Don't want:" on its own line covers the short lines right below it.
-function headingAbove(above: string, sameLine: string): RegExpExecArray | null {
+const PROJECT = String.raw`(?:website|site|app|landing\s+page|logo|store|portal|dashboard)`;
+const REQUEST_LINE_RE = new RegExp(String.raw`^\s*(?:(?:i|we|please|but|lekin|also|and|aur|hum|hume|humko|mujhe)\s+)*(?:(?:need|want|require|looking\s+for)\s|(?:build|make|create|design|develop)\s+(?:(?:me|us|a|an|the|my|our|new)\s+)*${PROJECT}\b)|\b(?:chahiye|chaiye|banwan[ai]\s+hai|bana\s+do)\b`, "i");
+const asksFor = (line: string) => REQUEST_LINE_RE.test(line) && !/\b(?:not|no|na?hi+n?|nai)\b|n['’]t\b/i.test(line);
+
+// "Don't want:" on its own line covers the short lines right below it, up to the
+// next request ("Website chahiye"). "Phase 2:" still covers a request below it.
+function headingAbove(above: string, sameLine: string, wholeLine: string): RegExpExecArray | null {
   if (sameLine.trim().split(/\s+/).length > 4) return null;
+  let ended = asksFor(wholeLine);
   for (const line of above.split("\n").slice(0, -1).reverse()) {
     if (!line.trim() || line.trim().split(/\s+/).length > 6) return null;
     const head = HEAD_RE.exec(line);
-    if (/:\s*$/.test(line)) return head;
+    if (/:\s*$/.test(line)) return ended && head?.[1] ? null : head;
     if (line.includes(":")) return null;
+    ended ||= asksFor(line);
   }
   return null;
 }
