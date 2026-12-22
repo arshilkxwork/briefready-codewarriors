@@ -3,7 +3,7 @@
 // an item away. It never raises a status.
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
-import { limitIn, limitLabels } from "./precision";
+import { limitIn, limitLabels, precisionContext } from "./precision";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
 import { findAcceptance, messageAt, speakerRole, type ParsedThread, type ThreadMessage } from "./threads";
@@ -296,7 +296,9 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     // Builder suggestions need the client's explicit "yes".
     let accepted: ThreadMessage | null = null;
     if (thread.isThread && speaker !== "client") {
-      accepted = msg ? findAcceptance(thread, msg, clientName) : null;
+      const subject = p.polarity === "include" && (p.field === "platform" || p.field === "feature")
+        ? value : undefined;
+      accepted = msg ? findAcceptance(thread, msg, clientName, subject) : null;
       if (accepted) {
         item.history.push({
           value: accepted.text,
@@ -375,11 +377,14 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
 
     // Precision: keep "about 5" approximate.
     const numeric = ["pages", "budget", "deadline"].includes(p.field) || hasDigit(value);
-    const approx = numeric ? match(APPROXIMATE_PATTERNS, exclusionText) : null;
-    const limit = numeric ? limitIn(exclusionText) : null;
+    const evidence = numeric && vNums.length === 1
+      ? precisionContext(nearPre, quote, clause.post, vNums[0])
+      : exclusionText;
+    const approx = numeric ? match(APPROXIMATE_PATTERNS, evidence) : null;
+    const limit = numeric ? limitIn(evidence) : null;
     if (limit && item.status === "Confirmed") {
       if (approx || (limitIn(value) && limitIn(value)?.kind !== limit.kind) || (item.qualifier !== "none" && item.qualifier !== limit.kind)) {
-        lower("mixed-limit", "Check the exact limit in " + q(exclusionText));
+        lower("mixed-limit", "Check the exact limit in " + q(evidence));
       } else {
         if (item.qualifier !== limit.kind) item.rulesApplied.push("limit");
         item.qualifier = limit.kind;
@@ -389,15 +394,15 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       lower("unsupported-limit", "The proposed limit has no supporting words");
     }
     if (p.field === "deadline" && vNums.length &&
-      /\b(?:days?|weeks?|months?|din|hafte)\b/i.test(exclusionText) &&
+      /\b(?:days?|weeks?|months?|din|hafte)\b/i.test(evidence) &&
       !/\b(?:days?|weeks?|months?|din|hafte)\b/i.test(value)) {
       lower("duration-unit", "The duration needs its unit");
     }
     if (p.field === "budget" && item.status === "Confirmed" && vNums.length) {
-      const currency = exclusionText.match(/[₹$€£]/)?.[0];
-      if (Math.max(...numbersIn(exclusionText)) !== Math.max(...numbersIn(value)) ||
+      const currency = evidence.match(/[₹$€£]/)?.[0];
+      if (Math.max(...numbersIn(evidence)) !== Math.max(...numbersIn(value)) ||
           currency !== value.match(/[₹$€£]/)?.[0]) {
-        lower("amount-unit", "Check the currency and scale in " + q(exclusionText));
+        lower("amount-unit", "Check the currency and scale in " + q(evidence));
       }
     }
     if (approx && item.qualifier === "none") {

@@ -120,19 +120,43 @@ export function speakerRole(
 const ACCEPTANCE_RE =
   /^\s*(?:yes|yeah|yep|yup|ok(?:ay)?|sure|haan?|ha+n|ji|ji haan|chalega|chal jayega|theek hai|thik hai|thik h|done|go ahead|sounds good|perfect|fine|agreed|that works|works for me|kar do|karo|bilkul|absolutely|great)\b/i;
 
-// The client's reply right after a suggestion, if it is a clear "yes".
+function approvesSubject(text: string, name: string) {
+  const action = /^(?:please )?(?:use|add|include|approve|go ahead with|let['’]s use) (?:an? |the )?/;
+  const rest = text.replace(ACCEPTANCE_RE, "").replace(/^[\s,!.]+|[\s!.]+$/g, "");
+  const decision = rest.replace(action, "");
+  if (decision === name) return ACCEPTANCE_RE.test(text) || action.test(rest);
+  return [" chalega", " works", " is fine", " approved"].some(end => decision === name + end);
+}
+
+// Short replies only settle the immediately preceding, unambiguous offer.
+// A later approval must name the exact feature or platform. Never attach
+// a delayed "yes" to an older suggestion by proximity alone.
 export function findAcceptance(
   thread: ParsedThread,
   suggestion: ThreadMessage,
   clientName: string | null,
+  subject?: string,
 ): ThreadMessage | null {
-  if (!clientName) return null;
-  const next = thread.messages[suggestion.index + 1];
-  if (!next || next.name !== clientName) return null;
-  if (!ACCEPTANCE_RE.test(next.text)) return null;
-  if (/\b(?:or|ya|either)\b/i.test(suggestion.text) || (suggestion.text.match(/\?/g)?.length ?? 0) > 1) return null;
-  if (/\b(?:but|except|unless|if|no|not|never|instead|only|lekin|magar|par|nahi[n]?|sirf|mat|agar)\b|\?/i.test(next.text)) return null;
-  if (TENTATIVE_PATTERNS.some((p) => p.re.test(next.text))) return null;
-  if (/\?\s*$/.test(next.text)) return null;
-  return next;
+  if (!clientName || suggestion.name === clientName) return null;
+  const ambiguous = /\b(?:or|ya|either|and|aur)\b|[&+]/i.test(suggestion.text)
+    || (suggestion.text.match(/\?/g)?.length ?? 0) > 1;
+  const name = subject?.trim().toLowerCase();
+  for (const reply of thread.messages.slice(suggestion.index + 1)) {
+    const immediate = reply.index === suggestion.index + 1;
+    const text = reply.text.trim().toLowerCase();
+    const named = name && name.length >= 3 && text.includes(name);
+    if (!immediate && !named) continue;
+    if (reply.name !== clientName) {
+      if (named) return null;
+      continue;
+    }
+    if (named) {
+      return approvesSubject(text, name) ? reply : null;
+    }
+    if (!immediate || ambiguous || !ACCEPTANCE_RE.test(text)) continue;
+    const rest = text.replace(ACCEPTANCE_RE, "").trim();
+    if (/^[\s,!]*(?:(?:chalega|theek hai|go ahead|please|sounds good|that works|kar do|do it|proceed|sure|yes)[\s,!]*)?[.!]*$/.test(rest)
+        && !TENTATIVE_PATTERNS.some(p => p.re.test(text))) return reply;
+  }
+  return null;
 }
