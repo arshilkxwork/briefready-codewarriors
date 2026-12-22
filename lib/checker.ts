@@ -121,6 +121,11 @@ function words(s: string): string[] {
 
 // Does the quote contain the value's words (allowing simple variants)?
 function valueInQuote(value: string, quote: string): boolean {
+  const translations: Record<string, string> = {
+    website: "वेबसाइट", app: "ऐप", logo: "लोगो", poster: "पोस्टर", login: "लॉगिन", booking: "बुकिंग",
+  };
+  const equivalent = translations[value.toLowerCase().trim()];
+  if (equivalent && quote.includes(equivalent)) return true;
   const vs = words(value);
   if (vs.length === 0) return true;
   const qs = words(quote);
@@ -438,13 +443,16 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     // contact form" doesn't make the contact form look excluded.
     const nearPre = clause.pre.split(/\s(?:and|aur|or|plus|also|&)\s/i).pop() ?? "";
     const exclusionText = nearPre + quote + clause.post;
-    const numeric = ["pages", "budget", "deadline"].includes(p.field) || hasDigit(value);
+    const numeric = ["pages", "budget", "deadline"].includes(p.field)
+      || (p.field === "feature" && /^\d/.test(value));
     const evidence = numeric && vNums.length === 1
       ? precisionContext(nearPre, quote, clause.post, vNums[0])
       : exclusionText;
     const limit = numeric ? limitIn(evidence) : null;
     // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
-    const exclusion = limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
+    const hindiNo = /नहीं/.exec(quote + clause.post.split(/[।,]/)[0]);
+    const exclusion = hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
+    if (/शायद|बाद में/.test(context)) lower("tentative", "The client left this open", "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".
     if (item.polarity === "include" && !exclusion && !/^(?:only|just|sirf)\b/i.test(quote) && followsExcludedList(before)) {
@@ -470,7 +478,9 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       } else {
         if (item.qualifier !== limit.kind) item.rulesApplied.push("limit");
         item.qualifier = limit.kind;
-        reasons.push(q(limit.word) + " means " + limitLabels[limit.kind] + " " + value);
+        reasons.push(limitIn(value) ? "Keep the limit as written in " + q(value)
+          : q(limit.word) + " means " + limitLabels[limit.kind] + " " + value);
+        if (p.field === "budget" && limit.kind === "below") reasons.push("A quote at the ceiling would exceed the client’s budget");
       }
     } else if (!limit && item.qualifier in limitLabels) {
       lower("unsupported-limit", "The proposed limit has no supporting words");
@@ -501,7 +511,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     }
 
     // Corrections the model claimed: verify the marker.
-    const correction = match(CORRECTION_PATTERNS, context)
+    const wait = /\bno\s+wait\s*[,–—-]?\s*$/i.exec(original.slice(bounds.start, range.start));
+    const correction = (wait ? { text: "no wait", label: "correction" } : null) ?? match(CORRECTION_PATTERNS, context)
       ?? (msg && /^\s*(?:\S+\s+)?nahi[n]?,/i.test(msg.text) ? match(CORRECTION_PATTERNS, msg.text) : null);
     if (p.supersedes.length > 0) {
       const hist: HistoryEntry[] = [];
@@ -550,7 +561,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
   // No clear deliverable: nothing may be Confirmed. A page count also counts
   // as a deliverable ("3 pages chahiye" is a request for a site with pages).
   const hasDeliverable = items.some(
-    (w) => ["deliverable", "feature", "pages"].includes(w.item.field) && w.item.polarity === "include",
+    (w) => ["deliverable", "feature", "pages"].includes(w.item.field) && w.item.polarity === "include" && !w.item.rulesApplied.includes("background"),
   );
   const requestType = hasDeliverable ? "project" : "no-clear-deliverable";
   if (!hasDeliverable) {
@@ -628,8 +639,8 @@ function composeReason(item: ReviewItem, reasons: string[], note: string, masked
   parts.push(...reasons);
   if (parts.length === 0) {
     const cue = /\b(?:need|want|build|add|please|chahiye|zaroor|no problem|make|create)\b/i.exec(context);
-    parts.push((cue ? q(cue[0]) + " supports " : "Source says ") + q(item.value)
-      + (hasDigit(item.value) ? " with a stated number and no detected hedge" : " with no detected hedge or conflicting instruction"));
+    parts.push(cue ? "The client used " + q(cue[0]) + " to ask for " + q(item.value)
+      : "The client specified " + q(item.value));
   }
   return `Confirmed: ${parts.join("; ")}`;
 }

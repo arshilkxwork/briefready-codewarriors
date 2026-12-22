@@ -161,6 +161,7 @@ async function callGroqOnce(key: string, maskedText: string, opts: CallOptions):
         model,
         messages: [{ role: "system", content: system }, { role: "user", content: userMessage(maskedText) }],
         max_completion_tokens: 16000,
+        temperature: 0,
         reasoning_effort: "low",
         response_format: { type: "json_schema", json_schema: { name: "briefready", strict: true, schema: MODEL_OUTPUT_JSON_SCHEMA } },
       }),

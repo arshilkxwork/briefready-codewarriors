@@ -10,7 +10,7 @@ The request is a chat thread, one "Name: message" per line. The client is ${opts
 - A later message that changes a value: if it contains an explicit correction ("actually", "make it", "change to", "nahi, ... kar do"), propose the new value as Confirmed and put the old value and its quote in "supersedes". Without such a word, propose both values as separate Unclear items with qualifier "conflict".`
     : "";
 
-  return `You read one client request for a freelance project (a website, app, store, design job...). It may be English, Hindi written in Latin letters (Hinglish), or a mix.
+  return `You read one client request for a freelance project (a website, app, store, design job...). It may be English, Hindi written in Latin letters (Hinglish), Devanagari Hindi, or a mix. Preserve original script in quotes. List each deliverable (including logos), menu, reservations, COD, product ranges and responsibility for images separately when present. A dislike alone does not request work. Keep performance conditions intact in definitionOfDone.
 
 Your job: list the atomic requirements the text mentions, and PROPOSE a status for each. Separate code will check your work against the text, so be exact.
 
