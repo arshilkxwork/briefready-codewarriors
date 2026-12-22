@@ -42,3 +42,20 @@ it("keeps a reported list together until a direct request", () => {
   const items = localAnalysis("My trainer thinks we need an app, login and checkout, but I want a website.").items;
   expect(items.filter(i => i.status === "Confirmed").map(i => i.value)).toEqual(["website"]);
 });
+
+it.each([
+  ["Our school wants a website with 5 pages.", ["website", "5"]],
+  ["As requested, need a website.", ["website"]],
+  ["My company wants an app with login.", ["app", "login"]],
+  ["Need a website that feels modern and has a gallery.", ["website", "gallery"]],
+] as const)("keeps direct scope confirmed in %s", (text, expected) => {
+  const { items } = localAnalysis(text);
+  expect(items.filter(i => i.status === "Confirmed").map(i => i.value)).toEqual(expected);
+  expect(items.some(i => i.rulesApplied.includes("attributed"))).toBe(false);
+});
+
+it("keeps the trainer's opinion unclear", () => {
+  expect(localAnalysis("My trainer thinks we need an app").items).toMatchObject([
+    { value: "app", status: "Unclear", qualifier: "attributed" },
+  ]);
+});
