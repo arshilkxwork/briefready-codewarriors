@@ -10,7 +10,7 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 
 ## Try the boundary case in 30 seconds
 
-Choose **The 50k trap**, or paste this message and select **Check locally**. Change **under** to **max** to see whether 50k itself would be allowed.
+Choose **The 50k trap**, or paste this message and select **Check with AI** for a masked provider check or **Check locally** to stay in the browser. Change **under** to **max** to see whether 50k itself would be allowed.
 
 > Need a website. Budget under 50k. Need 5 pages minimum. Maybe add login later.
 
@@ -25,7 +25,19 @@ Try combining the numbers in one sentence. “A 5-page website for under 50k wit
 
 Select a quote to find its decision. Edit a field and copy the brief. Personal edits are labelled **Proposed**. Add a client reply to review the updated scope.
 
+## Put the draft to the test
+
+Paste **Website for my cafe with menu and table reservation. Maybe add COD. Budget under 50k.** Check whether the menu and reservation survive, whether COD stays open and whether the budget would rule out a 50k quote.
+
+1. **Inspect the gaps.** Highlighted words can reveal a missed feature inside a sentence the model partly understood. The meter counts non-filler words linked to extracted values and qualifiers. It can flag paraphrases and miss a change in meaning.
+2. **Compare on your own example.** After a successful AI check, choose **Compare with a plain prompt**. This sends a second request. The two drafts stay separate. Check both against the original words.
+3. **Hand the decision back.** Edit a field and inspect **You propose**. Try the client preview locally. It sends nothing and records no binding approval.
+
 ## What the checks changed
+
+**Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The comparison above lets you inspect an individual case. The full paired benchmark remains pending.
+
+### Local patterns on synthetic requests
 
 **On ten fresh synthetic requests, the local checker removed all nine false confirmations. The workflow missed two genuine requirements.** Both misses are now regression tests.
 
@@ -63,8 +75,8 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 
 | Mode | Proposal source | What to expect |
 |---|---|---|
-| Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms only. Unfamiliar wording can be missed. Sentences with no match are listed under the request. |
-| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Two 20-second attempts at most for a schema error or a Groq 400. Failed calls show no confirmations. |
+| Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms plus limited Hindi script support. Check highlighted gaps for unfamiliar wording. |
+| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Two 20-second attempts at most for a schema error or a Groq 400. On failure the app labels the local result and shows a retry delay for rate limits. |
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
 
@@ -72,7 +84,7 @@ An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Gr
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 256 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and all 271 tests work without an API key.
 
 ~~~sh
 npm ci
@@ -114,6 +126,16 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 | Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq support, evaluation, README |
 | Bhavya Nayal | Checker, triggers and thread rules | No separate commits |
 | Vaidik Garg | Review UI, editing and accessibility | No separate commits |
+
+## From Round 1 to Round 3
+
+| Round 1 promise | Round 2 delivery | Evidence still needed |
+|---|---|---|
+| Separate decisions from guesses | Status checks, linked quotes, missing words and editable proposals | Independent labels on unseen requests |
+| Read the conversation | Client selection, corrections and conflicts | Consented client threads |
+| Get answers in one reply | Questions, reply hints and a separate proposal list | Timed trials with participants |
+
+The next step for source checks is explicit approval. Thread review can then measure changes against that approved scope. Voice input would let clients answer the same questions in their preferred format.
 
 ## Round 3
 
