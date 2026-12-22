@@ -22,6 +22,8 @@ import { scopeCoverage } from "@/lib/coverage";
 import { localAnalysis } from "@/lib/local";
 import { replyHint, formatValue, FIELD_LABELS } from "@/lib/templates";
 import { validateInput } from "@/lib/validate";
+import { ClientReview, PromptComparison } from "./ClientReview";
+import "./review.css";
 import BriefEditor from "./BriefEditor";
 import ChecksView from "./ChecksView";
 import CopyButton from "./CopyButton";
@@ -545,6 +547,8 @@ export default function BriefReady() {
                       <span className="step-n">3</span> Ask the client
                     </h2>
                     <QuestionsPanel key={analyzedText + clientName + origin.kind} questions={result.questions} onChosenChange={setSentQuestions} />
+                    <ClientReview key={analyzedText + clientName} brief={brief} checklist={checklist} />
+                    {origin.kind === "live" && <PromptComparison key={analyzedText + clientName} result={result} text={analyzedText} />}
                   </section>
 
                   <section className="step" aria-labelledby="step-copy">
