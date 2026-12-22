@@ -18,7 +18,8 @@ import {
 } from "@/lib/templates";
 import { defaultClient, parseThread } from "@/lib/threads";
 import { readAnalysis } from "@/lib/http";
-import { localAnalysis, unreadSentences } from "@/lib/local";
+import { scopeCoverage } from "@/lib/coverage";
+import { localAnalysis } from "@/lib/local";
 import { replyHint, formatValue, FIELD_LABELS } from "@/lib/templates";
 import { validateInput } from "@/lib/validate";
 import BriefEditor from "./BriefEditor";
@@ -96,7 +97,13 @@ export default function BriefReady() {
 
   const preview = useMemo(() => text.trim() && text.length <= 1200 && text !== analyzedText
     ? localAnalysis(text, clientName) : null, [text, clientName, analyzedText]);
-  const unread = useMemo(() => result ? unreadSentences(analyzedText, result.items) : [], [result, analyzedText]);
+  const coverage = useMemo(() => scopeCoverage(analyzedText, result?.items ?? []), [result, analyzedText]);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (!wait) return;
+    const timer = window.setTimeout(() => setWait(n => Math.max(n - 1, 0)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
 
   // Restore the last result and edits for this browser tab.
   useEffect(() => {
@@ -164,7 +171,10 @@ export default function BriefReady() {
     setSelected(null);
     setError(null);
     setPhase("done");
-    window.requestAnimationFrame(() => resultsRef.current?.focus());
+    window.requestAnimationFrame(() => {
+      resultsRef.current?.focus({ preventScroll: true });
+      resultsRef.current?.scrollIntoView({ block: "start" });
+    });
   }
 
   function failWith(err: AnalyzeError["error"]) {
@@ -179,7 +189,7 @@ export default function BriefReady() {
   }
 
   async function analyze(src: string, opts: { keepEdits?: boolean } = {}) {
-    if (inFlight.current) return;
+    if (inFlight.current || wait > 0) return;
     const check = validateInput(src);
     if (!check.ok) {
       failWith({ code: check.code, message: check.message, retryAfterSeconds: null });
@@ -195,6 +205,11 @@ export default function BriefReady() {
         ? clientChoice
         : defaultClient(t.speakers)
       : null;
+    function fallback(reason: AnalyzeError["error"]) {
+      applyResult(localAnalysis(src, client), src, {kind: "local"}, !!opts.keepEdits);
+      setError(reason);
+      if (reason.code === "rate_limited") setWait(reason.retryAfterSeconds || 60);
+    }
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -204,13 +219,14 @@ export default function BriefReady() {
       });
       const json = await readAnalysis(res);
       if ("error" in json) {
-        failWith(json.error);
+        if (["empty", "too_long", "bad_request"].includes(json.error.code)) failWith(json.error);
+        else fallback(json.error);
         return;
       }
       applyResult(json, src, { kind: "live", model: json.source.model }, !!opts.keepEdits);
     } catch (err) {
       const timedOut = err instanceof Error && err.name === "TimeoutError";
-      failWith({
+      fallback({
         code: timedOut ? "timeout" : "provider_error",
         message: timedOut ? "The server took too long. Retry or check locally." : "Couldn't reach BriefReady's server. Check your connection and try again.",
         retryAfterSeconds: null,
@@ -286,7 +302,7 @@ export default function BriefReady() {
           className="intake-form"
           onSubmit={(e) => {
             e.preventDefault();
-            runLocal(text);
+            void analyze(text);
           }}
         >
           <label htmlFor="request" className="field-label">
@@ -330,10 +346,10 @@ export default function BriefReady() {
             </span>)}
           </div>}
           <div className="intake-actions">
-            <button type="button" className="btn btn-primary" disabled={phase === "loading"} onClick={() => runLocal(text)}>Check locally</button>
-            <button type="button" onClick={() => void analyze(text)} className="btn btn-secondary" disabled={phase === "loading"}>
-              {phase === "loading" ? "Checking…" : "Check with AI"}
+            <button type="submit" className="btn btn-primary" disabled={phase === "loading" || wait > 0}>
+              {phase === "loading" ? "Checking…" : wait ? "Try again in " + wait + " seconds" : "Check with AI"}
             </button>
+            <button type="button" className="btn btn-secondary" disabled={phase === "loading"} onClick={() => runLocal(text)}>Check locally</button>
             {text && phase !== "loading" ? (
               <button
                 type="button"
@@ -422,9 +438,13 @@ export default function BriefReady() {
         <p role="status">The request or client changed. Check again to refresh the draft.</p>
       ) : phase === "done" && result && origin ? (
         <div className="results" ref={resultsRef} tabIndex={-1} aria-label="Checked draft" role="region">
+          {error && origin.kind === "local" && <p className="unread" role="status">
+            <strong>AI unavailable. Showing a local draft.</strong> {error.message}
+            {wait > 0 && <> Try again in {wait} seconds.</>}
+          </p>}
           <p className={`source-banner source-${origin.kind}`}>
             {origin.kind === "live" ? "Live analysis · " + origin.model + " · Checked against the original text."
-              : origin.kind === "local" ? "Local check · No AI call. Common phrases only. Review the original for missed details."
+              : origin.kind === "local" ? "Local rules · Review the original for missed details."
               : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."
               : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
           </p>
@@ -448,17 +468,19 @@ export default function BriefReady() {
                   <span className="hl hl-history">Replaced</span> Select a highlight to find its item.
                 </p>
                 <SourceText
+                  gaps={coverage.gaps}
                   text={analyzedText}
                   items={result.items}
                   selected={selected}
                   onSelect={(id) => selectItem(id, "source")}
                 />
-                {origin.kind === "local" && unread.length > 0 ? (
-                  <div className="unread" role="note">
-                    <p><strong>Nothing picked up here.</strong> Read {unread.length === 1 ? "this sentence" : "these sentences"} yourself:</p>
-                    <ul>{unread.map((s, i) => <li key={i}>{s}</li>)}</ul>
-                  </div>
-                ) : null}
+                {coverage.total > 0 && <div className="scope-report">
+                  <label>Source words matched · {coverage.matched} of {coverage.total}
+                    <progress value={coverage.matched} max={coverage.total} />
+                  </label>
+                  <p>Common filler words excluded. This measures word overlap, not accuracy.</p>
+                  {coverage.gaps.length > 0 && <strong>Not captured, please check the underlined words.</strong>}
+                </div>}
                 <button type="button" aria-expanded={showMasked} className="link-btn masked-toggle" onClick={() => setShowMasked((v) => !v)}>
                   {showMasked ? "Hide masking preview" : "Show masking preview"}
                 </button>
@@ -471,13 +493,6 @@ export default function BriefReady() {
             </aside>
 
             <div className="work-pane">
-              <details className="step checks-step" open={origin.kind === "sample"}>
-                <summary>
-                  <span className="summary-title">Before and after checks</span>
-                  <span className="summary-note">{changes(result)} proposals changed or removed</span>
-                </summary>
-                <ChecksView result={result} />
-              </details>
               <section className="step" aria-labelledby="step-review">
                 <h2 id="step-review">
                   <span className="step-n">1</span> Review
@@ -490,6 +505,13 @@ export default function BriefReady() {
                 />
               </section>
 
+              <details className="step checks-step">
+                <summary>
+                  <span className="summary-title">Before and after checks</span>
+                  <span className="summary-note">{changes(result)} proposals changed or removed</span>
+                </summary>
+                <ChecksView result={result} />
+              </details>
               {result.requestType === "project" ? (
                 <>
                   <section className="step" aria-labelledby="step-brief">

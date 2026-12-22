@@ -9,11 +9,13 @@ type Mark = { start: number; end: number; itemId: string; tone: "confirmed" | "u
 export default function SourceText({
   text,
   items,
+  gaps,
   selected,
   onSelect,
 }: {
   text: string;
   items: ReviewItem[];
+  gaps: { start: number; end: number }[];
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -36,6 +38,7 @@ export default function SourceText({
     cuts.add(Math.max(0, Math.min(text.length, m.start)));
     cuts.add(Math.max(0, Math.min(text.length, m.end)));
   }
+  for (const gap of gaps) { cuts.add(gap.start); cuts.add(gap.end); }
   const points = [...cuts].sort((a, b) => a - b);
 
   const pieces: React.ReactNode[] = [];
@@ -43,6 +46,10 @@ export default function SourceText({
     const a = points[i];
     const b = points[i + 1];
     const chunk = text.slice(a, b);
+    if (gaps.some(g => g.start <= a && g.end >= b)) {
+      pieces.push(<mark key={a} className="scope-gap" title="Not captured, please check">{chunk}</mark>);
+      continue;
+    }
     const covering = marks.filter((m) => m.start <= a && m.end >= b);
     if (covering.length === 0) {
       pieces.push(<span key={a}>{chunk}</span>);
