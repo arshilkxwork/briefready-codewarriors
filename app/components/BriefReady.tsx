@@ -1,5 +1,6 @@
 "use client";
 
+import QuoteCheck from "./QuoteCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
@@ -495,6 +496,7 @@ export default function BriefReady() {
             </aside>
 
             <div className="work-pane">
+              <QuoteCheck key={analyzedText} items={result.items} />
               <section className="step" aria-labelledby="step-review">
                 <h2 id="step-review">
                   <span className="step-n">1</span> Review

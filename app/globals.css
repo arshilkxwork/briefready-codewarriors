@@ -1056,3 +1056,8 @@ textarea:focus {
   .source-text { max-height: 28vh; overflow-y: auto; }
   .results { scroll-margin-top: .5rem; }
 }
+
+.quote-check { background: #eef9f4; overflow-wrap: anywhere; }
+.quote-check input { padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; width: 10rem; max-width: 100%; }
+.quote-check .row-actions { margin-block: .6rem; }
+.quote-check p { margin: .3rem 0; }
