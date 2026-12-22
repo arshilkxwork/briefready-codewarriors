@@ -42,3 +42,12 @@ it("does not flag a trailing exception on a different feature separated by a com
   expect(items.find((i) => i.value.toLowerCase() === "login")).toMatchObject({ status: "Confirmed", polarity: "include" });
   expect(items.find((i) => i.value.toLowerCase() === "blog")?.status).toBe("Unclear");
 });
+
+it.each([
+  ["Need a website. Remove login and add blog, except for mobile.", "exclude", "include"],
+  ["Need a website. Remove login and keep blog, unless we get funding.", "exclude", "include"],
+] as const)("does not bleed a trailing comma condition across 'and <verb>' in %s", (text, loginPol, blogPol) => {
+  const local = localAnalysis(text).items;
+  expect(local.find((i) => i.value.toLowerCase() === "login")).toMatchObject({ status: "Confirmed", polarity: loginPol, quote: "login" });
+  expect(local.find((i) => i.value.toLowerCase() === "blog")).toMatchObject({ status: "Unclear", polarity: blogPol });
+});
