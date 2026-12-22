@@ -4,7 +4,7 @@
 
 A freelancer can copy the right number and still make the wrong promise. BriefReady keeps the limit, the evidence and the open question together in an editable project brief.
 
-[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Inspect 50 requests](eval/synthetic.json) · [Results](docs/results.md) · [Two-minute demo](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
+[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Two-minute walkthrough](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
 **CodeWarriors India 2026 · Round 2 · Team ayanalamxnaruto**
 
@@ -20,6 +20,8 @@ Choose **The 50k trap**, or paste this message and select **Check locally**. Cha
 | “5 pages minimum” | Exactly 5 pages | **At least 5 pages** · floor |
 | “Maybe add login later” | Build login | **Unclear** · ask before including |
 | No date | Guessed launch date | **To be confirmed** · ask for a date |
+
+Try combining the numbers in one sentence. “A 5-page website for under 50k within 3 weeks” keeps the five pages exact and applies the two limits to their own fields.
 
 Select a quote to find its decision. Edit a field and copy the brief. Personal edits are labelled **Proposed**. Add a client reply to review the updated scope.
 
@@ -41,10 +43,10 @@ English covered 11/12 and Hinglish 9/10. The missed items were a QR code and a W
 | Additional challenges | 10 | 9/22 | 0/15 | 15/15 |
 | Reused fresh cases | 10 | 9/26 | 0/22 | 22/22 |
 
-All 50 requests and reference labels are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. There are zero real requests, no independent blind set, no measured labeller agreement and no live Claude or single-prompt scores yet.
+All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. There are zero real requests, no independent blind set, no measured labeller agreement and no live Claude or single-prompt scores yet.
 
 - **Status rules** match predictions one-to-one by field and normalized value. Wrong polarity or a lost qualifier counts as a false confirmation. Over-flagging counts missing or downgraded gold commitments. Coverage counts correct commitments.
-- **Threads** detected 5/5 labelled conflicts across 13 chats, with 0 false confirmations among 11 checked commitments. Conditional replies need review.
+- **Threads** detected 5/5 labelled conflicts across 13 chats, with 0 false confirmations among 11 checked commitments. A delayed approval can name a specific feature or platform. Try “Yes, add a blog” after “Add a blog and newsletter?” Only the blog is approved. Ambiguous replies need review.
 - **One-reply questions** parsed 49/49 generated hints on requests with questions. This measures parsing. The [five-person timing study](docs/validation.md) still needs participants.
 
 ## How it works
@@ -70,7 +72,7 @@ The implementation returned from the planned Groq setup to Claude for structured
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 155 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and all 172 tests work without an API key.
 
 ~~~sh
 npm ci
@@ -100,7 +102,7 @@ For consented, redacted real examples use the ignored eval/requests.json. The ru
 
 Local checks run in the tab. Claude mode sends original text to the application server. The server masks common names, emails, phones, URLs, handles, some addresses and ID patterns before contacting Anthropic. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
 
-The server checks origin, size and input length, returns no-store responses and applies per-instance limits. A shared Vercel Firewall rule remains unverified. See [release checks](docs/validation.md). Clients must approve final scope.
+The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. Shared networks share the allowance. Cross-instance enforcement has yet to be tested. See [release checks](docs/validation.md). Clients must approve final scope.
 
 ## How we built it
 
