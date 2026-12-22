@@ -424,7 +424,7 @@ export default function BriefReady() {
           </div>
           <p className="privacy" id="privacy-note">
             Local checks stay in this tab and recognise common terms. Choosing AI analysis sends your original to our server,
-            which masks some identifiers before calling the configured AI provider. Masking can miss details. Remove sensitive information first.
+            which masks some identifiers before calling AI. If Groq is busy or unavailable, Cloudflare may receive the same masked text. Masking can miss details. Remove sensitive information first.
             Drafts stay in tab storage until cleared or closed.
           </p>
         </form>

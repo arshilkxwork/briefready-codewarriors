@@ -72,7 +72,7 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 
     Message → choose the client → mask likely identifiers
                        ├── Local patterns in the browser
-                       └── Server → Groq or Claude structured proposals
+                       └── Server → Groq (optional Cloudflare backup) or Claude structured proposals
                                         ↓
               Check evidence, speaker, numbers, limits and intent
                                         ↓
@@ -83,15 +83,15 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 | Mode | Proposal source | What to expect |
 |---|---|---|
 | Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms plus limited Hindi script support. Check highlighted gaps for unfamiliar wording. |
-| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Retries once for a schema error or a Groq 400. If the main model is rate limited, openai/gpt-oss-120b on the same key answers. If both are full, the server waits up to 6 seconds for one more try. After that the app shows a labelled local draft with the retry delay. The example messages show a labelled saved AI answer instead. |
+| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Retries once for a schema error or a Groq 400. If the main model is rate limited, openai/gpt-oss-120b on the same key answers. If both are full, the server waits up to 6 seconds for one more try. If Groq remains busy or has a temporary outage, a configured Cloudflare Workers AI account can answer once with `@cf/openai/gpt-oss-20b`. If live analysis fails, the app shows a labelled local draft with the retry delay. The example messages show a labelled saved AI answer instead. |
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
 
-An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, with openai/gpt-oss-120b as its rate-limit backup. The result names the model that answered. Claude is the fallback when no Groq key is set. No live provider comparison has been run; the archive remains labelled separately.
+An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, with openai/gpt-oss-120b as its rate-limit backup. The result names the model that answered. A model name starting with `@cf/` identifies a Cloudflare fallback. Each new request starts with Groq. Claude is the fallback when no Groq key is set. No live provider comparison has been run; the archive remains labelled separately.
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 303 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and all 375 tests work without an API key.
 
 ~~~sh
 npm ci
@@ -103,11 +103,11 @@ npm run build
 npm run eval:offline
 ~~~
 
-Built with Next.js App Router, React, TypeScript, Zod, Groq REST API, Anthropic SDK and Vitest. See [contract](lib/contracts.ts), [checker](lib/checker.ts), [local recognizer](lib/local.ts), [threads](lib/threads.ts), [masking](lib/mask.ts), [templates](lib/templates.ts) and [evaluation guide](eval/LABELING_GUIDE.md).
+Built with Next.js App Router, React, TypeScript, Zod, Groq REST API, Cloudflare Workers AI, Anthropic SDK and Vitest. See [contract](lib/contracts.ts), [checker](lib/checker.ts), [local recognizer](lib/local.ts), [threads](lib/threads.ts), [masking](lib/mask.ts), [templates](lib/templates.ts) and [evaluation guide](eval/LABELING_GUIDE.md).
 
 ### Optional live measurement
 
-Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. Never commit keys. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
+Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. To enable the optional backup, add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server. See [deployment, testing and rollback](docs/groq.md). Never commit keys. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
 
 ~~~sh
 npm run eval -- --file eval/synthetic.json --set dev
@@ -119,7 +119,7 @@ For consented, redacted real examples use the ignored eval/requests.json. The ru
 
 ## Privacy and limits
 
-Local checks run in the tab. AI mode sends original text to the application server. The server masks common names, emails, phones, URLs, handles, some addresses and ID patterns before contacting Groq or Anthropic, depending on server configuration. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
+Local checks run in the tab. AI mode sends original text to the application server. The server masks common names, emails, phones, URLs, handles, some addresses and ID patterns before contacting Groq or Anthropic, depending on server configuration. During a Groq outage or rate limit, Cloudflare may receive that same masked text. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
 
 The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. The live site returned 429 above the limit the same day. Shared networks share the allowance. Groq has its own limit and can refuse checks sent at the same moment. Cross-instance enforcement has yet to be tested. See [release checks](docs/validation.md). Clients must approve final scope.
 

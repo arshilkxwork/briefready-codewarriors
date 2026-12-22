@@ -9,3 +9,14 @@ Groq [lists rate limits per model](https://console.groq.com/docs/rate-limits), s
 Do not store credentials in Git or expose them to browser code. The original request goes to the server, where likely identifiers are masked before contacting the provider. Review the output and remove sensitive information from requests.
 
 Run `npm test` to check the provider adapter with mocked responses. A passing test does not establish live provider quality. Use a synthetic request to smoke-test production, and run the live evaluation only within the authorized provider budget.
+
+## Optional Cloudflare Workers AI backup
+
+If Groq remains rate limited after the steps above, times out, returns a server error or cannot be reached, BriefReady can make one [Workers AI chat completion](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) within the same 48-second budget. The fallback uses `@cf/openai/gpt-oss-20b`. A new request starts with Groq again. A Vercel firewall rejection occurs before this code runs.
+
+1. Use a Workers Free account and a token scoped to that account’s Workers AI permissions. Check [daily usage and pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) before enabling it. The allowance is measured in neurons. Paid accounts can incur usage charges.
+2. Save `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` as Production secrets alongside `GROQ_API_KEY`. Deploy the reviewed revision. Leave both Cloudflare variables unset for Groq-only analysis.
+3. Run `npm test -- eval/groq.test.ts` to simulate outages. To check the live adapter without exhausting Groq, use an isolated test environment with authorized credentials and mock only Groq’s HTTP response as 503. Submit a synthetic message such as “Need a website for [PERSON_1]”. Verify the returned model starts with `@cf/`, then remove the mock and confirm Groq answers again.
+4. To roll back, remove the Cloudflare variables and redeploy, then revoke the unused token.
+
+The backup receives the same masked messages and schema. BriefReady parses and checks its proposals before displaying them. If it fails, the original Groq error and retry timing remain available for the saved or local draft. Refusals, invalid proposals, authentication failures, explicit model overrides and plain-prompt comparisons do not trigger a provider switch. Leave the backup disabled for single-provider measurements.

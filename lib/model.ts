@@ -1,4 +1,4 @@
-// The one model call, to Groq or the Claude API. Sends the masked text, asks for JSON
+// Server-side adapters for Groq, Cloudflare Workers AI and Claude. Sends the masked text, asks for JSON
 // that matches the proposal schema, and turns the response into the app's
 // fixed shape (or a typed error). Request text is never logged.
 
@@ -15,7 +15,7 @@ type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 // Stays inside the route's 60-second limit, with one schema retry and no transport retries.
 const TIMEOUT_MS = 20_000;
-// All Groq attempts and waits together, below the browser's 55-second limit.
+// All Groq and Cloudflare attempts and waits together, below the browser's 55-second limit.
 const GROQ_BUDGET_MS = 48_000;
 // A longer wait than this is shown to the user instead.
 const MAX_QUIET_WAIT_MS = 6_000;
@@ -66,7 +66,17 @@ export async function callModel(maskedText: string, opts: CallOptions = {}): Pro
   // Prefer Groq when configured. An injected Claude client remains useful
   // for existing tests and explicit integrations.
   const key = process.env.GROQ_API_KEY?.trim();
-  if (!opts.client && key) return strip(await callGroq(key, maskedText, opts));
+  if (!opts.client && key) {
+    const deadline = Date.now() + GROQ_BUDGET_MS;
+    const result = await callGroq(key, maskedText, opts, deadline);
+    if (!result.ok && (result.busy || result.transient || result.code === "timeout") &&
+        !opts.model && opts.mode !== "baseline") {
+      const fallback = await callWorkersAI(maskedText, opts, deadline);
+      if (fallback?.ok) return strip(fallback);
+    }
+    // Preserve Groq's retry delay if the optional provider is also unavailable.
+    return strip(result);
+  }
   const client = opts.client ?? makeClient();
   if (!client) return NOT_CONFIGURED;
   const first = await callOnce(client, maskedText, opts);
@@ -75,7 +85,7 @@ export async function callModel(maskedText: string, opts: CallOptions = {}): Pro
   return strip(await callOnce(client, maskedText, opts));
 }
 
-type Attempt = ModelResult & { schemaFailure?: boolean; busy?: boolean };
+type Attempt = ModelResult & { schemaFailure?: boolean; busy?: boolean; transient?: boolean };
 
 function strip(r: Attempt): ModelResult {
   if (r.ok) return r;
@@ -157,10 +167,9 @@ function groqModels(opts: CallOptions): string[] {
 }
 
 // Main model, then the backup if the main one is full, then one short wait.
-async function callGroq(key: string, maskedText: string, opts: CallOptions): Promise<Attempt> {
-  const deadline = Date.now() + GROQ_BUDGET_MS;
+async function callGroq(key: string, maskedText: string, opts: CallOptions, deadline: number): Promise<Attempt> {
   const call = (model: string) =>
-    callGroqOnce(key, maskedText, opts, model, Math.min(TIMEOUT_MS, Math.max(1_000, deadline - Date.now())));
+    callGroqOnce(key, maskedText, opts, model, Math.min(TIMEOUT_MS, Math.max(1, deadline - Date.now())));
 
   let soonest: { model: string; result: Attempt; seconds: number } | null = null;
   for (const model of groqModels(opts)) {
@@ -169,7 +178,10 @@ async function callGroq(key: string, maskedText: string, opts: CallOptions): Pro
     if (result.ok) return result;
     // The backup is a bonus: if it fails for its own reasons, report that the main model is full.
     if (!result.busy) {
-      if (soonest) break;
+      if (soonest) {
+        if (result.transient || result.code === "timeout") break;
+        return { ...soonest.result, busy: false };
+      }
       return result;
     }
     const seconds = result.retryAfterSeconds ?? Infinity;
@@ -181,7 +193,44 @@ async function callGroq(key: string, maskedText: string, opts: CallOptions): Pro
   if (wait > MAX_QUIET_WAIT_MS || Date.now() + wait >= deadline) return soonest.result;
   await new Promise((resolve) => setTimeout(resolve, wait));
   const last = await call(soonest.model);
-  return last.ok || last.busy ? last : soonest.result;
+  if (last.ok || last.busy) return last;
+  return last.transient || last.code === "timeout" ? soonest.result : { ...soonest.result, busy: false };
+}
+
+// One optional, bounded attempt. Never follow redirects with a bearer token.
+async function callWorkersAI(maskedText: string, opts: CallOptions, deadline: number): Promise<Attempt | null> {
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const token = process.env.CLOUDFLARE_AI_TOKEN?.trim();
+  const remaining = deadline - Date.now();
+  if (!account || !/^[a-f0-9]{32}$/i.test(account) || !token || remaining < 1000) return null;
+
+  const model = "@cf/openai/gpt-oss-20b";
+  const system = briefReadyPrompt({ isThread: !!opts.isThread, clientToken: opts.clientToken ?? null });
+  try {
+    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, remaining)),
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: system }, { role: "user", content: userMessage(maskedText) }],
+        temperature: 0,
+        max_tokens: 8192,
+        stream: false,
+        response_format: { type: "json_schema", json_schema: { name: "briefready", strict: true, schema: MODEL_OUTPUT_JSON_SCHEMA } },
+      }),
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const choice = data?.choices?.[0];
+    if (choice?.finish_reason !== "stop" || choice.message?.refusal || typeof choice.message?.content !== "string") return null;
+    return parseOutput(choice.message.content, model, data.usage);
+  } catch {
+    // Transport and JSON errors may contain private data.
+    return null;
+  }
 }
 
 // Use Groq's strict structured output endpoint. The same schema and parser
@@ -218,7 +267,7 @@ async function callGroqOnce(key: string, maskedText: string, opts: CallOptions, 
       if (response.status === 408 || response.status === 504) return { ok: false, code: "timeout", message: "The AI took too long to answer. Try again or check locally.", retryAfterSeconds: null };
       // Groq sometimes answers 400 when its own output breaks the schema. The
       // same request usually works the second time, so it gets the one retry.
-      return { ok: false, code: "provider_error", message: "Groq returned an error (" + response.status + "). Try again or check locally.", retryAfterSeconds: null, schemaFailure: response.status === 400 };
+      return { ok: false, transient: response.status >= 500, code: "provider_error", message: "Groq returned an error (" + response.status + "). Try again or check locally.", retryAfterSeconds: null, schemaFailure: response.status === 400 };
     }
     const data = await response.json() as { model?: string; usage?: unknown; choices?: Array<{ finish_reason?: string; message?: { content?: unknown; refusal?: unknown } }> };
     const choice = data?.choices?.[0];
@@ -230,7 +279,7 @@ async function callGroqOnce(key: string, maskedText: string, opts: CallOptions, 
   } catch (err) {
     if (signal.aborted) return { ok: false, code: "timeout", message: "The AI took too long to answer. Try again or check locally.", retryAfterSeconds: null };
     if (err instanceof SyntaxError) return { ...invalid(), schemaFailure: true };
-    return { ok: false, code: "provider_error", message: "Couldn't reach Groq. Try again shortly or check locally.", retryAfterSeconds: null };
+    return { ok: false, transient: true, code: "provider_error", message: "Couldn't reach Groq. Try again shortly or check locally.", retryAfterSeconds: null };
   }
 }
 
