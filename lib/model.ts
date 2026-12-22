@@ -236,7 +236,7 @@ async function callWorkersAI(maskedText: string, opts: CallOptions, deadline: nu
 
 // Use Groq's strict structured output endpoint. The same schema and parser
 // are shared with Claude; no request, credential or provider response is logged.
-async function callGroqOnce(key: string, maskedText: string, opts: CallOptions, model: string, timeoutMs: number): Promise<Attempt> {
+export async function callGroqOnce(key: string, maskedText: string, opts: CallOptions, model: string, timeoutMs: number): Promise<Attempt> {
   const system = opts.mode === "baseline" ? baselinePrompt()
     : briefReadyPrompt({ isThread: !!opts.isThread, clientToken: opts.clientToken ?? null });
   const signal = AbortSignal.timeout(timeoutMs);
