@@ -39,3 +39,14 @@ Report median seconds, completed counts and errors per mode, plus median paired 
 - Verify provider retention and billing ceiling. The route allows five requests per IP and twenty per instance per rolling minute. The published Vercel Firewall rule covers POST /api/analyze, keyed by IP, five per 60-second fixed window with a 429 response. Configuration checked on 22 December. Verify in staging using a mock provider and inspect firewall events across instances. A local 429 alone cannot demonstrate an edge rule.
 - Keep participant notes outside Git. Freeze a new consented set. Double-label ten development requests independently and log disagreements.
 - Match contributions to actual commits. Each person should trace a field from source to draft, demonstrate one failure and explain what remains uncertain.
+
+## 22 December retest of the combined branches
+
+Synthetic browser checks on a local production build, with no provider requests.
+
+- For the README request, the app and login stayed unclear. The quote check rejected 50,000 and accepted 49,999 against “under 50k”.
+- The client link opened with exactly the three selected lines. Approve, Change and Approve produced a three-item reply with a six-page change note. No reply was sent.
+- A simulated plain-text HTTP 429 with Retry-After set to 12 produced a local draft and a 12-second retry notice. This checks the UI, not the live firewall.
+- At 375 × 812, “मुझे एक वेबसाइट चाहिए, 5 पेज, बजट 20 हजार. photos hum bhej denge” showed four values in the compact summary. Results were 1,015 CSS pixels high, with no horizontal overflow. Other messages may be longer.
+
+The opinion audit uses local proposals. The mock AI tests deliberately supply overconfident proposals to exercise the checker. Neither is a live AI benchmark.
