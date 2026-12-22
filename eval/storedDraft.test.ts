@@ -27,3 +27,11 @@ it.each([bakery, bakery + " Need 5 pages.", bakery.replace("50k", "60k")])("keep
 it.each(["Hi, we are a gym. Need an app by 15 March. Budget 2 lakh.", "Need a website for my salon. Budget under 30k."])("starts clean for another project: %s", (next) => {
   expect(sameRequest(bakery, next)).toBe(false);
 });
+
+it.each([["Website 50k","Website 60k"],["Website","Websites"],["Websites","Website"]])(
+  "keeps a short draft after a single correction from %s to %s", (before, after) => {
+    expect(sameRequest(before, after)).toBe(true);
+  });
+it("does not assume two unrelated requests with no long words are identical", () => {
+  expect(sameRequest("ऐप","वेबसाइट")).toBe(false);
+});
