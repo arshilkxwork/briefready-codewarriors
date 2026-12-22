@@ -46,9 +46,11 @@ export const DIRECT_REQUEST_RE =
 
 export const ATTRIBUTED_PATTERNS: Trigger[] = [
   // Look for reported speech, regardless of the speaker's name or job.
-  // "I want" and "we really want" are direct requests.
+  // Skip request introductions and descriptive relative clauses. An
+  // organisation can request work on its own behalf ("our school wants").
+  // Third parties ("their school wants") still need confirmation.
   {
-    re: /(?<![\p{L}\p{M}])(?!(?:i|we|you|to|and|or|but|just|also|really|still|now|currently|already|only|definitely|would|do|don't|not|never|please|can|could|may|might|will|they'll)\b)[\p{L}\p{M}][\p{L}\p{M}'’-]*(?:[ \t]+(?:also|really|still|now|currently|already|only|definitely|would|just|strongly|recently|has|have)){0,3}[ \t]+(?:thinks?|thought|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|insists?|asked|believes?|requested|told)\b/iu,
+    re: /(?<![\p{L}\p{M}])(?!(?<=\b(?:my|our)\s)(?:school|company|business|organisation|organization|firm|studio|agency|college|university)\s+wants?\b)(?!as\s+(?:requested|suggested|mentioned)\b|(?:that|which)\s+feels?\b)(?!(?:i|we|you|to|and|or|but|just|also|really|still|now|currently|already|only|definitely|would|do|don't|not|never|please|can|could|may|might|will|they'll)\b)[\p{L}\p{M}][\p{L}\p{M}'’-]*(?:[ \t]+(?:also|really|still|now|currently|already|only|definitely|would|just|strongly|recently|has|have)){0,3}[ \t]+(?:thinks?|thought|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|insists?|asked|believes?|requested|told)\b/iu,
     label: "reported suggestion",
   },
   {
