@@ -33,12 +33,14 @@ const same = (got, want) => {
 };
 const shot = async (name, p = page) => { if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); };
 const button = (name, p = page) => p.getByRole("button", { name, exact: true });
+const ready = (p) => p.waitForFunction(() => Object.keys(document.querySelector("#request") ?? {}).some((k) => k.startsWith("__reactProps")));
 const fresh = async (p = page) => {
-  await p.goto(base);
+  // The app saves a restored draft again, so clear it from a page that isn't running the app.
+  await p.goto(`${base}/not-a-page`);
   await p.evaluate(() => sessionStorage.clear());
-  await p.reload();
+  await p.goto(base);
   // A click before React has taken over the page does nothing.
-  await p.waitForFunction(() => Object.keys(document.querySelector("#request") ?? {}).some((k) => k.startsWith("__reactProps")));
+  await ready(p);
 };
 // What the page shows, e.g. "confirmed website; unclear app".
 const shown = async (p = page) => (await p.locator("li[id^=item-]").evaluateAll((rows) => rows.map((r) => {
@@ -70,6 +72,18 @@ await check("Masking preview hides the whole address and keeps the login", async
   await locally(`${N}Need 5 login block. Shop in sector 5, noida.`);
   await button("Show masking preview").click();
   return same(await page.locator(".masked-text").innerText(), `${N}Need 5 login block. Shop in [ADDRESS_1].`);
+});
+await check("Reload keeps the draft, and Clear removes it for good", async () => {
+  const before = await locally(`${N}Blog bhi chahiye.`);
+  await page.reload();
+  await page.locator(".results").waitFor();
+  same(await shown(), before);
+  await button("Clear").click();
+  await page.reload();
+  await ready(page);
+  await page.waitForTimeout(500);
+  same(await page.locator("#request").inputValue(), "");
+  return same(`${await page.locator(".results").count()} results`, "0 results");
 });
 await check("Empty message", async () => {
   await fresh();
