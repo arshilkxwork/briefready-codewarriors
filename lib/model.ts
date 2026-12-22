@@ -4,7 +4,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { AnalyzeErrorCode } from "./contracts";
-import { MODEL_OUTPUT_JSON_SCHEMA, ModelOutputSchema, ProposalSchema, type ModelOutput } from "./schema";
+import { retrySeconds } from "./http";
+import { MAX_PROPOSALS, MODEL_OUTPUT_JSON_SCHEMA, ModelOutputSchema, ProposalSchema, type ModelOutput } from "./schema";
 import { baselinePrompt, briefReadyPrompt, userMessage } from "./prompt";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
@@ -260,8 +261,7 @@ async function callGroqOnce(key: string, maskedText: string, opts: CallOptions, 
         return { ...NOT_CONFIGURED, message: "The Groq key on this server isn't accepted. Choose Check locally." };
       }
       if (response.status === 429) {
-        const header = response.headers.get("retry-after");
-        const wait = header && Number.isFinite(Number(header)) ? Math.max(1, Math.ceil(Number(header))) : null;
+        const wait = retrySeconds(response.headers.get("retry-after"));
         return { ok: false, code: "rate_limited", message: "Groq is rate limited. Try again shortly or check locally.", retryAfterSeconds: wait, busy: true };
       }
       if (response.status === 408 || response.status === 504) return { ok: false, code: "timeout", message: "The AI took too long to answer. Try again or check locally.", retryAfterSeconds: null };
@@ -290,8 +290,7 @@ function fromError(err: unknown): Attempt {
     console.error(`claude error ${err.status ?? "-"}: type=${err.type ?? "?"}`);
   }
   if (err instanceof Anthropic.RateLimitError) {
-    const header = err.headers?.get("retry-after");
-    const seconds = header && Number.isFinite(Number(header)) ? Math.ceil(Number(header)) : null;
+    const seconds = retrySeconds(err.headers?.get("retry-after"));
     return {
       ok: false,
       code: "rate_limited",
@@ -358,7 +357,7 @@ export function salvage(raw: unknown): { items: ModelOutput["items"]; rejected: 
     }
   }
   const list = (data as { items?: unknown })?.items;
-  if (!Array.isArray(list) || list.length > 60) return null;
+  if (!Array.isArray(list) || list.length > MAX_PROPOSALS) return null;
   // Nothing usable at all counts as a failure (and gets the one retry), not as an empty answer.
   if (list.length > 0 && !list.some((entry) => ProposalSchema.safeParse(entry).success)) return null;
   const items: ModelOutput["items"] = [];

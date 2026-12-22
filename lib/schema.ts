@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { FIELDS, QUALIFIERS } from "./contracts";
 
+export const MAX_PROPOSALS = 40;
+
 // What the model is allowed to return. Everything is required and objects
 // allow no extra keys; an empty array stands in for "none".
 export const ProposalSchema = z
@@ -20,7 +22,7 @@ export const ProposalSchema = z
 
 export const ModelOutputSchema = z
   .object({
-    items: z.array(ProposalSchema).max(40),
+    items: z.array(ProposalSchema).max(MAX_PROPOSALS),
   })
   .strict();
 
@@ -28,7 +30,8 @@ export type Proposal = z.infer<typeof ProposalSchema>;
 export type ModelOutput = z.infer<typeof ModelOutputSchema>;
 
 // The same shape as a JSON Schema for the Claude API's structured outputs.
-// Kept by hand so it stays inside the strict-mode subset.
+// Size keywords are outside some providers' strict subset. Communicate
+// the bounds as descriptions and enforce them locally with Zod.
 export const MODEL_OUTPUT_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -36,6 +39,7 @@ export const MODEL_OUTPUT_JSON_SCHEMA = {
   properties: {
     items: {
       type: "array",
+      description: "At most " + MAX_PROPOSALS + " proposals.",
       items: {
         type: "object",
         additionalProperties: false,
@@ -51,24 +55,25 @@ export const MODEL_OUTPUT_JSON_SCHEMA = {
         ],
         properties: {
           field: { type: "string", enum: [...FIELDS] },
-          value: { type: "string" },
-          quote: { type: "string" },
+          value: { type: "string", description: "At most 200 characters." },
+          quote: { type: "string", description: "At most 600 characters." },
           qualifier: { type: "string", enum: [...QUALIFIERS] },
           polarity: { type: "string", enum: ["include", "exclude"] },
           proposedStatus: { type: "string", enum: ["Confirmed", "Unclear"] },
           supersedes: {
             type: "array",
+            description: "At most 5 replacements.",
             items: {
               type: "object",
               additionalProperties: false,
               required: ["value", "quote"],
               properties: {
-                value: { type: "string" },
-                quote: { type: "string" },
+                value: { type: "string", description: "At most 200 characters." },
+                quote: { type: "string", description: "At most 600 characters." },
               },
             },
           },
-          note: { type: "string" },
+          note: { type: "string", description: "At most 300 characters." },
         },
       },
     },
