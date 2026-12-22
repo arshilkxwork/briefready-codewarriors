@@ -43,7 +43,7 @@ English covered 11/12 and Hinglish 9/10. The missed items were a QR code and a W
 | Additional challenges | 10 | 9/22 | 0/15 | 15/15 |
 | Reused fresh cases | 10 | 9/26 | 0/22 | 22/22 |
 
-All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. There are zero real requests, no independent blind set, no measured labeller agreement and no live provider or single-prompt scores yet.
+All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. After the first release we wrote more synthetic messages with negated limits, price ranges and facts about other businesses. The first release confirmed several of them wrongly, such as “should not have more than 6 pages” read as over 6. Those cases are now in [phrasing tests](eval/phrasing.test.ts). They sit outside the scores above. There are zero real requests, no independent blind set, no measured labeller agreement and no live provider or single-prompt scores yet.
 
 - **Status rules** match predictions one-to-one by field and normalized value. Wrong polarity or a lost qualifier counts as a false confirmation. Over-flagging counts missing or downgraded gold commitments. Coverage counts correct commitments.
 - **Threads** detected 5/5 labelled conflicts across 13 chats, with 0 false confirmations among 11 checked commitments. A delayed approval can name a specific feature or platform. Try “Yes, add a blog” after “Add a blog and newsletter?” Only the blog is approved. Ambiguous replies need review.
@@ -63,7 +63,7 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 
 | Mode | Proposal source | What to expect |
 |---|---|---|
-| Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms only. Unfamiliar wording can be missed. |
+| Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms only. Unfamiliar wording can be missed. Sentences with no match are listed under the request. |
 | Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Two 20-second attempts at most for a schema error. Failed calls show no confirmations. |
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
@@ -72,7 +72,7 @@ The Round 2 report documents the earlier Claude implementation. The app now also
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 179 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and all 221 tests work without an API key.
 
 ~~~sh
 npm ci

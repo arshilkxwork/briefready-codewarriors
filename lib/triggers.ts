@@ -1,9 +1,10 @@
 // Trigger word lists (English and Hinglish). Each entry carries the label that
 // appears in the "Why?" text, so a reason always names the words that fired.
 
-export type Trigger = { re: RegExp; label: string };
+export type Trigger = { re: RegExp; label: string; before?: boolean };
 
 export const TENTATIVE_PATTERNS: Trigger[] = [
+  { re: /\b(?:don['’]?t|do\s+not)\s+(?:touch|change|break)\b/i, label: "don't touch" },
   { re: /\bmaybe\b/i, label: "maybe" },
   { re: /\bmay\s+be\b/i, label: "may be" },
   { re: /\bmight\b/i, label: "might" },
@@ -95,24 +96,86 @@ export const APPROXIMATE_PATTERNS: Trigger[] = [
   { re: /~\s*\d/, label: "~" },
   { re: /\bor\s+so\b/i, label: "or so" },
   { re: /\d\s*-?ish\b/i, label: "-ish" },
+  { re: /\bbetween\s+\D{0,4}\d[^.!?]{0,20}?\band\s+\D{0,4}\d/i, label: "between" },
   { re: /\bmore\s+or\s+less\b/i, label: "more or less" },
   { re: /\blagbhag\b/i, label: "lagbhag" },
   { re: /\bkareeb\b/i, label: "kareeb" },
   { re: /\btakreeban\b/i, label: "takreeban" },
-  { re: /\d\s*(?:-|–|to)\s*\d/i, label: "a range" },
+  { re: /(?<!\d{4}|\d-\d\d)(?<=\d\s*(?:k|lakh|lac|crore|thousand|haz+a+r)?)\s*(?:-|–|—|\bto\b|\bse\b)\s*(?:[₹$£€]|Rs\.?|INR)?\s*\d/i, label: "a range" },
 ];
 
+// Words that rule something out when they come BEFORE it ("no login").
 export const EXCLUSION_PATTERNS: Trigger[] = [
-  { re: /\bno\b(?!\s+(?:problem|issues?|worries|later|more|less|doubt|objection)\b)/i, label: "no" },
+  { re: /\bno\b(?!\s+(?:problem|issues?|worries|later|more|less|fewer|doubt|objection)\b)/i, label: "no" },
   { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement)\b/i, label: "do not include" },
   { re: /\bwithout\b/i, label: "without" },
-  { re: /\b(?:don'?t|do\s+not|doesn'?t|won'?t)\s+(?:want|need|require)\b/i, label: "don't need" },
-  { re: /\bnot\s+(?:needed|required|necessary|wanted)\b/i, label: "not needed" },
-  { re: /\bskip\b/i, label: "skip" },
+  // "not asking for", "aren't looking for", "don't really want", but not "don't forget to include".
+  { re: /(?:\b(?:not|never|dont|doesnt|wont)|n['’]t)\s+(?!forget|hesitate|miss)(?:[a-z]+\s+){0,2}?(?:ask(?:ed|ing)?\s+for|looking\s+for|interested\s+in|planning|want(?:ing)?|need(?:ing)?|requir(?:e|ing)|includ(?:e|ing))\b/i, label: "not wanted" },
+  { re: /(?<!\b(?:why|if|or)\s)\bnot\s+$/i, label: "not", before: true },
+  { re: /\bnot\s+an?\b(?!\s+(?:problem|issue|big)\b)/i, label: "not a" },
+  { re: /\b(?:must|should)(?:\s+not|n['’]t)\s+have\b(?!\s+(?:more|less|fewer|over|under)\b)/i, label: "must not have" },
+  { re: /\b(?:skip|avoid|leave\s+out|get\s+rid\s+of)\b/i, label: "skip" },
+  { re: /\b(?:remove|drop)\s+(?:the|our|that|this)\b/i, label: "remove" },
   { re: /\bexclud(?:e|ing)\b/i, label: "exclude" },
+];
+
+// Words that rule something out when they come AFTER it ("login nahi chahiye").
+export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
+  { re: /(?:\bnot|n['’]t)\s+(?:[a-z]+\s+)?(?:needed|required|necessary|wanted)\b/i, label: "not needed" },
+  { re: /\bdon['’]?t\s+(?:want|need)\s*[.!]?$/i, label: "don't need" },
+  { re: /^\s*[:–-]\s*no\b/i, label: "no" },
+  { re: /^\s+(?:is|are|seems|looks)\s+(?:too|very)\s+(?:expensive|costly|slow|complicated)\b/i, label: "too expensive" },
+  { re: /^\s+(?:ke\s+)?bina\b/i, label: "ke bina" },
+  { re: /^\s+abhi\s+nah(?:i|in|ee)\b/i, label: "abhi nahi" },
   { re: /\bnah(?:i|in|ee)\s+(?:chahiye|chaiye|hona|chahte|chahta|chahti)\b/i, label: "nahi chahiye" },
   { re: /\b(?:zarurat|zaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
   { re: /\bmat\s+(?:dalo|daalo|karo|rakho|banao)\b/i, label: "mat karo" },
+];
+
+// Finds the words that rule an item out, looking on the correct side of it.
+export function exclusionAround(pre: string, quote: string, post: string): { label: string; text: string } | null {
+  // "Remove the newsletter from the site" rules out the newsletter, not the site.
+  const near = pre.split(/(?<!interested)\s(?:from|on|in)\s(?=(?:the|our|my|this|that)\s)/i).pop() ?? "";
+  for (const [list, text] of [
+    [EXCLUSION_PATTERNS, near + quote],
+    [EXCLUSION_AFTER_PATTERNS, quote + post],
+    [EXCLUSION_AFTER_PATTERNS, post],
+  ] as const) {
+    for (const t of list) {
+      const m = t.re.exec(t.before ? near : text);
+      if (m) return { label: t.label, text: m[0].trim() };
+    }
+  }
+  return null;
+}
+
+// "No login, blog or payments": the words between "no" and a later list entry.
+const LIST_ENTRY = String.raw`(?:(?!(?:need|want|add|include|just|only|please|build|make|but|with)\b)[\w-]+)(?: (?!(?:need|want|add|include|just|only|please|build|make|but|with)\b)[\w-]+){0,2}`;
+const EXCLUDED_LIST_RE = new RegExp(
+  String.raw`\b(?:no|without|(?:don['’]?t|do not) (?:want|need)) ${LIST_ENTRY}(?:, ?${LIST_ENTRY})*, ?(?:(?:and|or) )?(?:an? )?$`, "i");
+
+// textBefore: the sentence up to the item. Only its end matters.
+export function followsExcludedList(textBefore: string): boolean {
+  return EXCLUDED_LIST_RE.test(textBefore.slice(-120));
+}
+
+// A fact about the past, an existing product or another business, not this job.
+export const BACKGROUND_PATTERNS: Trigger[] = [
+  { re: /\bcompet(?:itor|ition)(?:['’]?s|s['’])?\b/i, label: "competitor" },
+  { re: /\b(?:old|previous|existing|current|last|earlier)\s+(?:web)?(?:site|app|page|version|agency|developer|designer|budget|project|logo)\s+(?:had|has|have|was|were|is|cost|used|came)\b/i, label: "the existing one" },
+  { re: /\b(?:friend|neighbou?r|cousin|brother|sister|uncle|aunt)['’]?s\s+(?:[a-z]+\s+){1,3}(?:has|have|had|uses)\b/i, label: "someone else's business" },
+  { re: /\bother\s+(?:shops?|stores?|compan(?:y|ies)|business(?:es)?|brands?|sites?|websites?|apps?)\s+(?:has|have|use|uses)\b/i, label: "other businesses" },
+  { re: /\bused\s+to\s+(?:have|be|cost|run|use)\b/i, label: "used to" },
+  { re: /\balready\s+(?:have|has|had|got|paid|own|built|made)\b/i, label: "already have" },
+  { re: /\bpehle\s+(?:se|tha|thi|wal[aie])\b/i, label: "pehle se" },
+];
+
+// Someone else's price ("we were quoted 80k by another agency").
+export const OTHER_PRICE_PATTERNS: Trigger[] = [
+  { re: /\b(?:quoted|charged|charging|charges)\b/i, label: "quoted" },
+  { re: /\b(?:another|other|previous|last)\s+(?:agency|agencies|developer|freelancer|studio|company|vendor|designer)\b/i, label: "another agency" },
+  { re: /\b(?:last\s+(?:time|year)|previously)\b/i, label: "last time" },
+  { re: /\b(?:spent|paid)\b/i, label: "already paid" },
 ];
 
 // Explicit correction markers. Only these let a later value replace an earlier one.
@@ -120,6 +183,7 @@ export const CORRECTION_PATTERNS: Trigger[] = [
   { re: /\bactually\b/i, label: "actually" },
   { re: /\bmake\s+it\b/i, label: "make it" },
   { re: /\bchange(?:d)?\s+(?:it\s+|that\s+)?to\b/i, label: "change to" },
+  { re: /\bnow\s+(?:it['’]?s|it\s+is)\b/i, label: "now it is" },
   { re: /\binstead\b/i, label: "instead" },
   { re: /\bscratch\s+that\b/i, label: "scratch that" },
   { re: /\bcorrection\b/i, label: "correction" },

@@ -10,14 +10,17 @@ import { findAcceptance, messageAt, speakerRole, type ParsedThread, type ThreadM
 import {
   APPROXIMATE_PATTERNS,
   ATTRIBUTED_PATTERNS,
+  BACKGROUND_PATTERNS,
   CONCRETE_DATE_RE,
   CORRECTION_PATTERNS,
   DIRECT_REQUEST_RE,
-  EXCLUSION_PATTERNS,
   INJECTION_PATTERNS,
+  OTHER_PRICE_PATTERNS,
   QUESTION_PATTERNS,
   TENTATIVE_PATTERNS,
   VAGUE_PATTERNS,
+  exclusionAround,
+  followsExcludedList,
   hasDigit,
   type Trigger,
 } from "./triggers";
@@ -34,6 +37,16 @@ export type CheckResult = {
   dropped: DroppedProposal[];
   requestType: "project" | "no-clear-deliverable";
 };
+
+// "Redesign our existing website" is the job itself, not background.
+const REWORK_RE = /\b(?:re-?(?:design|build|do|make|vamp|write|fresh)|update|upgrade|improve|fix|replace|convert|migrate)\b/i;
+
+// "At most 50k" for "under 50k" has the right direction but the wrong edge.
+// The client's own word settles it, so code corrects the edge.
+const UPPER = ["at_most", "below"];
+const LOWER = ["at_least", "above"];
+const sameDirection = (a: string, b: string) =>
+  (UPPER.includes(a) && UPPER.includes(b)) || (LOWER.includes(a) && LOWER.includes(b));
 
 const SINGLE_VALUE_FIELDS: Field[] = ["pages", "deadline", "budget"];
 
@@ -63,13 +76,13 @@ const NUMBER_WORDS: Record<string, number> = {
 export function numbersIn(text: string): number[] {
   const out: number[] = [];
   const t = text.toLowerCase();
-  for (const m of t.matchAll(/(\d+(?:[.,]\d+)*)\s*(k|thousand|lakh|lac|l|cr|crore)?\b/g)) {
+  for (const m of t.matchAll(/(\d+(?:[.,]\d+)*)\s*(k|thousand|haz+a+r|lakh|lac|l|cr|crore)?\b/g)) {
     const raw = m[1];
     const n = Number(raw.replace(/,(?=\d{2,3}\b)/g, "").replace(/,/g, ""));
     if (!Number.isFinite(n)) continue;
     out.push(n);
     const unit = m[2];
-    if (unit === "k" || unit === "thousand") out.push(n * 1000);
+    if (unit === "k" || unit === "thousand" || unit?.startsWith("haz")) out.push(n * 1000);
     if (unit === "lakh" || unit === "lac" || unit === "l") out.push(n * 100000);
     if (unit === "cr" || unit === "crore") out.push(n * 10000000);
   }
@@ -343,6 +356,24 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       if (reference) lower("scope-reference", q(reference[0]) + " names a reference but leaves the features open");
     }
 
+    // Facts about an existing product, a competitor or someone else's price.
+    if (item.polarity === "include" && !REWORK_RE.test(context)) {
+      const background = match(BACKGROUND_PATTERNS, context)
+        ?? (p.field === "budget" ? match(OTHER_PRICE_PATTERNS, context) : null);
+      if (background) lower("background", `${q(background.text)} describes something else, not what this job needs`);
+    }
+
+    // "2000 each" is a rate, not the budget.
+    const rate = p.field === "budget" ? /^\s*(?:each|per\s+\w+|\/\s*\w+|a\s+(?:month|page|day)|monthly)\b/i.exec(clause.post) : null;
+    if (rate) lower("rate", `${q(rate[0])} makes this a rate, not a total`);
+
+    // "before 10 Jan" is not "10 Jan": keep the word with the date.
+    const dateWord = p.field === "deadline"
+      ? /\b(before|after)\s+$/i.exec(clause.pre) ?? /^(before|after)\b/i.exec(quote) : null;
+    if (dateWord && !/\b(?:before|after)\b/i.test(value)) {
+      item.value = `${dateWord[1].toLowerCase()} ${value}`;
+    }
+
     // Vague wording.
     if (p.field === "deadline" && !hasDigit(value) && !CONCRETE_DATE_RE.test(value)) {
       const vague = match(VAGUE_PATTERNS, value) ?? match(VAGUE_PATTERNS, quote);
@@ -366,7 +397,17 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     // contact form" doesn't make the contact form look excluded.
     const nearPre = clause.pre.split(/\s(?:and|aur|or|plus|also|&)\s/i).pop() ?? "";
     const exclusionText = nearPre + quote + clause.post;
-    const exclusion = match(EXCLUSION_PATTERNS, exclusionText);
+    const numeric = ["pages", "budget", "deadline"].includes(p.field) || hasDigit(value);
+    const evidence = numeric && vNums.length === 1
+      ? precisionContext(nearPre, quote, clause.post, vNums[0])
+      : exclusionText;
+    const limit = numeric ? limitIn(evidence) : null;
+    // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
+    const exclusion = limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
+    const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
+    if (item.polarity === "include" && !exclusion && followsExcludedList(before)) {
+      lower("excluded-list", "it follows a list of things the client doesn't want");
+    }
     if (item.polarity === "include" && exclusion) {
       lower("polarity", `says ${q(exclusion.text)}, but was proposed as wanted`);
     } else if (item.polarity === "exclude" && !exclusion) {
@@ -376,14 +417,13 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     }
 
     // Precision: keep "about 5" approximate.
-    const numeric = ["pages", "budget", "deadline"].includes(p.field) || hasDigit(value);
-    const evidence = numeric && vNums.length === 1
-      ? precisionContext(nearPre, quote, clause.post, vNums[0])
-      : exclusionText;
     const approx = numeric ? match(APPROXIMATE_PATTERNS, evidence) : null;
-    const limit = numeric ? limitIn(evidence) : null;
+    // "At least 4 but no more than 7": one item can't hold both limits.
+    const second = limit && /^\s*(?:pages?\s*)?(?:but|and)\s+(?:(?:no|not)\s+(?:more|less)\s+than|at\s+(?:most|least)|max|under)\s+\S*\d/i
+      .exec(original.slice(range.end, bounds.end));
+    if (second) lower("mixed-limit", `${q(second[0])} adds a second limit`);
     if (limit && item.status === "Confirmed") {
-      if (approx || (limitIn(value) && limitIn(value)?.kind !== limit.kind) || (item.qualifier !== "none" && item.qualifier !== limit.kind)) {
+      if (approx || (limitIn(value) && limitIn(value)?.kind !== limit.kind) || !(item.qualifier === "none" || item.qualifier === limit.kind || sameDirection(item.qualifier, limit.kind))) {
         lower("mixed-limit", "Check the exact limit in " + q(evidence));
       } else {
         if (item.qualifier !== limit.kind) item.rulesApplied.push("limit");
@@ -569,6 +609,12 @@ function mergeDuplicates(list: Working[]): Working[] {
     }
     const a = twin.item;
     const b = w.item;
+    // "A competitor has a blog. We want a blog." The client's own request counts.
+    const [aBack, bBack] = [a, b].map((x) => x.rulesApplied.includes("background"));
+    if (aBack !== bBack) {
+      if (aBack) out[out.indexOf(twin)] = w;
+      continue;
+    }
     const status = minStatus(a.status, b.status);
     if (status !== a.status) {
       a.status = status;
@@ -591,7 +637,7 @@ function resolveConflicts(list: Working[]): Working[] {
   let out = [...list];
   for (const field of SINGLE_VALUE_FIELDS) {
     const group = out
-      .filter((w) => w.item.field === field && w.item.polarity === "include")
+      .filter((w) => w.item.field === field && w.item.polarity === "include" && !w.item.rulesApplied.includes("background"))
       .sort((a, b) => a.order - b.order);
     const values = new Set(group.map((w) => normalizeValue(field, w.item.value) + (w.item.qualifier in limitLabels ? w.item.qualifier : "")));
     if (group.length < 2 || values.size < 2) continue;

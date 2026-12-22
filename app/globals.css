@@ -424,6 +424,20 @@ textarea:focus {
   line-height: 1.75;
 }
 
+.unread {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.unread ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
 .hl {
   border-radius: 3px;
   padding: 0.08em 0.1em;

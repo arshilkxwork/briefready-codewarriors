@@ -20,7 +20,7 @@ For each item return:
 - field: one of deliverable (what is being built: "website", "landing page", "app for my gym"), feature (a function: "contact form", "blog", "login"), pages (a page count), deadline, contentOwner (who provides text/images/logo), definitionOfDone (what counts as finished), budget, platform (WordPress, Shopify, React...), style (look-and-feel words: "modern", "simple", "clean").
 - value: short and normalized. Pages: just the number ("5"; a range as "4-5"). Budget: the amount as written ("20k", "₹15,000"). Otherwise a few words taken from the text.
 - quote: the SHORTEST exact span of the request that supports the item, copied character for character (same spelling, case and punctuation, including any [PERSON_1]-style tokens). Never paraphrase. Never quote more than one sentence.
-- qualifier: none | at_most (max, within, se zyada nahi) | below (under, less than) | at_least (minimum, kam se kam) | above (more than) | approximate ("about 5", "around", "lagbhag", a range) | excluded ("no login") | tentative ("maybe", "shayad", "later", "if needed") | question (an open option question: "Could we use WordPress?") | attributed (someone else's opinion: "my partner thinks") | conflict (two values disagree).
+- qualifier: none | at_most (max, within, "not more than", "shouldn't cross", se zyada nahi, ke andar) | below (under, less than) | at_least (minimum, kam se kam) | above (more than) | approximate ("about 5", "around", "lagbhag", a range) | excluded ("no login") | tentative ("maybe", "shayad", "later", "if needed") | question (an open option question: "Could we use WordPress?") | attributed (someone else's opinion: "my partner thinks") | conflict (two values disagree).
 - polarity: include, or exclude for things the client does NOT want ("no login", "without blog", "login nahi chahiye"). An exclusion still uses one of the fields above: "No login" is field "feature", value "login", polarity "exclude". "polarity" and "exclusion" are never fields.
 - proposedStatus:
   - Confirmed: the client clearly commits to it. Keep precision: "about 5 pages" is Confirmed with qualifier approximate. "No login" is Confirmed with polarity exclude. A direct request phrased as a question ("Could you build a website for my bakery?") still confirms the deliverable. "Can you add a contact form?" requests a feature. Include bound words in the quote. Comparisons like "app like Swiggy" leave scope Unclear. "Zaroor" ("Contact form zaroor") is a clear commitment.
@@ -33,6 +33,8 @@ Be complete. Before answering, check that you listed:
 - every thing being built, every feature, every page count, every platform, and every exclusion.
 - everything that is only tentative, doubted ("not sure about that"), asked about, or suggested by someone else ("my cousin suggested online ordering"). These are the most important items to list: propose them as Unclear, never leave them out.
 - for contentOwner, a value that says who provides what, e.g. "client provides the logo".
+
+Facts about a competitor, an old or existing product, or another agency's price are not requirements: propose them as Unclear.
 
 Do not invent items that are not in the text: if the request never mentions a budget, list no budget item. Do not merge two requirements into one item, and give each item its own short quote. If the text is not a project request at all (e.g. "hi bro"), return {"items": []}.
 
