@@ -19,6 +19,6 @@ it("runs the masked baseline on demand without returning a checked draft", async
     body:JSON.stringify({text:"Priya here. Need a website under 50k",mode:"baseline"}),
   }));
   expect(response.headers.get("cache-control")).toBe("no-store");
-  expect(await response.json()).toEqual({model:"test",lines:["Budget · Confirmed · 50k"]});
+  expect(await response.json()).toEqual({model:"test",lines:["Budget · Confirmed · 50k"],invented:[]});
   expect(callModel).toHaveBeenCalledWith(expect.not.stringContaining("Priya"),expect.objectContaining({mode:"baseline"}));
 });

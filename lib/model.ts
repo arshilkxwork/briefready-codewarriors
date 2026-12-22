@@ -58,7 +58,7 @@ function makeClient(): MessagesClient | null {
 const NOT_CONFIGURED: Extract<ModelResult, { ok: false }> = {
   ok: false,
   code: "not_configured",
-  message: "Live analysis isn't set up on this server yet, so no AI result is available. Choose Check locally to review this request.",
+  message: "Live analysis isn't set up on this server yet, so no AI result is available.",
   retryAfterSeconds: null,
 };
 
@@ -258,7 +258,7 @@ async function callGroqOnce(key: string, maskedText: string, opts: CallOptions, 
     });
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
-        return { ...NOT_CONFIGURED, message: "The Groq key on this server isn't accepted. Choose Check locally." };
+        return { ...NOT_CONFIGURED, message: "The Groq key on this server isn't accepted, so no AI result is available." };
       }
       if (response.status === 429) {
         const wait = retrySeconds(response.headers.get("retry-after"));
@@ -312,7 +312,7 @@ function fromError(err: unknown): Attempt {
     return {
       ok: false,
       code: "not_configured",
-      message: "The AI key on this server isn't accepted, so no AI result is available. Choose Check locally to review this request.",
+      message: "The AI key on this server isn't accepted, so no AI result is available.",
       retryAfterSeconds: null,
     };
   }

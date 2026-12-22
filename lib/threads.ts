@@ -22,12 +22,17 @@ export type ParsedThread = {
   speakers: string[];
 };
 
-// Optional WhatsApp export prefix: "[12/01/24, 10:30 am] " or "12/01/24, 10:30 - "
-const WHATSAPP_PREFIX =
-  String.raw`(?:\[?\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?\]?\s*(?:-\s*)?)?`;
-const LINE_RE = new RegExp(
-  String.raw`^\s*` + WHATSAPP_PREFIX + String.raw`([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F .'_-]{0,29}?)\s*:\s+(\S.*)$`,
-);
+// WhatsApp adds a time to each copied message. The order depends on the phone:
+// "[12/01/24, 10:30:12 PM] ", "[10:30 pm, 12/01/2024] ", "[12/01, 10:30 pm] ", "12/01/24, 10:30 - ".
+const DAY = String.raw`\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?`;
+const CLOCK = String.raw`\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:[APap]\.?[Mm]\.?)?`;
+const STAMP = String.raw`\[?(?:${DAY},?\s+${CLOCK}|${CLOCK},?\s+${DAY})(?:\]\s*|\s*-\s+)`;
+// Invisible direction marks sit in front of some names and times.
+const MARKS = String.raw`[\s\u200e\u200f\u202a-\u202e]*`;
+const STAMP_RE = new RegExp("^" + MARKS + STAMP);
+// After a time, the name can also be an unsaved number or contain an emoji.
+const STAMPED_RE = new RegExp("^" + MARKS + STAMP + MARKS + String.raw`(?:~\s*)?([^:\n]{1,40}?)\s*:\s+(\S.*)$`);
+const LINE_RE = /^\s*([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F .'_-]{0,29}?)\s*:\s+(\S.*)$/;
 
 // Labels that look like "Name:" but are really headings in a single request.
 const NOT_NAMES = new Set(
@@ -51,6 +56,9 @@ export function parseThread(text: string): ParsedThread {
   const messages: ThreadMessage[] = [];
   let offset = 0;
   let firstContentLineMatched: boolean | null = null;
+  let stamped = false;
+  // "Messages are end-to-end encrypted" and "Priya added you" belong to nobody.
+  let afterNotice = false;
 
   for (const rawLine of text.split("\n")) {
     const lineStart = offset;
@@ -58,14 +66,21 @@ export function parseThread(text: string): ParsedThread {
     const line = rawLine.replace(/\r$/, "");
     if (line.trim() === "") continue;
 
-    const m = LINE_RE.exec(line);
-    const name = m?.[1]?.trim();
-    const isSpeakerLine = !!m && !!name && !NOT_NAMES.has(name.toLowerCase());
+    const hasStamp = STAMP_RE.test(line);
+    const m = hasStamp ? STAMPED_RE.exec(line) : LINE_RE.exec(line);
+    const name = m?.[1]?.replace(/[\u200e\u200f\u202a-\u202e]/g, "").trim();
+    if (hasStamp && !m) {
+      afterNotice = true;
+      continue;
+    }
+    stamped ||= hasStamp;
+    const isSpeakerLine = !!m && !!name && (hasStamp || !NOT_NAMES.has(name.toLowerCase()));
     if (firstContentLineMatched === null) firstContentLineMatched = isSpeakerLine;
 
     if (isSpeakerLine && m && name) {
       const body = m[2];
       const bodyStart = lineStart + line.lastIndexOf(body);
+      afterNotice = false;
       messages.push({
         index: messages.length,
         name,
@@ -74,7 +89,7 @@ export function parseThread(text: string): ParsedThread {
         lineStart,
         text: body,
       });
-    } else if (messages.length > 0) {
+    } else if (messages.length > 0 && !afterNotice) {
       // A continuation line belongs to the previous message.
       const prev = messages[messages.length - 1];
       prev.end = lineStart + line.length;
@@ -82,7 +97,7 @@ export function parseThread(text: string): ParsedThread {
     }
   }
 
-  const isThread = messages.length >= 2 && firstContentLineMatched === true;
+  const isThread = messages.length >= (stamped ? 1 : 2) && firstContentLineMatched === true;
   const speakers: string[] = [];
   if (isThread) {
     for (const msg of messages) if (!speakers.includes(msg.name)) speakers.push(msg.name);

@@ -7,6 +7,11 @@ import CopyButton from "./CopyButton";
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
+// Half an emoji makes encodeURIComponent throw.
+function whatsAppLink(text: string) {
+  return "https://wa.me/?text=" + encodeURIComponent(text.replace(/\p{Cs}/gu, ""));
+}
+
 export default function QuestionsPanel({
   questions,
   onChosenChange,
@@ -101,8 +106,7 @@ export default function QuestionsPanel({
             <CopyButton variant="primary" label="Copy for WhatsApp" getText={() => formatWhatsApp(chosen)} />
             <a
               className="btn btn-secondary"
-              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}
-              href={`https://wa.me/?text=${encodeURIComponent(formatWhatsApp(chosen))}`}
+              href={whatsAppLink(formatWhatsApp(chosen))}
               target="_blank"
               rel="noreferrer"
             >

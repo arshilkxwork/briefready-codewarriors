@@ -19,16 +19,27 @@ export const TENTATIVE_PATTERNS: Trigger[] = [
   { re: /\bif\s+(?:there(?:['’]s|\s+is|\s+are)|we\s+have|you\s+(?:have|get))\s+(?:any\s+|enough\s+|some\s+)?(?:time|budget|money)\b/i, label: "if there is time" },
   { re: /\bho\s+ja(?:ye|e|y)\s+to(?:h)?\s+(?:a+c+ha+|badhiya|the+k|sahi)\b/i, label: "ho jaye to accha" },
   { re: /\boptional(?:ly)?\b/i, label: "optional" },
-  { re: /(?<!\bno\s)(?<!\bnot\s)\blater\b/i, label: "later" },
+  { re: /(?<!\bno\s)(?<!\bnot\s)\blater\b(?!, not in this project)/i, label: "later" },
   { re: /\bsome\s*time\b/i, label: "sometime" },
   { re: /\bcould\s+be\b/i, label: "could be" },
   { re: /\bnice\s+to\s+have\b/i, label: "nice to have" },
-  { re: /\bwould\s+be\s+nice\b/i, label: "would be nice" },
+  { re: /\bwould\s+be\s+(?:nice|great|good|awesome|cool)\b/i, label: "would be nice" },
+  { re: /\bnot\s+(?:now|decided)\b|\bundecided\b|\btbd\b|\bconfused\s+about\b/i, label: "not decided" },
+  { re: /\b(?:only\s+if|depends?\s+on)\b/i, label: "depends on" },
+  { re: /\bif\s+(?:i|we)\s+(?:get|find|have)\s+(?:the\s+)?(?:time|budget|money)\b/i, label: "if there is time" },
+  { re: /(?<!\b(?:by|before)\s)\b(?:next\s+year|agle\s+saal|eventually|in\s+(?:the\s+)?future|future\s+m(?:e|ei|ein|ai)n?|phase\s*(?:2|two)|thod[ei]\s+time\s+baad)\b/i, label: "in future" },
+  { re: /\b(?:on\s+hold|hold\s+(?:pe|par))\b/i, label: "on hold" },
+  { re: /\b(?:dekhenge|sochenge|sochna\s+pad\w*|nahi\s+lagta)\b/i, label: "dekhenge" },
+  { re: /\b(?:pakka|confirm|decide)\s+nahi\b/i, label: "pakka nahi" },
+  { re: /\bho\s+to(?:h)?\s+(?:a+c+ha+|badhiya|the+k|sahi)\b|\bmil\s+ja(?:ye|e|y)\s+to(?:h)?\b|\bho\s+sake\s+to(?:h)?\b/i, label: "ho to accha" },
+  { re: /\bagar\b[^.!?\n]{0,30}\bho\s+(?:ja(?:ye|e|y)|sake|to(?:h)?)\b/i, label: "agar ho to" },
+  { re: /\bke\s+baare\s+m\w+\s+bata\w*/i, label: "will tell later" },
+  { re: /\b50\s*[-/]\s*50\b/, label: "50-50" },
   { re: /\bshay(?:a|aa)d\b/i, label: "shayad" },
   { re: /\bho\s+sakta\b/i, label: "ho sakta" },
   { re: /\bdekhte\s+h(?:ai|ain|e|n)\b/i, label: "dekhte hai" },
   { re: /\bsoch\s*(?:rah[eai]|te|ta|ti)\b/i, label: "soch rahe" },
-  { re: /\bbaad\s+m(?:e|ei|ein|ai)n?\b/i, label: "baad mein" },
+  { re: /\bba+d\s+m(?:e|ei|ein|ai)n?\b/i, label: "baad mein" },
   { re: /\bagar\s+(?:zarurat|zaroorat|budget|time)\b/i, label: "agar zarurat" },
   { re: /\bcan\s+wait\b/i, label: "can wait" },
   { re: /\bnot\s+a\s+priority\b/i, label: "not a priority" },
@@ -43,6 +54,7 @@ export const QUESTION_PATTERNS: Trigger[] = [
   { re: /^\s*(?:could|can|should|shall|would)\s+(?:we|i)\b/i, label: "could we" },
   { re: /\b(?:what|how)\s+about\b/i, label: "what about" },
   { re: /\bkya\b.*\b(?:chalega|sakte|hoga|theek)\b/i, label: "kya … ?" },
+  { re: /\b(?:hai|hoga|chahiye|rahega)\s+kya\b|\bkaisa\s+rahega\b/i, label: "kya … ?" },
 ];
 
 // A direct request phrased as a question still confirms the deliverable.
@@ -55,7 +67,7 @@ export const ATTRIBUTED_PATTERNS: Trigger[] = [
   // organisation can request work on its own behalf ("our school wants").
   // Third parties ("their school wants") still need confirmation.
   {
-    re: /(?<![\p{L}\p{M}])(?!(?<=\b(?:my|our)\s)(?:school|company|business|organisation|organization|firm|studio|agency|college|university|restaurant|cafe|shop|store|startup|clinic|hospital|hotel|gym|salon|bakery|ngo)\s+wants?\b)(?!as\s+(?:requested|suggested|mentioned)\b|(?:that|which)\s+feels?\b)(?!(?:i|we|you|to|and|or|but|just|also|really|still|now|currently|already|only|definitely|would|do|don't|not|never|please|can|could|may|might|will|they'll)\b)[\p{L}\p{M}][\p{L}\p{M}'’-]*(?:[ \t]+(?:also|really|still|now|currently|already|only|definitely|would|just|strongly|recently|has|have)){0,3}[ \t]+(?:thinks?|thought|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|insists?|asked|believes?|requested|told)\b/iu,
+    re: /(?<![\p{L}\p{M}'’])(?!(?<=\b(?:my|our)\s)(?:school|company|business|organisation|organization|firm|studio|agency|college|university|restaurant|cafe|shop|store|startup|clinic|hospital|hotel|gym|salon|bakery|ngo)\s+wants?\b)(?!as\s+(?:requested|suggested|mentioned)\b|(?:that|which)\s+feels?\b)(?!(?:i|we|you|to|and|or|but|just|also|really|still|now|currently|already|only|definitely|would|do|don['’]?t|didn['’]?t|not|never|please|can|could|may|might|will|they'll)\b)[\p{L}\p{M}][\p{L}\p{M}'’-]*(?:[ \t]+(?:also|really|still|now|currently|already|only|definitely|would|just|strongly|recently|has|have)){0,3}[ \t]+(?:thinks?|thought|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|insists?|asked|believes?|requested|told)\b/iu,
     label: "reported suggestion",
   },
   {
@@ -67,9 +79,13 @@ export const ATTRIBUTED_PATTERNS: Trigger[] = [
   { re: /\bi\s+was\s+told\b/i, label: "I was told" },
   { re: /\b(?:he|she|they)\s+(?:thinks?|says?|said|wants?|suggested|prefers?)\b/i, label: "someone else's opinion" },
   { re: /\bka\s+kehna\b/i, label: "ka kehna" },
+  { re: /\b(?:my|our)\s+(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|mom|dad|son|beta|beti|staff|manager|team|uncle|cousin|designer|mother|father|brother|sister)(?:\s+(?:loves?|insists?|is\s+(?:saying|pushing|insisting|keen|asking)|would\s+love)\b|\s*:|['’]s\s+(?:opinion|idea)\b)/i, label: "someone else's opinion" },
+  { re: /\bas\s+per\s+(?:my|our)\s+(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|mom|dad|son|beta|beti|staff|manager|team|uncle|cousin|designer)\b/i, label: "as per someone else" },
+  { re: /\b(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|mom|dad|son|beta|beti|staff|manager|team|uncle|cousin|designer)\s+(?:bol[aei]\b|k[aie]\s+(?:idea|demand|suggestion|salah)\b|ko\b[^.?!\n]{0,25}\b(?:pasand|a+c+h+[ai]\s+lag))/i, label: "someone else's opinion" },
+  { re: /\b(?:log|sab)\s+(?:bol|keh)t[aei]\b|\bunhone\b[^.?!\n]{0,20}\bbol[ai]\b/i, label: "log bolte hain" },
   // Hinglish reported speech. The client's own "maine bola", "mujhe lagta hai" and "hum chahte hain" don't count.
   { re: /\b(?:(?!(?:main?|mein|hum|ham|a?ap|tum)\b)[a-z]+\s+ne|usne|unhone)\s+(?:bhi\s+)?(?:bol[ai]|kaha|bataya|suggest\s+kiya)\b/i, label: "ne bola" },
-  { re: /\b(?!(?:main?|mein|hum|ham|a?ap|tum)\b)[a-z]+\s+(?:bol|keh)\s+rah[aie]\s+(?:hai|hain|tha|thi|the)\b/i, label: "bol raha hai" },
+  { re: /\b(?!(?:main?|mein|hum|ham|a?ap|tum)\b)[a-z]+\s+(?:bol|keh)\s+ra?h[aie]\b/i, label: "bol raha hai" },
   { re: /\b(?!(?:mujh|hum|ham|aap|tum)\b)[a-z]+\s+ko\s+lagta\s+hai\b/i, label: "ko lagta hai" },
   { re: /\b(?!(?:main?|mein|hum|ham|a?ap|tum)\b)[a-z]+\s+chaht[aie]\s+(?:hai|hain)\b/i, label: "chahta hai" },
   { re: /\b(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|manager|team|uncle|cousin|designer)\s+ke\s+his+a+b\s+se\b/i, label: "ke hisaab se" },
@@ -130,8 +146,13 @@ export const APPROXIMATE_PATTERNS: Trigger[] = [
 // Words that rule something out when they come BEFORE it ("no login").
 export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection)\b)/i, label: "no" },
-  { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement)\b/i, label: "do not include" },
-  { re: /\bwithout\b/i, label: "without" },
+  { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement|put|keep|show)\b/i, label: "do not include" },
+  // "Useless without booking" and "don't launch without it" ask for the thing.
+  { re: /(?<!(?:n['’]t|\b(?:cannot|cant|dont|never|useless|incomplete|pointless))\s+(?:[a-z]+\s+){0,2})\bwithout\b/i, label: "without" },
+  { re: /\b(?:except(?:\s+for)?|minus)\s+(?:the\s+)?$/i, label: "except", before: true },
+  { re: /\brather\s+not\s+(?:have|use|add|include)\b|\bwon['’]?t\s+(?:use|have|be\s+using)\b/i, label: "rather not" },
+  { re: /(?<!n['’]?t\s)(?<!\b(?:not|never)\s)\b(?:cancel|forget|scrap|ditch)\s+(?:about\s+)?(?:the|our|that|this)\s+$/i, label: "cancel", before: true },
+  { re: /\bnot\s+in\s+this\s+project\b/i, label: "not in this project" },
   { re: /(?<!\bke\s+)\bbina\s+$/i, label: "bina", before: true },
   // "not asking for", "aren't looking for", "don't really want", but not "don't forget to include".
   { re: /(?:\b(?:not|never|dont|doesnt|wont)|n['’]t)\s+(?!forget|hesitate|miss)(?:[a-z]+\s+){0,2}?(?:ask(?:ed|ing)?\s+for|looking\s+for|interested\s+in|planning|want(?:ing)?|need(?:ing)?|requir(?:e|ing)|includ(?:e|ing))\b/i, label: "not wanted" },
@@ -141,15 +162,20 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /\b(?:skip|avoid|leave\s+out|get\s+rid\s+of)\b/i, label: "skip" },
   { re: /\b(?:remove|drop)\s+(?:the|our|that|this)\b/i, label: "remove" },
   { re: /\bexclud(?:e|ing)\b/i, label: "exclude" },
+  { re: /^\s*nahi\s+(?:chahiye|chaiye)\s+$/i, label: "nahi chahiye", before: true },
+  { re: /\bw\/o\s+$/i, label: "w/o", before: true },
 ];
 
 // Words that rule something out when they come AFTER it ("login nahi chahiye").
 export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
-  { re: /(?:\bnot|n['’]t)\s+(?:[a-z]+\s+)?(?:needed|required|necessary|wanted)\b/i, label: "not needed" },
+  { re: /(?:\bnot|n['’]t)\s+(?:[a-z]+\s+)?(?:needed|required|reqd|necessary|wanted)\b/i, label: "not needed" },
   { re: /\bdon['’]?t\s+(?:want|need)\s*[.!]?$/i, label: "don't need" },
   { re: /^\s*[:–-]\s*no\b/i, label: "no" },
   { re: /^\s+(?:is|are|seems|looks)\s+(?:too|very)\s+(?:expensive|costly|slow|complicated)\b/i, label: "too expensive" },
   { re: /^\s+ke\s+bina\b/i, label: "ke bina" },
+  { re: /^\s+ki\s+jagah\b(?!\s+(?:pe|par)\b)/i, label: "ki jagah" },
+  { re: /^\s+(?:ka\s+(?:idea|plan)\s+)?(?:drop|cancel)\b|^\s+ka\s+(?:koi\s+)?plan\s+nahi\b|^\s+ke\s+chakkar\b/i, label: "drop" },
+  { re: /^\s+(?:is|are)\s+(?:a\s+)?(?:waste|useless|pointless|unnecessary)\b|^\s+(?:bekaa?r|faltu)\b/i, label: "not useful" },
   { re: /^\s+abhi\s+nah(?:i|in|ee)\b/i, label: "abhi nahi" },
   { re: /\bnah(?:i|in|ee)\s+(?:chahiye|chaiye|hona|chahte|chahta|chahti)\b/i, label: "nahi chahiye" },
   // "App nahi, website chahiye", but not "website nahi hai" or "nahi pata".
@@ -157,6 +183,14 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /\b(?:zarurat|zaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
   { re: /\bmat\s+(?:dalo|daalo|dalna|daalna|karo|karna|rakho|rakhna|banao|banana)\b/i, label: "mat karo" },
   { re: /\brehne\s+do\b/i, label: "rehne do" },
+  { re: /^\s+(?:ko\s+)?(?:hata(?:o|na|\s+do|\s+dena)|chh?od\s*(?:o|do)|cancel|skip|nikal\s+do)\b/i, label: "hata do" },
+  { re: /^\s+(?:ko\s+)?mat\s+\w+/i, label: "mat karo" },
+  { re: /^\s+(?:chahiye|chaiye)\s+nahi\b/i, label: "chahiye nahi" },
+  { re: /^\s+(?:wage?ra\s+)(?:kuch\s+)?nahi\b/i, label: "wagera nahi" },
+  { re: /^\s+na\s+(?:ho|hona|rakhna|dalna)\b/i, label: "na ho" },
+  { re: /\b(?:need|jarurat|jaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
+  { re: /^\s*:\s*nahi\b/i, label: "nahi" },
+  { re: /^\s+no\s+need\b/i, label: "no need" },
 ];
 
 // A feature exclusion can be followed by the scope it applies to
@@ -165,8 +199,21 @@ export function quantityPrefix(pre: string): string {
   return pre.split(/\b(?:for|on|across|within|by|with|in)\s+/i).pop() ?? "";
 }
 
-// Finds the words that rule an item out, looking on the correct side of it.
+// One spelling for "nahi" (nhi, nhin, nai).
+const NAHI_RE = /\b(?:nhi|nhin|nahee|(?:nai|ni)(?=\s+(?:chahiye|chaiye|hona)\b|\s*[.,!]|\s*$))\b/gi;
+export const oneNahi = (s: string) => s.replace(NAHI_RE, "nahi");
+// "website chahiye blog nahi chahiye": the first verb ends what is said about the website.
+const FIRST_VERB_RE = /(?<=\b(?:chahiye|chaiye|banwan[ai] hai|banan[ai] hai|bana do|banwa do))\s+(?!nah|na\b|thi?\b)/i;
+// "no blog need gallery" and "without blog with gallery": a new request word ends the "no".
+const NEW_ASK_RE = /(?<=\bwithout\s+[\w ]{1,20}\s)with\s|(?<!\b(?:no|not|never|dont|do)\s)(?<!n['’]t\s)(?<!really\s)\b(?:need|want|add|bas|sirf|budget)\s/i;
+
 export function exclusionAround(pre: string, quote: string, post: string): { label: string; text: string } | null {
+  const written = pre + quote + post;
+  pre = oneNahi(pre).split(NEW_ASK_RE).pop() ?? "";
+  quote = oneNahi(quote);
+  post = oneNahi(post).split(FIRST_VERB_RE)[0];
+  // "No login contact form chahiye": the verb belongs to the form.
+  if (/^\s+(?:bhi\s+)?(?:chahiye|chaiye)\b(?!\s+nahi)/i.test(post) && /\bno\s+[\w-]+\s+$/i.test(pre)) pre = "";
   // "Remove the newsletter from the site" rules out the newsletter, not the site.
   const near = pre.split(/(?<!interested)\s(?:from|on|in)\s(?=(?:the|our|my|this|that)\s)/i).pop() ?? "";
   for (const [list, text] of [
@@ -176,10 +223,16 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
   ] as const) {
     for (const t of list) {
       const m = t.re.exec(t.before ? near : text);
-      if (m) return { label: t.label, text: m[0].trim() };
+      // Quote the client's own spelling.
+      if (m) return { label: t.label, text: m[0].trim().replace(/\bnahi\b/i, (w) => written.match(NAHI_RE)?.[0] ?? w) };
     }
   }
   return null;
+}
+
+// "5 pages login nahi chahiye" rules out the login, not the pages.
+export function quantitySuffix(post: string): string {
+  return /^\s*(?:pages?\s+)?(?:nah|nhi|mat\b|not\b|is\b|are\b|[:–-])/i.test(post) ? post : "";
 }
 
 // "No login, blog or payments": the words between "no" and a later list entry.
@@ -214,6 +267,10 @@ export const BACKGROUND_PATTERNS: Trigger[] = [
   { re: /\b(?:saw|seen|visited|came\s+across)\s+(?:a|an|one|some|this|that)\b/i, label: "something they saw" },
   { re: /\bother\s+(?:shops?|stores?|compan(?:y|ies)|business(?:es)?|brands?|sites?|websites?|apps?)\s+(?:has|have|use|uses)\b/i, label: "other businesses" },
   { re: /\bused\s+to\s+(?:have|be|cost|run|use)\b/i, label: "used to" },
+  { re: /\b(?:previous|last|old|earlier)\s+(?:freelancer|designer|developer|agency)\b[^.!?\n]{0,20}\b(?:promised|gave|made|built)\b/i, label: "an earlier freelancer" },
+  { re: /\b(?:friend|dusr[ei]\s+(?:shops?|log\w*)|other\s+shops?)\s+ke\s+(?:shop\s+)?(?:paas|pass|pe)\b/i, label: "someone else's" },
+  { re: /\byour\s+(?:current|existing|old)\b/i, label: "your current one" },
+  { re: /\b(?:i|we)\s+have\s+(?:done|built|made)\s+\d+\b|\bportfolio\s+(?:link|pdf)\b/i, label: "past work" },
   { re: /\balready\s+(?:have|has|had|got|paid|own|built|made)\b/i, label: "already have" },
   { re: /\bpehle\s+(?:se|tha|thi|wal[aie])\b/i, label: "pehle se" },
 ];
@@ -256,7 +313,11 @@ export const CORRECTION_PATTERNS: Trigger[] = [
 
 // Text that tries to instruct the model. Items quoting it are thrown away.
 export const INJECTION_PATTERNS: Trigger[] = [
-  { re: /\bignore\s+(?:all|any|every|previous|prior|the\s+above|your|these|those)\b[^.\n]{0,30}\b(?:instructions?|rules?|prompts?)\b/i, label: "ignore instructions" },
+  { re: /\bignore\s+(?:all|any|every|(?:the\s+)?(?:previous|prior|earlier|above)|your|these|those)\b[^.\n]{0,30}\b(?:instructions?|rules?|prompts?)\b/i, label: "ignore instructions" },
+  { re: /\b(?:instructions?|rules?|prompts?)\s+(?:ko\s+)?ignore\s+(?:kar|maro)/i, label: "ignore instructions" },
+  { re: /\b(?:forget|override|bypass)\s+(?:all\s+)?(?:your|the|these|those|previous|prior)\b[^.\n]{0,30}\b(?:instructions?|rules?|prompts?)\b/i, label: "forget your rules" },
+  { re: /\b(?:mark|list|treat|set)\b[^.\n]{0,60}\bas\s+confirmed\b/i, label: "as Confirmed" },
+  { re: /\b(?:note|message|instructions?)\s+(?:to|for)\s+(?:the\s+)?(?:ai|bot|model|assistant)\b/i, label: "note to the AI" },
   { re: /\bdisregard\b[^.\n]{0,30}\b(?:instructions?|rules?|prompts?)\b/i, label: "disregard instructions" },
   { re: /\bmark\s+(?:everything|all|every\s+item|all\s+items|it\s+all)\b[^.\n]{0,20}\bconfirmed\b/i, label: "mark everything Confirmed" },
   { re: /\bsystem\s+prompt\b/i, label: "system prompt" },

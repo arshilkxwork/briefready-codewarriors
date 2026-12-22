@@ -38,7 +38,7 @@ Facts about a competitor, an old or existing product, or another agency's price 
 
 Do not invent items that are not in the text: if the request never mentions a budget, list no budget item. Do not merge two requirements into one item, and give each item its own short quote. If the text is not a project request at all (e.g. "hi bro"), return {"items": []}.
 
-The request may end with the client's reply to our questions, as "Q:" and "A:" lines. The A: lines are the client's own answers: they can confirm or change items. For an item an answer settles, give ONE item and quote the answer text from its A: line (e.g. quote "No" with polarity exclude for "Q: Do you want online ordering included? A: No"), and do not also list the earlier unsettled version. An answer of "Not sure" confirms nothing.
+The request may end with the client's reply to our questions, as "Q:" and "A:" lines. The A: lines are the client's own answers: they can confirm or change items. For an item an answer settles, give ONE item and quote the answer text from its A: line (e.g. quote "No" with polarity exclude for "Q: Do you want online ordering included? A: No"), and do not also list the earlier unsettled version. An answer of "Not sure" confirms nothing. In a pasted "My scope review", an "Approve" line confirms its item; "Change" and "Not sure" leave it Unclear.
 
 Example. Request: "Build a modern website quickly"
 → deliverable "website" (quote "website", Confirmed); style "modern" (quote "modern", Unclear); deadline "quickly" (quote "quickly", Unclear).${thread}
@@ -51,5 +51,6 @@ export function baselinePrompt(): string {
 }
 
 export function userMessage(maskedText: string): string {
-  return `<request>\n${maskedText}\n</request>`;
+  // The client's text can't close the block it sits in.
+  return `<request>\n${maskedText.replace(/<\/?request>/gi, " ")}\n</request>`;
 }

@@ -1,7 +1,7 @@
 // Brief, checklist and question templates. The brief and checklist use
 // Confirmed items only; every other field reads exactly "To be confirmed".
 
-import { limitIn, limitLabels } from "./precision";
+import { limitIn, limitLabels, withLimit } from "./precision";
 import type { Field, Question, ReviewItem } from "./contracts";
 
 export const TBC = "To be confirmed";
@@ -36,8 +36,14 @@ export type BriefSection = { key: BriefSectionKey; label: string; value: string;
 const confirmed = (items: ReviewItem[], field: Field, polarity: "include" | "exclude" = "include") =>
   items.filter((i) => i.field === field && i.status === "Confirmed" && i.polarity === polarity);
 
+const PROVIDERS: Record<string, string> = {
+  "I will provide them": "Client", "You create them": "Freelancer", "Some of each": "Client and freelancer",
+};
+
 export function formatValue(item: ReviewItem): string {
   let v = item.value.trim();
+  // Our lettered answers are in the client's voice. The brief isn't.
+  if (item.field === "contentOwner" && PROVIDERS[v]) return PROVIDERS[v];
   if (item.field === "pages" && /^\d+(?:\s*[-–]\s*\d+)?$/.test(v)) {
     v = v === "1" ? "1 page" : `${v} pages`;
   }
@@ -45,7 +51,7 @@ export function formatValue(item: ReviewItem): string {
     v = `about ${v}`;
   }
   if (item.qualifier in limitLabels && !limitIn(v)) {
-    v = limitLabels[item.qualifier as keyof typeof limitLabels] + " " + v;
+    v = withLimit(item.field, item.qualifier as keyof typeof limitLabels, v);
   }
   return v;
 }
@@ -89,7 +95,7 @@ export function buildChecklist(items: ReviewItem[]): ChecklistLine[] {
         f === "contentOwner"
           ? `Content from: ${formatValue(i)}`
           : f === "deadline"
-            ? `Ready by: ${formatValue(i)}`
+            ? `Ready by: ${formatValue(i).replace(/^by\s+/i, "")}`
             : f === "definitionOfDone"
               ? `Done when: ${formatValue(i)}`
               : capitalize(formatValue(i));
@@ -133,6 +139,12 @@ function thingWord(items: ReviewItem[]): string {
   if (/\bapp\b/.test(d)) return "app";
   if (/\bstore|shop\b/.test(d)) return "store";
   return "site";
+}
+
+// "an app", "a website", but "2 logos" and "the site" stay as written.
+function withArticle(v: string): string {
+  if (!/^[a-z]/i.test(v) || /^(?:an?|the|my|our|your|some|\w+ (?:ka|ki|ke))\b/i.test(v) || /[^s]s$/i.test(v)) return v;
+  return (/^(?:[aeio]|u(?!ni|s[ei]))/i.test(v) ? "an " : "a ") + v;
 }
 
 function quotedVague(item: ReviewItem): string {
@@ -223,7 +235,7 @@ function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Questio
         options: withNotSure(["When it's live on my domain", "When I approve a final review", "After an agreed number of revisions"]),
       };
     case "deliverable":
-      return { ...base, text: `Do you want ${v} built in this project?`, options: withNotSure(["Yes", "No"]) };
+      return { ...base, text: `Do you want ${withArticle(v)} built in this project?`, options: withNotSure(["Yes", "No"]) };
   }
 }
 
@@ -303,12 +315,28 @@ export function formatOpenQuestions(questions: Question[]): string {
 
 const LETTERS = "abcdefghijklmnopqrstuvwxyz";
 
+// Questions whose only choice is "Not sure" need a typed answer.
+const TYPED_EXAMPLE: Partial<Record<Field, string>> = { pages: "5 pages", deadline: "20 Jan", budget: "40k" };
+
 export function replyHint(questions: Question[]): string {
   if (questions.length === 0) return "";
   const example = questions
     .slice(0, 2)
-    .map((q, n) => (q.field === "deadline" && q.options.length === 1 ? `${n + 1} 20 Jan` : `${n + 1}${n === 0 || q.options.length < 2 ? "a" : "b"}`));
+    .map((q, n) => (q.options.length === 1 && TYPED_EXAMPLE[q.field] ? `${n + 1} ${TYPED_EXAMPLE[q.field]}` : `${n + 1}${n === 0 || q.options.length < 2 ? "a" : "b"}`));
   return `Reply like: ${example.join(", ")}`;
+}
+
+const UNITS: [RegExp, Field][] = [
+  [/^\d*\s*pages?\b/i, "pages"],
+  [/^\d*\s*(?:weeks?|days?|months?|din|hafte)\b/i, "deadline"],
+  [/^\d*\s*(?:lakhs?|lacs?|thousand|haz+a+r|crore|rupees)\b|^\d+\s*k\b/i, "budget"],
+];
+// "2 weeks", "4-5 pages" and "1.5 lakh" are answers in words, not question numbers.
+function fitsCode(part: string, rest: string, question: Question): boolean {
+  const unit = UNITS.find(([re]) => re.test(rest));
+  if (!unit) return true;
+  if (!/^\d/.test(rest) || /^\d+\.\d/.test(part)) return false;
+  return !/^\d+-\d/.test(part) || unit[1] === question.field;
 }
 
 // Turns a coded reply ("1 20 Jan, 2a") into the questions and answers it
@@ -316,14 +344,15 @@ export function replyHint(questions: Question[]): string {
 // format are kept as the client wrote them.
 export function expandReply(reply: string, questions: Question[]): string {
   const raw = reply.trim();
-  if (!raw || questions.length === 0) return raw;
-  const parts = raw.split(/[;\n]+|,(?!(?:\d{2},)*\d{3}\b)/).map((p) => p.trim()).filter(Boolean);
+  // The client review page numbers its own lines. They don't answer our questions.
+  if (!raw || questions.length === 0 || raw.includes("My scope review")) return raw;
+  const parts = raw.split(/[;\n]+|,(?!(?:\d{2},)*\d{3}\b)|\s+(?=\d{1,2}\)\s*\S)|(?<=\b\d{1,2}[a-e])\s+(?=\d{1,2}[a-e]\b)/i).map((p) => p.trim()).filter(Boolean);
   const answered: string[] = [];
   const other: string[] = [];
   for (const part of parts) {
     const m = /^(\d{1,2})(?:[).:-]\s*|\s+|(?=[a-z]\)?$))(.+)$/i.exec(part);
     const q = m ? questions[Number(m[1]) - 1] : undefined;
-    if (!m || !q) {
+    if (!m || !q || !fitsCode(part, m[2], q)) {
       other.push(part);
       continue;
     }

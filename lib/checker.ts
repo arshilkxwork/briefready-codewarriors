@@ -3,7 +3,9 @@
 // an item away. It never raises a status.
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
-import { limitIn, limitLabels, precisionContext } from "./precision";
+import { limitIn, limitLabels, precisionContext, withLimit } from "./precision";
+import { describesSomethingElse } from "./aside";
+import { listRuling } from "./lists";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
 import { findAcceptance, messageAt, speakerRole, type ParsedThread, type ThreadMessage } from "./threads";
@@ -25,6 +27,7 @@ import {
   exclusionAround,
   followsExcludedList,
   quantityPrefix,
+  quantitySuffix,
   startsRequest,
   hasDigit,
   type Trigger,
@@ -53,6 +56,8 @@ const UPPER = ["at_most", "below"];
 const LOWER = ["at_least", "above"];
 const sameDirection = (a: string, b: string) =>
   (UPPER.includes(a) && UPPER.includes(b)) || (LOWER.includes(a) && LOWER.includes(b));
+
+const YES_RE = /\b(?:yes|yeah|yep|yup|ha+n|ji|sure|ok(?:ay)?|please|include|want|need|both|chahiye|chalega|the+k|(?:kar|bana|daal)\s+do|go\s+ahead|of\s+course|definitely)\b/i;
 
 const SINGLE_VALUE_FIELDS: Field[] = ["pages", "deadline", "budget"];
 
@@ -93,7 +98,7 @@ export function numbersIn(text: string): number[] {
     if (unit === "cr" || unit === "crore") out.push(n * 10000000);
   }
   for (const m of t.matchAll(/\b([a-z]+)\b/g)) {
-    if (m[1] in NUMBER_WORDS) out.push(NUMBER_WORDS[m[1]]);
+    if (Object.hasOwn(NUMBER_WORDS, m[1])) out.push(NUMBER_WORDS[m[1]]);
   }
   // "do pages" (Hinglish two) only counts next to a page word, since "do" is also a verb.
   if (/\bdo\s+(?:page|pages|screen|screens|section|sections)\b/.test(t)) out.push(2);
@@ -225,7 +230,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
           && (p.field !== "deliverable" || !match(ATTRIBUTED_PATTERNS, original)
             || (!match(ATTRIBUTED_PATTERNS, c.full) && ASKS_FOR_RE.test(c.full)));
     };
-    let located = locateInMasked(masked, p.quote, usedStarts, fits);
+    let located = p.at === undefined ? locateInMasked(masked, p.quote, usedStarts, fits) : { start: p.at, end: p.at + p.quote.length };
     if (!located) return drop("The quote isn't in the request.");
     let range = toOriginalRange(masked, located.start, located.end);
     if (!range) return drop("The quote couldn't be mapped back to the request.");
@@ -341,6 +346,12 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       if (qualifier) item.qualifier = qualifier;
     };
 
+    // "2 20 Jan" can land on "Do you want an app?" when a client miscounts.
+    if (answeredQuestion && ["deliverable", "feature", "platform"].includes(p.field) && p.polarity === "include"
+      && !valueInQuote(value, quote) && !YES_RE.test(quote)) {
+      lower("answer", `the answer ${q(quote)} doesn't say yes to this`);
+    }
+
     // Builder suggestions need the client's explicit "yes".
     let accepted: ThreadMessage | null = null;
     if (thread.isThread && speaker !== "client") {
@@ -416,7 +427,19 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
         item.quote = original.slice(item.sourceStart, item.sourceEnd);
         reasons.push("The client explicitly asks for a new one");
       } else if (background) lower("background", `${q(background.text)} describes something else, not what this job needs`);
+      const other = background ? null : describesSomethingElse(p.field, clause.pre, quote, clause.post, context,
+        proposals.some((o) => o.field === "deliverable" && normalizeValue("deliverable", o.value) !== normalizeValue("deliverable", p.value)));
+      if (other) lower("background", `${q(other.text)} ${other.reason}`);
     }
+    // "Blog can wait, right?" "Yes": the client agreed to wait.
+    if (accepted && msg && /\b(?:can\s+wait|later|hold\s+off|baad\s+m\w+)\b/i.test(context)) lower("tentative", "both sides agreed to leave this for later", "tentative");
+    // "2. Change · Pages · 5" in a pasted client review isn't an approval.
+    const verdict = /^\s*\d+\.\s*(Change|Not sure) · /.exec(line);
+    if (/^\s*\d+\.\s*Approve · /.test(line) && original.includes("My scope review")) {
+      item.rulesApplied.push("client-review");
+      reasons.push("the client approved this in their review");
+    }
+    if (verdict) lower("client-change", `the client answered ${q(verdict[1])}`);
 
     // "Maximum 40 products" shown as just "products" would lose the client's limit.
     const counted = p.field === "feature" && !hasDigit(value) && limitIn(quote)
@@ -476,14 +499,18 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       : exclusionText;
     const limit = numeric ? limitIn(evidence) : null;
     // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
-    const hindiNo = /नहीं/.exec(quote + clause.post.split(/[।,]/)[0]);
+    const hindiNo = limit ? null : /नहीं/.exec(quote + clause.post.split(/[।,]/)[0]);
     if (contrast?.excluded) {
       item.polarity = "exclude";
       item.rulesApplied.push("explicit-contrast");
       reasons.push("“nahi” rules out " + q(value));
     }
+    const ruling = p.field === "feature" || p.field === "platform" || (p.field === "deliverable" && /:\s|\n/.test(original.slice(bounds.start, range.start)))
+      ? listRuling(original.slice(bounds.start, bounds.end), range.start - bounds.start, range.end - bounds.start) : null;
     const list = item.polarity === "exclude" && followsExcludedList(original.slice(bounds.start, range.start));
-    const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, clause.post);
+    const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : ruling?.kind === "no" ? { text: ruling.text }
+      : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, numeric ? quantitySuffix(clause.post) : clause.post);
+    if (ruling?.kind === "later") lower("tentative", `listed under ${q(ruling.text)}`, "tentative");
     if (/शायद|बाद में/.test(context)) lower("tentative", "The client left this open", "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".
@@ -494,7 +521,13 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     if (item.polarity === "include" && exclusion) {
       lower("polarity", `says ${q(exclusion.text)}, but was proposed as wanted`);
     } else if (item.polarity === "exclude" && !exclusion) {
-      lower("polarity", "proposed as not wanted, but no word like “no” or “without” is there");
+      // "Maybe add login later" isn't a refusal. Ask about login, don't show "No login".
+      item.polarity = "include";
+      lower("polarity", "the client didn't clearly rule this out");
+    } else if (item.polarity === "exclude" && /^[^\n]{0,40}?[.!,]?\s*(?:please\s+)?add\s+(?:it|one|them)\b/i.test(original.slice(range.end, bounds.end))) {
+      // "Our site has no contact form. Please add it."
+      item.polarity = "include";
+      lower("polarity", "it says this is missing today, then asks to add it");
     } else if (item.polarity === "exclude" && exclusion && item.qualifier === "none") {
       item.qualifier = "excluded";
     }
@@ -512,8 +545,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
         if (item.qualifier !== limit.kind) item.rulesApplied.push("limit");
         item.qualifier = limit.kind;
         reasons.push(limitIn(value) ? "Keep the limit as written in " + q(value)
-          : q(limit.word) + " means " + limitLabels[limit.kind] + " " + value);
-        if (p.field === "budget" && limit.kind === "below") reasons.push("A quote at the ceiling would exceed the client’s budget");
+          : q(limit.word) + " means " + withLimit(p.field, limit.kind, value));
+        if (p.field === "budget" && limit.kind === "below") reasons.push(`a price of exactly ${value.replace(/^(?:under|below|less than)\s+/i, "")} would be over it`);
       }
     } else if (!limit && item.qualifier in limitLabels) {
       lower("unsupported-limit", "The proposed limit has no supporting words");
@@ -622,6 +655,17 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     !replaced.some(h => h.sourceStart === item.sourceStart && h.sourceEnd === item.sourceEnd &&
       h.value.toLowerCase() === item.value.toLowerCase())));
   items = resolveConflicts(items);
+  // "Website with blog. Actually no blog.": both can't stand. The later words count only if they are the refusal.
+  for (const a of items) for (const b of items) {
+    if (a === b || a.order > b.order || a.item.field !== b.item.field || a.item.polarity === b.item.polarity) continue;
+    if (["pages", "budget", "deadline"].includes(a.item.field)) continue;
+    if (normalizeValue(a.item.field, a.item.value) !== normalizeValue(b.item.field, b.item.value)) continue;
+    if (a.item.status !== "Confirmed" || b.item.status !== "Confirmed") continue;
+    const loser = b.item.polarity === "exclude" || b.hasCorrectionMarker ? a : null;
+    if (loser) { b.item.history.push({ value: a.item.value, quote: a.item.quote, sourceStart: a.item.sourceStart, sourceEnd: a.item.sourceEnd, reason: "superseded" }); a.item.status = "Unclear"; a.item.rulesApplied.push("replaced"); }
+    else for (const w of [a, b]) { w.item.status = "Unclear"; w.item.qualifier = "conflict"; w.item.reason = "Unclear: wanted in one place and ruled out in another"; }
+  }
+  items = items.filter((w) => !w.item.rulesApplied.includes("replaced"));
 
   // No clear deliverable: nothing may be Confirmed. A page count also counts
   // as a deliverable ("3 pages chahiye" is a request for a site with pages).
@@ -733,7 +777,9 @@ function mergeDuplicates(list: Working[]): Working[] {
   const out: Working[] = [];
   for (const w of list) {
     const key = (x: ReviewItem) => `${x.field}|${normalizeValue(x.field, x.value)}|${x.qualifier in limitLabels ? x.qualifier : ""}|${x.polarity}`;
-    const twin = out.find((o) => key(o.item) === key(w.item));
+    // "Change · Pages · at least 5" is about the same decision, whatever its limit.
+    const twin = out.find((o) => key(o.item) === key(w.item) || (w.item.rulesApplied.includes("client-change")
+      && o.item.field === w.item.field && normalizeValue(o.item.field, o.item.value) === normalizeValue(w.item.field, w.item.value)));
     if (!twin) {
       out.push(w);
       continue;
@@ -744,6 +790,16 @@ function mergeDuplicates(list: Working[]): Working[] {
     const [aBack, bBack] = [a, b].map((x) => x.rulesApplied.includes("background"));
     if (aBack !== bBack) {
       if (aBack) out[out.indexOf(twin)] = w;
+      continue;
+    }
+    // The client settled an open item on the review page.
+    const settled = [a, b].findIndex((x) => x.rulesApplied.includes("client-review") && x.status === "Confirmed");
+    // A later "Change" reopens it.
+    const reopened = [a, b].some((x) => x.rulesApplied.includes("client-change") && settled >= 0 && x.sourceStart > [a, b][settled].sourceStart);
+    if (settled >= 0 && !reopened && a.status !== b.status) {
+      const [now, before] = settled === 0 ? [twin, w] : [w, twin];
+      now.item.history.push({ value: before.item.value, quote: before.item.quote, sourceStart: before.item.sourceStart, sourceEnd: before.item.sourceEnd, reason: "superseded" });
+      out[out.indexOf(twin)] = now;
       continue;
     }
     // "Someone told me a website costs 1 lakh. I need a website." Same idea.
@@ -758,7 +814,7 @@ function mergeDuplicates(list: Working[]): Working[] {
     if (status !== a.status) {
       a.status = status;
       a.reason = b.reason;
-      a.qualifier = b.qualifier;
+      if (!b.rulesApplied.includes("client-change")) a.qualifier = b.qualifier;
     }
     a.proposedStatus = minStatus(a.proposedStatus, b.proposedStatus);
     if (a.qualifier === "none" && b.qualifier !== "none") a.qualifier = b.qualifier;

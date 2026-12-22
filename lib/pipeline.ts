@@ -67,6 +67,7 @@ export function buildAnalysis(
 // The token the model sees for the client in a thread, e.g. "[PERSON_1]".
 export function clientToken(prep: Prepared): string | null {
   if (!prep.clientName) return null;
-  const key = `PERSON:${prep.clientName.toLowerCase()}`;
-  return prep.masked.tokenFor[key] ?? prep.clientName;
+  // An unsaved contact is a phone number, so look past PERSON tokens.
+  const name = prep.clientName.toLowerCase();
+  return Object.entries(prep.masked.tokens).find(([, value]) => value.toLowerCase() === name)?.[0] ?? prep.clientName;
 }

@@ -5,7 +5,8 @@ import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
 import { limitIn } from "./precision";
-import { exclusionAround, followsExcludedList, quantityPrefix, startsRequest } from "./triggers";
+import { listRuling } from "./lists";
+import { exclusionAround, followsExcludedList, quantityPrefix, quantitySuffix, startsRequest } from "./triggers";
 import type { ReviewItem } from "./contracts";
 
 const fields: [Field, RegExp][] = [
@@ -25,7 +26,7 @@ const fields: [Field, RegExp][] = [
   // The closed choices in our own questions, once a lettered reply is expanded.
   ["contentOwner", /(?<=\bA:\s)(?:I will provide them|You create them|Some of each)\b/gi],
   ["definitionOfDone", /(?<=\bA:\s)(?:When it's live on my domain|When I approve a final review|After an agreed number of revisions)\b/gi],
-  ["definitionOfDone", /\b(?:done when|finished when|complete when) [^.!?\n]{1,120}/gi],
+  ["definitionOfDone", /\b(?:done when|finished when|complete when) [^.!?\n]{1,120}/giu],
 ];
 
 // "Five pages" is stored as 5, so it matches a later "5 pages".
@@ -36,6 +37,14 @@ const PAGE_WORDS: Record<string, string> = {
 
 export function localProposals(prep: Prepared) {
   const hits: { start: number; item: Proposal }[] = [];
+  // Our question named it and the client answered no.
+  const noAnswers = [...prep.masked.masked.matchAll(/^Q: ([^\n]+)\nA: (?:No\b|Later, not in this project)/gm)].map((m) => m[1].toLowerCase());
+  const refused = (field: Field, value: string) => ["deliverable", "feature", "platform"].includes(field)
+    && noAnswers.some((question) => question.includes(value.toLowerCase()));
+  const ruledOut = (field: Field, start: number, value: string) => {
+    const ruling = field === "feature" || field === "platform" ? listRuling(prep.masked.masked, start, start + value.length) : null;
+    return ruling?.kind === "no" && ruling.sure;
+  };
   for (const [field, re] of fields) {
     const text = prep.masked.masked;
     for (const m of text.matchAll(re)) {
@@ -49,7 +58,7 @@ export function localProposals(prep: Prepared) {
       const post = after.split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or)\s/i)[0];
       const numeric = ["pages", "budget", "deadline"].includes(field);
       const exclude = !(numeric && limitIn(before + m[0] + post)?.negated) &&
-        (/^\s*नहीं/.test(after) || exclusionAround(numeric ? quantityPrefix(before) : before, m[0], post) !== null || followsExcludedList(line, true) && !startsRequest(text.slice(m.index + m[0].length)));
+        (/^\s*नहीं/.test(after) || exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || ruledOut(field, m.index, m[0]) || followsExcludedList(line, true) && !startsRequest(text.slice(m.index + m[0].length)));
       const uncertain = /शायद|बाद में/.test(before) || !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before);

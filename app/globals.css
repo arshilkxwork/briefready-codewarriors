@@ -181,7 +181,12 @@ textarea:focus {
   color: var(--ink-soft);
 }
 
-.count.over {
+.intake-meta .count {
+  padding: 0;
+  font-weight: 400;
+}
+
+.intake-meta .count.over {
   color: #a3271c;
   font-weight: 700;
 }
@@ -230,6 +235,19 @@ textarea:focus {
   background: #33414f;
 }
 
+a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  text-decoration: none;
+}
+
 .btn-secondary {
   background: var(--paper);
 }
@@ -255,6 +273,7 @@ textarea:focus {
   text-underline-offset: 3px;
   color: var(--ink-soft);
   font-size: 0.875rem;
+  min-height: 24px;
 }
 
 .row-actions {
@@ -325,7 +344,7 @@ textarea:focus {
 .progress,
 .error-box,
 .no-deliverable {
-  margin-top: 28px;
+  margin-top: 18px;
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--radius-m);
@@ -369,7 +388,7 @@ textarea:focus {
 /* --------------------------------------------------------------- results */
 
 
-.quote-check { margin-bottom: 1rem; background: #eef9f4; overflow-wrap: anywhere; }
+.step.quote-check { margin-bottom: 1rem; background: #eef9f4; overflow-wrap: anywhere; }
 .quote-check input { padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; width: 10rem; max-width: 100%; }
 .quote-check .row-actions { margin-block: .6rem; }
 .quote-check p { margin: .3rem 0; }
@@ -394,6 +413,11 @@ textarea:focus {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
   gap: 28px;
   align-items: start;
+}
+
+/* Full height, so the panel inside can stay in view beside the brief. */
+.source-pane {
+  align-self: stretch;
 }
 
 .source-pane h2,
@@ -431,7 +455,7 @@ textarea:focus {
 }
 
 .unread {
-  margin-top: 14px;
+  margin: 14px 0;
   padding-top: 12px;
   border-top: 1px solid var(--line);
   font-size: 0.9rem;
@@ -906,6 +930,14 @@ textarea:focus {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
+}
+
+.checks-step summary::before {
+  content: "▸";
+}
+
+.checks-step[open] summary::before {
+  content: "▾";
 }
 
 .summary-title {

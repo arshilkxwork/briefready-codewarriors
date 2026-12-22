@@ -1,5 +1,9 @@
 .shared-review { max-width: 44rem; overflow-wrap: anywhere; }
 .shared-review fieldset { margin: 1.4rem 0; min-width: 0; }
-.shared-review legend { max-width: 100%; font-weight: 650; }
+.shared-review legend { float: left; width: 100%; max-width: 100%; margin-bottom: .6rem; font-weight: 650; }
+.shared-review legend + * { clear: both; }
+.shared-review .row-actions { gap: 6px 22px; margin-top: 0; }
+.shared-review textarea { display: block; width: 100%; margin-top: .4rem; }
 .shared-review label { cursor: pointer; padding: .4rem 0; }
 .shared-review pre { white-space: pre-wrap; font: inherit; }
+.shared-review h1 { margin: .5rem 0 .6rem; }
