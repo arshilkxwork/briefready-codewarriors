@@ -80,7 +80,7 @@ describe("dropping one feature and keeping the next", () => {
 describe("the AI gets the direction wrong", () => {
   const live = (text: string, polarity: "include" | "exclude") => {
     const p = (field: string, value: string, pol: string) => ({ field, value, quote: value, qualifier: "none", polarity: pol, proposedStatus: "Confirmed", supersedes: [], note: "" });
-    return marks(buildAnalysis(prepare(`Need a website. ${text}`), [p("feature", "blog", polarity)] as Proposal[], { kind: "live", model: "m" }).items);
+    return marks(buildAnalysis(prepare(`Need a website. ${text}`), [p("deliverable", "website", "include"), p("feature", "blog", polarity)] as Proposal[], { kind: "live", model: "m" }).items);
   };
   it.each(DROP)("never confirms the blog as wanted: blog %s", (words) => {
     expect(live(`Blog ${words}.`.replace("Blog", "blog"), "include")).not.toContain("+blog");

@@ -6,7 +6,7 @@ import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
 import { limitIn } from "./precision";
 import { listRuling } from "./lists";
-import { exclusionAround, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
+import { couldGoEitherWay, exclusionAround, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
 import type { ReviewItem } from "./contracts";
 
 const fields: [Field, RegExp][] = [
@@ -52,14 +52,15 @@ export function localProposals(prep: Prepared) {
       if (/^\s*Q:|answering our questions:/i.test(line) ||
           /answering our questions:/i.test(text.slice(m.index, m.index + 140).split("\n")[0])) continue;
       const before = line.split(/[.!?;,]|\b(?:and|aur|but|lekin)\b/i).pop() ?? "";
-      const after = text.slice(m.index + m[0].length, m.index + m[0].length + 28);
+      const after = text.slice(m.index + m[0].length, m.index + m[0].length + 40);
       if (field === "deliverable" && /^logo$/i.test(m[0]) &&
         (/^\s+(?:hum|main)\b/i.test(after) || /\b(?:supply|send|provide|handle) (?:the )?$/i.test(before))) continue;
       const post = after.split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or)\s/i)[0];
       const numeric = ["pages", "budget", "deadline"].includes(field);
-      const exclude = !(numeric && limitIn(before + m[0] + post)?.negated) &&
+      const eitherWay = !numeric && couldGoEitherWay(post);
+      const exclude = !eitherWay && !(numeric && limitIn(before + m[0] + post)?.negated) &&
         (/^\s*नहीं/.test(after) || exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || ruledOut(field, m.index, m[0]) || (field === "feature" || field === "platform") && surelyExcluded(line, text.slice(m.index + m[0].length)));
-      const uncertain = /शायद|बाद में/.test(before) || !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
+      const uncertain = eitherWay || /शायद|बाद में/.test(before) || !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before);
       hits.push({ start: m.index, item: {

@@ -24,6 +24,7 @@ import {
   START_DATE_RE,
   TENTATIVE_PATTERNS,
   VAGUE_PATTERNS,
+  couldGoEitherWay,
   exclusionAround,
   followsExcludedList,
   quantityPrefix,
@@ -512,7 +513,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     }
     const ruling = p.field === "feature" || p.field === "platform" || (p.field === "deliverable" && /:\s|\n/.test(original.slice(bounds.start, range.start)))
       ? listRuling(original.slice(bounds.start, bounds.end), range.start - bounds.start, range.end - bounds.start) : null;
-    const list = item.polarity === "exclude" && followsExcludedList(original.slice(bounds.start, range.start));
+    const list = item.polarity === "exclude" && followsExcludedList(original.slice(bounds.start, range.start))
+      && !requestAfterList(original.slice(bounds.start, range.start), original.slice(range.end, bounds.end));
     const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : ruling?.kind === "no" ? { text: ruling.text }
       : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, numeric ? quantitySuffix(clause.post) : clause.post);
     if (ruling?.kind === "later") lower("tentative", `listed under ${q(ruling.text)}`, "tentative");
@@ -523,7 +525,10 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       && !(numeric && quantityAfterList(before)) && !requestAfterList(before, original.slice(range.end, bounds.end))) {
       lower("excluded-list", "it follows a list of things the client doesn't want");
     }
-    if (item.polarity === "include" && exclusion) {
+    if (!numeric && couldGoEitherWay(clause.post)) {
+      item.polarity = "include";
+      lower("polarity", `${q(clause.post.trim())} can mean keep it or leave it out`);
+    } else if (item.polarity === "include" && exclusion) {
       lower("polarity", `says ${q(exclusion.text)}, but was proposed as wanted`);
     } else if (item.polarity === "exclude" && !exclusion) {
       // "Maybe add login later" isn't a refusal. Ask about login, don't show "No login".
