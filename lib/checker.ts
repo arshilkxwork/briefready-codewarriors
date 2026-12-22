@@ -193,6 +193,7 @@ type Working = {
   order: number;
   hasCorrectionMarker: Hit | null;
   context: string;
+  component?: string;
 };
 
 export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckResult {
@@ -378,6 +379,24 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     }
 
     if (!accepted) {
+      // A qualifier just after a comma still limits the preceding feature.
+      // Do not apply "without login except for staff" to the site itself.
+      const conditionContext = clause.pre + quote + original.slice(range.end, bounds.end)
+        .split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or|plus)\s/i)[0];
+      const exception = /\b(?:unless|until|except(?:\s+for)?)\s+[^.!?;,\n]{1,80}/i.exec(conditionContext)
+        ?? /^\s*,\s*((?:unless|until|except(?:\s+for)?)\s+[^.!?;,\n]{1,80})/i.exec(original.slice(range.end, bounds.end));
+      const timeBound = exception && /^until/i.test(exception[1] ?? exception[0]);
+      const subjectAt = conditionContext.toLowerCase().lastIndexOf(value.toLowerCase());
+      const namedException = exception && !exception[1] && /^except/i.test(exception[0]) && subjectAt > exception.index;
+      if (exception && (!timeBound || p.polarity === "exclude") && !namedException && !(p.field === "deliverable" && /\bwithout\b/i.test(context))) {
+        // Keep the exception visible in the linked quote and client question.
+        const start = exception[1] ? range.end : range.start - clause.pre.length + exception.index;
+        if (p.field === "feature" && start >= range.end) {
+          item.sourceEnd = start + exception[0].trimEnd().length;
+          item.quote = original.slice(item.sourceStart, item.sourceEnd);
+        }
+        lower("tentative", "Check the condition " + q((exception[1] ?? exception[0]).trim()), "tentative");
+      }
       const tentative = match(TENTATIVE_PATTERNS, context);
       if (tentative) lower("tentative", `${q(tentative.text)} (tentative)`, "tentative");
       const condition = tentative ? null
@@ -672,6 +691,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
   const replaced = working.filter(w => w.item.field === "deliverable" &&
     w.item.status === "Confirmed" && w.item.rulesApplied.includes("correction-verified"))
     .flatMap(w => w.item.history.filter(h => h.reason === "superseded"));
+  labelComponents(working, original);
   let items = mergeDuplicates(working.filter(({ item }) => item.field !== "deliverable" ||
     !replaced.some(h => h.sourceStart === item.sourceStart && h.sourceEnd === item.sourceEnd &&
       h.value.toLowerCase() === item.value.toLowerCase())));
@@ -796,12 +816,42 @@ function minStatus(a: Status, b: Status): Status {
   return RANK[a] <= RANK[b] ? a : b;
 }
 
+// Preserve the client's exact labels. Only a positive join between distinct
+// components can bypass conflict resolution. Never infer a project total.
+function labelComponents(rows: Working[], text: string) {
+  for (const field of ["pages", "budget"]) {
+    const parts = rows.filter(w => w.item.field === field && w.item.polarity === "include")
+      .sort((a, b) => a.order - b.order);
+    if (!parts.length || (field === "budget" && parts.length < 2) || parts.some(w => w.hasCorrectionMarker)) continue;
+    const labels = parts.map(({item}) => {
+      if (field === "pages") {
+        const match = /\b(public|private)\s+pages?$/i.exec(item.quote);
+        return match && {name: match[1].toLowerCase(), end: item.sourceEnd};
+      }
+      const match = /\s+for\s+(design|development|hosting|maintenance|content|marketing|testing)\b/i
+        .exec(text.slice(item.sourceStart, item.sourceEnd + 24));
+      if (!match || item.sourceStart + match.index > item.sourceEnd) return null;
+      const end = item.sourceStart + match.index + match[0].length;
+      return end < item.sourceEnd ? null : {name: match[1].toLowerCase(), end};
+    });
+    if (labels.some(l => !l) || new Set(labels.map(l => l?.name)).size !== parts.length) continue;
+    if (parts.some((w, i) => i > 0 && !/^\s*(?:and|plus|&|\+)\s*$/i.test(
+      text.slice(labels[i-1]!.end, w.item.sourceStart)))) continue;
+    parts.forEach((w, i) => {
+      const label = labels[i]!;
+      w.component = label.name;
+      w.item.sourceEnd = label.end;
+      w.item.quote = w.item.value = text.slice(w.item.sourceStart, label.end);
+    });
+  }
+}
+
 function mergeDuplicates(list: Working[]): Working[] {
   const out: Working[] = [];
   for (const w of list) {
     const key = (x: ReviewItem) => `${x.field}|${normalizeValue(x.field, x.value)}|${x.qualifier in limitLabels ? x.qualifier : ""}|${x.polarity}`;
     // "Change · Pages · at least 5" is about the same decision, whatever its limit.
-    const twin = out.find((o) => key(o.item) === key(w.item) || (w.item.rulesApplied.includes("client-change")
+    const twin = out.find((o) => (o.component === w.component && key(o.item) === key(w.item)) || (w.item.rulesApplied.includes("client-change")
       && o.item.field === w.item.field && normalizeValue(o.item.field, o.item.value) === normalizeValue(w.item.field, w.item.value)));
     if (!twin) {
       out.push(w);
@@ -865,7 +915,7 @@ function resolveConflicts(list: Working[]): Working[] {
       .filter((w) => w.item.field === field && w.item.polarity === "include" && !has(w, "background") && !has(w, "start-date"))
       .sort((a, b) => a.order - b.order);
     const values = new Set(group.map((w) => normalizeValue(field, w.item.value) + (w.item.qualifier in limitLabels ? w.item.qualifier : "")));
-    if (group.length < 2 || values.size < 2) continue;
+    if (group.length < 2 || values.size < 2 || group.every(w => w.component)) continue;
 
     const last = group[group.length - 1];
     const earlier = group.slice(0, -1);
