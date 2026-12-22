@@ -1,0 +1,5 @@
+.shared-review { max-width: 44rem; overflow-wrap: anywhere; }
+.shared-review fieldset { margin: 1.4rem 0; min-width: 0; }
+.shared-review legend { max-width: 100%; font-weight: 650; }
+.shared-review label { cursor: pointer; padding: .4rem 0; }
+.shared-review pre { white-space: pre-wrap; font: inherit; }

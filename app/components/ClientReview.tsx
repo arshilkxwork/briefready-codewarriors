@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { AnalyzeResponse } from "@/lib/contracts";
 import { FIELD_LABELS, formatValue, type EditableBrief, type EditableChecklist } from "@/lib/templates";
 import { proposalLines } from "@/lib/proposals";
+import { reviewPath } from "@/lib/share";
 import CopyButton from "./CopyButton";
 
 type Comparison = { model: string; lines: string[] };
@@ -59,11 +60,26 @@ export function ClientReview({ brief, checklist }: { brief: EditableBrief; check
   const [votes, setVotes] = useState<Record<string,string>>({});
   const lines = [...new Set([...brief.filter(s => !s.edited && s.itemIds.length).map(s => s.label + " · " + s.value),
     ...proposals.map(p => "Proposed · " + p)])];
+  const [selected,setSelected] = useState<string[]>([]);
+  const included = lines.filter(line=>selected.includes(line));
+  const path = reviewPath(included);
   return <div className="client-preview">
     <h3>You propose</h3>
     <p className="group-note">Edit a brief field or add a checklist line to suggest a decision. Only the client can approve it.</p>
     {proposals.length > 0 && <><ul>{proposals.map((p,i) => <li key={i}>{p}</li>)}</ul>
       <CopyButton label="Copy proposals" getText={() => "Proposed for your review\n" + proposals.join("\n")} /></>}
+    <details>
+      <summary>Create a client review link</summary>
+      <p>Choose what to share. Anyone with the link can read or change its contents. Leave out private details. Links can appear in browser history and cannot be revoked.</p>
+      {lines.map(line=><p key={line}><label><input type="checkbox" checked={selected.includes(line)}
+        onChange={e=>setSelected(e.target.checked ? [...selected,line] : selected.filter(l=>l!==line))}/> {line}</label></p>)}
+      {!lines.length && <p>Add a proposal first.</p>}
+      {path ? <div className="row-actions">
+        <a href={path} target="_blank" rel="noreferrer">Open client view</a>
+        <CopyButton key={path} label="Copy review link" getText={()=>window.location.origin + path}/>
+      </div> : included.length > 0 && <p>Shorten the selected items or share fewer at once.</p>}
+      <p>The client can copy their choices back into your chat. No identity verification or automatic updates.</p>
+    </details>
     <details>
       <summary>Preview client approval</summary>
       <p>Local simulation. Choices stay on this screen. No link is sent and the brief stays unchanged.</p>
