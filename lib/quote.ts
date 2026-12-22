@@ -16,7 +16,10 @@ export function budgetLimit(items: ReviewItem[]) {
   const b = budgets[0];
   if (budgets.length !== 1 || b.status !== "Confirmed" || b.polarity !== "include"
     || !["below","at_most","above","at_least"].includes(b.qualifier)) return null;
-  const parsed = amount(b.value);
+  // The AI sometimes keeps the limit word in the value ("under 50k"). The
+  // qualifier already holds the limit, so read the amount if there is only one.
+  const figures = b.value.match(/(?:(?:₹|inr|rs\.?|[$€£])\s*)?\d[\d,.]*\s*(?:k|thousand|हज[़]?ार|lakh|lac|crore)?(?![\p{L}\p{N}])/giu) ?? [];
+  const parsed = amount(b.value) ?? (figures.length === 1 ? amount(figures[0]) : null);
   return parsed && {...parsed, edge:b.qualifier};
 }
 

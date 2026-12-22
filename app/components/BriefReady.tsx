@@ -6,6 +6,7 @@ import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
 import { buildAnalysis, prepare } from "@/lib/pipeline";
 import { proposalsFor, SAMPLES, type Sample } from "@/lib/samples";
+import { savedAnswer } from "@/lib/savedAnswers";
 import {
   buildBrief,
   buildChecklist,
@@ -34,7 +35,7 @@ import ReviewList from "./ReviewList";
 import SourceText from "./SourceText";
 
 type Phase = "idle" | "loading" | "done" | "error";
-type Origin = { kind: "local" } | { kind: "live"; model: string | null } | { kind: "sample"; origin: "recorded" | "fixture"; model: string | null };
+type Origin = { kind: "local" } | { kind: "live"; model: string | null } | { kind: "sample"; origin: "recorded" | "fixture"; model: string | null } | { kind: "saved"; model: string | null };
 
 function changes(result: AnalyzeResponse) {
   return result.dropped.length + result.items.filter(i => i.status !== i.proposedStatus ||
@@ -60,6 +61,11 @@ type Stored = {
   generatedBrief: EditableBrief;
   checklist: EditableChecklist;
 };
+
+// A daily limit can take hours to reset, so long waits read as minutes.
+function waitText(seconds: number): string {
+  return seconds > 120 ? "in about " + Math.ceil(seconds / 60) + " minutes" : "in " + seconds + " seconds";
+}
 
 function freshBrief(result: AnalyzeResponse): EditableBrief {
   return buildBrief(result.items).map((s) => ({ ...s, edited: false }));
@@ -214,7 +220,9 @@ export default function BriefReady() {
         : defaultClient(t.speakers)
       : null;
     function fallback(reason: AnalyzeError["error"]) {
-      applyResult(localAnalysis(src, client), src, {kind: "local"}, !!opts.keepEdits);
+      const saved = savedAnswer(src, client, reason.code);
+      if (saved) applyResult(saved, src, { kind: "saved", model: saved.source.model }, !!opts.keepEdits);
+      else applyResult(localAnalysis(src, client), src, {kind: "local"}, !!opts.keepEdits);
       setError(reason);
       if (reason.code === "rate_limited") setWait(reason.retryAfterSeconds || 60);
     }
@@ -383,7 +391,7 @@ export default function BriefReady() {
           </div>}
           <div className="intake-actions">
             <button type="submit" className="btn btn-primary" disabled={phase === "loading" || wait > 0}>
-              {phase === "loading" ? "Checking…" : wait ? "Try again in " + wait + " seconds" : "Check with AI"}
+              {phase === "loading" ? "Checking…" : wait ? "Try again " + waitText(wait) : "Check with AI"}
             </button>
             <button type="button" className="btn btn-secondary" disabled={phase === "loading"} onClick={() => runLocal(text)}>Check locally</button>
             {text && phase !== "loading" ? (
@@ -477,13 +485,14 @@ export default function BriefReady() {
         <p role="status">The request or client changed. Check again to refresh the draft.</p>
       ) : phase === "done" && result && origin ? (
         <div className="results" ref={resultsRef} tabIndex={-1} aria-label="Checked draft" role="region">
-          {error && origin.kind === "local" && <p className="unread" role="status">
-            <strong>AI unavailable. Showing a local draft.</strong> {error.message}
-            {wait > 0 && <> Try again in {wait} seconds.</>}
+          {error && (origin.kind === "local" || origin.kind === "saved") && <p className="unread" role="status">
+            <strong>AI unavailable. {origin.kind === "saved" ? "Showing a saved AI answer for this example." : "Showing a local draft."}</strong> {error.message}
+            {wait > 0 && <> Try again {waitText(wait)}.</>}
           </p>}
           <p className={`source-banner source-${origin.kind}`}>
             {origin.kind === "live" ? "Live analysis · " + origin.model + " · Checked against the original text."
               : origin.kind === "local" ? "Local rules · Review the original for missed details."
+              : origin.kind === "saved" ? "Saved AI answer · " + origin.model + " · From an earlier check of this same message, not a new one."
               : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."
               : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
           </p>

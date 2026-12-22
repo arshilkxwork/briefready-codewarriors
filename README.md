@@ -83,11 +83,11 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 | Mode | Proposal source | What to expect |
 |---|---|---|
 | Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms plus limited Hindi script support. Check highlighted gaps for unfamiliar wording. |
-| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Two 20-second attempts at most for a schema error or a Groq 400. On failure the app labels the local result and shows a retry delay for rate limits. |
+| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Retries once for a schema error or a Groq 400. If the main model is rate limited, openai/gpt-oss-120b on the same key answers. If both are full, the server waits up to 6 seconds for one more try. After that the app shows a labelled local draft with the retry delay. The example messages show a labelled saved AI answer instead. |
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
 
-An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, and Claude is the fallback when no Groq key is set. No live provider comparison has been run; the archive remains labelled separately.
+An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, with openai/gpt-oss-120b as its rate-limit backup. The result names the model that answered. Claude is the fallback when no Groq key is set. No live provider comparison has been run; the archive remains labelled separately.
 
 ## Run locally
 
