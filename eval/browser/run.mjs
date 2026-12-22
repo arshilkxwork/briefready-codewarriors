@@ -62,6 +62,13 @@ for (const [name, text, want] of [
   ["request under a heading", "Don't want:\nblog\nWebsite chahiye", "confirmed website; confirmed, excluded no blog"],
   ["list after without", `${N}Without login and blog, 5 pages.`, "confirmed 5 pages; confirmed website; confirmed, excluded no blog; confirmed, excluded no login"],
   ["request after no", `${N}No login, blog is required.`, "confirmed blog; confirmed website; confirmed, excluded no login"],
+  ["mat skip karo", `${N}Login mat skip karo, dark mode bhi.`, "confirmed dark mode; confirmed login; confirmed website"],
+  ["mat avoid karo", `${N}Login mat avoid karo, dark mode bhi.`, "confirmed dark mode; confirmed login; confirmed website"],
+  ["avoid one, keep the next", `${N}Avoid login, blog mat bhoolna.`, "confirmed blog; confirmed website; confirmed, excluded no login"],
+  ["skip one, keep the next", `${N}Skip login, blog mat bhoolna.`, "confirmed blog; confirmed website; confirmed, excluded no login"],
+  ["bhi nahi", `${N}Blog bhi nahi.`, "confirmed website; confirmed, excluded no blog"],
+  ["keep one, bhi nahi the next", `${N}Login skip mat karo, blog bhi nahi.`, "confirmed login; confirmed website; confirmed, excluded no blog"],
+  ["chat spelling", `${N}Login mt skip kro, blog bhi nhi.`, "confirmed login; confirmed website; confirmed, excluded no blog"],
   ["mat bhoolna", `${N}Login mat bhoolna.`, "confirmed login; confirmed website"],
   ["brother's opinion", `${N}Mera bhai bolta hai app chahiye.`, "confirmed website; unclear app"],
   ["no wait", `${N}No wait, a landing page.`, "confirmed landing page"],
@@ -109,6 +116,19 @@ await check("Check with AI · a model that confirms everything is corrected", as
   await page.locator(".source-live").waitFor();
   await shot("1-ai-check");
   return same(await shown(), "confirmed website; unclear app; unclear whatsapp button");
+});
+await check("Check with AI · a refused feature is never confirmed as wanted", async () => {
+  await fresh();
+  await page.locator("#request").fill(`${N}Login mat skip karo, blog bhi nahi.`);
+  await button("Check with AI").click();
+  await page.locator(".source-live").waitFor();
+  const items = await shown();
+  if (items.split("; ").includes("confirmed blog") || !items.split("; ").includes("confirmed login")) throw new Error(items);
+  await fresh();
+  await page.locator("#request").fill(text);
+  await button("Check with AI").click();
+  await page.locator(".source-live").waitFor();
+  return items;
 });
 await check("Client approves only the WhatsApp button, and only that is confirmed", async () => {
   await page.getByText("Create a client review link").click();
