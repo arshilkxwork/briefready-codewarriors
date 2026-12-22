@@ -43,7 +43,7 @@ English covered 11/12 and Hinglish 9/10. The missed items were a QR code and a W
 | Additional challenges | 10 | 9/22 | 0/15 | 15/15 |
 | Reused fresh cases | 10 | 9/26 | 0/22 | 22/22 |
 
-All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. There are zero real requests, no independent blind set, no measured labeller agreement and no live Claude or single-prompt scores yet.
+All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. There are zero real requests, no independent blind set, no measured labeller agreement and no live provider or single-prompt scores yet.
 
 - **Status rules** match predictions one-to-one by field and normalized value. Wrong polarity or a lost qualifier counts as a false confirmation. Over-flagging counts missing or downgraded gold commitments. Coverage counts correct commitments.
 - **Threads** detected 5/5 labelled conflicts across 13 chats, with 0 false confirmations among 11 checked commitments. A delayed approval can name a specific feature or platform. Try “Yes, add a blog” after “Add a blog and newsletter?” Only the blog is approved. Ambiguous replies need review.
@@ -53,7 +53,7 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 
     Message → choose the client → mask likely identifiers
                        ├── Local patterns in the browser
-                       └── Server → Claude structured proposals
+                       └── Server → Groq or Claude structured proposals
                                         ↓
               Check evidence, speaker, numbers, limits and intent
                                         ↓
@@ -64,15 +64,15 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 | Mode | Proposal source | What to expect |
 |---|---|---|
 | Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms only. Unfamiliar wording can be missed. |
-| Check with Claude | Anthropic API, default claude-opus-5-5 | Requires server credentials. Two 20-second attempts at most for a schema error. Failed calls show no confirmations. |
+| Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Two 20-second attempts at most for a schema error. Failed calls show no confirmations. |
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
 
-The implementation returned from the planned Groq setup to Claude for structured JSON output and alignment with the original design. No model-quality comparison has been run. The archive remains labelled separately.
+The Round 2 report documents the earlier Claude implementation. The app now also supports Groq strict structured outputs with openai/gpt-oss-20b. No live provider comparison has been run; the archive remains labelled separately.
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 172 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and all 179 tests work without an API key.
 
 ~~~sh
 npm ci
@@ -84,11 +84,11 @@ npm run build
 npm run eval:offline
 ~~~
 
-Built with Next.js App Router, React, TypeScript, Zod, Anthropic SDK and Vitest. See [contract](lib/contracts.ts), [checker](lib/checker.ts), [local recognizer](lib/local.ts), [threads](lib/threads.ts), [masking](lib/mask.ts), [templates](lib/templates.ts) and [evaluation guide](eval/LABELING_GUIDE.md).
+Built with Next.js App Router, React, TypeScript, Zod, Groq REST API, Anthropic SDK and Vitest. See [contract](lib/contracts.ts), [checker](lib/checker.ts), [local recognizer](lib/local.ts), [threads](lib/threads.ts), [masking](lib/mask.ts), [templates](lib/templates.ts) and [evaluation guide](eval/LABELING_GUIDE.md).
 
 ### Optional live measurement
 
-Use an authorized provider account and budget. Use a private .env.local based on .env.example. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
+Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. Never commit keys. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
 
 ~~~sh
 npm run eval -- --file eval/synthetic.json --set dev
@@ -100,7 +100,7 @@ For consented, redacted real examples use the ignored eval/requests.json. The ru
 
 ## Privacy and limits
 
-Local checks run in the tab. Claude mode sends original text to the application server. The server masks common names, emails, phones, URLs, handles, some addresses and ID patterns before contacting Anthropic. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
+Local checks run in the tab. AI mode sends original text to the application server. The server masks common names, emails, phones, URLs, handles, some addresses and ID patterns before contacting Groq or Anthropic, depending on server configuration. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
 
 The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. Shared networks share the allowance. Cross-instance enforcement has yet to be tested. See [release checks](docs/validation.md). Clients must approve final scope.
 
