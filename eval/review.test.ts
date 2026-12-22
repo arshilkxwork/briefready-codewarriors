@@ -94,3 +94,44 @@ it("refuses to silently invent or strip an amount multiplier",()=>{
   ],{kind:"sample",model:null});
   expect(r.items[1].status).toBe("Unclear");
 });
+
+it.each([
+  ["A 5-page website for under 50k", "5 pages", "under 50k", "To be confirmed"],
+  ["Website under 50k with 5 pages", "5 pages", "under 50k", "To be confirmed"],
+  ["Website, minimum 5 pages within 3 weeks", "at least 5 pages", "To be confirmed", "at most 3 weeks"],
+  ["Website, 5 pages minimum within 3 weeks", "at least 5 pages", "To be confirmed", "at most 3 weeks"],
+  ["Website with about 5 pages for max ₹30,000", "about 5 pages", "at most ₹30,000", "To be confirmed"],
+  ["Website with at least 6 pages for under 40k within 2 weeks", "at least 6 pages", "under 40k", "at most 2 weeks"],
+  ["Website under 50k with about 5 pages", "about 5 pages", "under 50k", "To be confirmed"],
+])("attaches each limit to its own quantity in %s", (text, pages, budget, deadline) => {
+  const brief = buildBrief(localAnalysis(text).items);
+  for (const [key, expected] of Object.entries({ pages, budget, deadline })) {
+    expect(brief.find(s => s.key === key)?.value).toBe(expected);
+  }
+});
+
+it("isolates quantities even when the model quotes the whole sentence", () => {
+  const text = "Build a 5-page website for under 50k";
+  const result = buildAnalysis(prepare(text), [
+    { field: "pages", value: "5", quote: text, proposedStatus: "Confirmed", polarity: "include", qualifier: "none", note: "", supersedes: [] },
+  ], { kind: "sample", model: null });
+  expect(result.items[0]).toMatchObject({ status: "Confirmed", qualifier: "none" });
+});
+
+it.each(["Yes, use WordPress", "WordPress chalega", "Please use WordPress"])("links a delayed named approval %s", reply => {
+  const text = "Client: Need a website\nYou: WordPress?\nClient: How much?\nYou: 25k\nClient: " + reply;
+  const item = localAnalysis(text).items.find(i => i.field === "platform");
+  expect(item?.status).toBe("Confirmed");
+  expect(item?.history.some(h => h.reason === "accepted" && h.quote === reply)).toBe(true);
+});
+
+it.each(["haan", "yes, if WordPress is free", "WordPress?", "yes, use Shopify", "maybe WordPress"])("avoids attaching %s to a previous topic", reply => {
+  const text = "Client: Need a website\nYou: WordPress?\nClient: How much?\nYou: 25k\nClient: " + reply;
+  expect(localAnalysis(text).items.find(i => i.value === "WordPress")?.status).toBe("Unclear");
+});
+
+it("links a partial approval only to the named feature", () => {
+  const text = "Client: Need a website\nYou: Add a blog and newsletter?\nClient: Yes, add a blog";
+  const features = localAnalysis(text).items.filter(i => i.field === "feature");
+  expect(features.map(i => [i.value, i.status])).toEqual([["blog", "Confirmed"], ["newsletter", "Unclear"]]);
+});
