@@ -1003,3 +1003,28 @@ textarea:focus {
     width: 100%;
   }
 }
+
+.preview {
+  background: #f1f8f5;
+  border-left: 4px solid var(--confirmed);
+  padding: .7rem 1rem;
+  margin: .7rem 0;
+  display: flex;
+  gap: .4rem 1rem;
+  flex-wrap: wrap;
+  font-size: .94rem;
+  overflow-wrap: anywhere;
+}
+.preview strong { color: var(--confirmed); flex-basis: 100%; }
+.source-local { background: #e3f7ee; color: #164835; }
+.checks-table { table-layout: fixed; overflow-wrap: anywhere; }
+.checks-table td:last-child { width: 45%; }
+.results:focus { outline: none; }
+@media (max-width: 480px) {
+  .intake-actions { flex-wrap: wrap; }
+  .intake-actions .btn { flex: 1 1 100%; }
+  .checks-table td, .checks-table th { padding: .48rem .28rem; font-size: .86rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+}
