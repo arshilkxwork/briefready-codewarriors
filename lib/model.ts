@@ -1,4 +1,4 @@
-// The one model call, to the Claude API. Sends the masked text, asks for JSON
+// The one model call, to Groq or the Claude API. Sends the masked text, asks for JSON
 // that matches the proposal schema, and turns the response into the app's
 // fixed shape (or a typed error). Request text is never logged.
 
@@ -8,6 +8,7 @@ import { MODEL_OUTPUT_JSON_SCHEMA, ModelOutputSchema, ProposalSchema, type Model
 import { baselinePrompt, briefReadyPrompt, userMessage } from "./prompt";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
+export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
 type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 // Stays inside the route's 60-second limit, with one schema retry and no transport retries.
@@ -47,7 +48,7 @@ function makeClient(): MessagesClient | null {
   }
 }
 
-const NOT_CONFIGURED: ModelResult = {
+const NOT_CONFIGURED: Extract<ModelResult, { ok: false }> = {
   ok: false,
   code: "not_configured",
   message: "Live analysis isn't set up on this server yet, so no AI result is available. Choose Check locally to review this request.",
@@ -56,6 +57,13 @@ const NOT_CONFIGURED: ModelResult = {
 
 // One automatic retry when the reply can't be read as the schema.
 export async function callModel(maskedText: string, opts: CallOptions = {}): Promise<ModelResult> {
+  // Prefer Groq when configured. An injected Claude client remains useful
+  // for existing tests and explicit integrations.
+  const key = process.env.GROQ_API_KEY?.trim();
+  if (!opts.client && key) {
+    const first = await callGroqOnce(key, maskedText, opts);
+    return first.ok || !first.schemaFailure ? strip(first) : strip(await callGroqOnce(key, maskedText, opts));
+  }
   const client = opts.client ?? makeClient();
   if (!client) return NOT_CONFIGURED;
   const first = await callOnce(client, maskedText, opts);
@@ -114,6 +122,10 @@ async function callOnce(client: MessagesClient, maskedText: string, opts: CallOp
     .map((b) => b.text)
     .join("");
 
+  return parseOutput(text, response.model, response.usage);
+}
+
+function parseOutput(text: string, model: string, usage: unknown): Attempt {
   let content: unknown;
   try {
     content = JSON.parse(text);
@@ -122,13 +134,61 @@ async function callOnce(client: MessagesClient, maskedText: string, opts: CallOp
   }
   const parsed = ModelOutputSchema.safeParse(content);
   if (parsed.success) {
-    return { ok: true, output: parsed.data, model: response.model, usage: response.usage, rejected: [] };
+    return { ok: true, output: parsed.data, model, usage, rejected: [] };
   }
   const salvaged = salvage(content);
   if (salvaged) {
-    return { ok: true, output: { items: salvaged.items }, model: response.model, usage: response.usage, rejected: salvaged.rejected };
+    return { ok: true, output: { items: salvaged.items }, model, usage, rejected: salvaged.rejected };
   }
   return { ...invalid(), schemaFailure: true };
+}
+
+// Use Groq's strict structured output endpoint. The same schema and parser
+// are shared with Claude; no request, credential or provider response is logged.
+async function callGroqOnce(key: string, maskedText: string, opts: CallOptions): Promise<Attempt> {
+  const model = opts.model ?? (process.env.BRIEFREADY_GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL);
+  const system = opts.mode === "baseline" ? baselinePrompt()
+    : briefReadyPrompt({ isThread: !!opts.isThread, clientToken: opts.clientToken ?? null });
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      cache: "no-store",
+      redirect: "error",
+      signal,
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: system }, { role: "user", content: userMessage(maskedText) }],
+        max_completion_tokens: 16000,
+        reasoning_effort: "low",
+        response_format: { type: "json_schema", json_schema: { name: "briefready", strict: true, schema: MODEL_OUTPUT_JSON_SCHEMA } },
+      }),
+    });
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        return { ...NOT_CONFIGURED, message: "The Groq key on this server isn't accepted. Choose Check locally." };
+      }
+      if (response.status === 429) {
+        const header = response.headers.get("retry-after");
+        const wait = header && Number.isFinite(Number(header)) ? Math.max(1, Math.ceil(Number(header))) : null;
+        return { ok: false, code: "rate_limited", message: "Groq is rate limited. Try again shortly or check locally.", retryAfterSeconds: wait };
+      }
+      if (response.status === 408 || response.status === 504) return { ok: false, code: "timeout", message: "The AI took too long to answer. Try again or check locally.", retryAfterSeconds: null };
+      return { ok: false, code: "provider_error", message: "Groq returned an error (" + response.status + "). Try again or check locally.", retryAfterSeconds: null };
+    }
+    const data = await response.json() as { model?: string; usage?: unknown; choices?: Array<{ finish_reason?: string; message?: { content?: unknown; refusal?: unknown } }> };
+    const choice = data?.choices?.[0];
+    if (choice?.message?.refusal || choice?.finish_reason === "content_filter") {
+      return { ok: false, code: "provider_error", message: "The AI declined this request, so nothing was confirmed.", retryAfterSeconds: null };
+    }
+    if (choice?.finish_reason === "length" || typeof choice?.message?.content !== "string") return { ...invalid(), schemaFailure: true };
+    return parseOutput(choice.message.content, typeof data.model === "string" ? data.model : model, data.usage);
+  } catch (err) {
+    if (signal.aborted) return { ok: false, code: "timeout", message: "The AI took too long to answer. Try again or check locally.", retryAfterSeconds: null };
+    if (err instanceof SyntaxError) return { ...invalid(), schemaFailure: true };
+    return { ok: false, code: "provider_error", message: "Couldn't reach Groq. Try again shortly or check locally.", retryAfterSeconds: null };
+  }
 }
 
 // Maps SDK errors to the app's error codes. Most specific class first.
