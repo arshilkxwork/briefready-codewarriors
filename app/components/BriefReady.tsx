@@ -476,13 +476,9 @@ export default function BriefReady() {
                   selected={selected}
                   onSelect={(id) => selectItem(id, "source")}
                 />
-                {coverage.total > 0 && <div className="scope-report">
-                  <label>Source words matched · {coverage.matched} of {coverage.total}
-                    <progress value={coverage.matched} max={coverage.total} />
-                  </label>
-                  <p>Common filler words excluded. This measures word overlap, not accuracy.</p>
-                  {coverage.gaps.length > 0 && <strong>Not captured, please check the underlined words.</strong>}
-                </div>}
+                {coverage.gaps.length > 0 && <p className="scope-report">
+                  Underlined words may add context or scope. Check them against the brief.
+                </p>}
                 <button type="button" aria-expanded={showMasked} className="link-btn masked-toggle" onClick={() => setShowMasked((v) => !v)}>
                   {showMasked ? "Hide masking preview" : "Show masking preview"}
                 </button>

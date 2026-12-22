@@ -20,6 +20,21 @@ export function scopeCoverage(text: string, items: ReviewItem[]) {
     const covered = evidence.some(({item, words}) => {
       if (item.history.some(h => h.sourceStart <= start && h.sourceEnd >= end &&
         h.value.toLowerCase().includes(token))) return true;
+      const before = text.slice(end,item.sourceStart);
+      const after = text.slice(item.sourceEnd,start);
+      const inside = item.sourceStart <= start && end <= item.sourceEnd;
+      if (item.field === "budget" && /^(budget|बजट|inr|rs|rupees)$/.test(token) &&
+          (inside || (end <= item.sourceStart && /^\s*[:=₹$]?\s*(?:(?:under|below|max|maximum|over|at most|around|up to|inr|rs)\s*){0,2}₹?\s*$/i.test(before)))) return true;
+      if (item.field === "pages" && inside && /^(?:पेज|one|two|three|four|five|six|seven|eight|nine|ten|twelve)$/.test(token)
+        && /^\d+$/.test(item.value)) return true;
+      if (item.field === "deadline" && /^(deadline|by|due)$/.test(token) && end <= item.sourceStart && /^\s*:?\s*(?:by\s+)?$/i.test(before)) return true;
+      if (item.qualifier === "tentative" && /^(maybe|later|perhaps|shayad)$/.test(token)
+        && (inside || (end <= item.sourceStart && /^\s*(?:(?:add|include|a|an|the)\s+)*$/i.test(before)))) return true;
+      if (item.qualifier === "approximate" && /^(about|around|roughly|lagbhag)$/.test(token)
+        && (inside || (end <= item.sourceStart && !before.trim()))) return true;
+      if (limit.test(token) && ["below","above","at_least","at_most"].includes(item.qualifier)
+        && end <= item.sourceStart && /^\s*(?:(?:least|most|inr|rs)\s*)?[₹$]?\s*$/i.test(before)) return true;
+      if (item.field === "pages" && /^pages?$/.test(token) && start >= item.sourceEnd && !after.trim()) return true;
       const nearby = (end <= item.sourceStart && !text.slice(end,item.sourceStart).trim()) ||
         (start >= item.sourceEnd && !text.slice(item.sourceEnd,start).trim());
       if (nearby && ((limit.test(token) && ["below","above","at_least","at_most"].includes(item.qualifier))
