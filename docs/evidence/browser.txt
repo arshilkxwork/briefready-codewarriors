@@ -1,0 +1,104 @@
+PASS  home page: HTTP 200, has "See what they actually agreed to"
+PASS  client review page: HTTP 200, has "BriefReady"
+PASS  unknown page: HTTP 404
+PASS  reading the API: HTTP 405
+PASS  empty message: HTTP 400, has ""empty""
+PASS  broken JSON: HTTP 400, has ""bad_request""
+PASS  message over the limit: HTTP 413, has ""too_long""
+PASS  text is not a string: HTTP 400
+PASS  wrong content type: HTTP 415
+PASS  call from another site: HTTP 403
+all passed
+PASS  Check locally · temporary exclusion
+        confirmed app; unclear no checkout
+PASS  Check locally · optional export and chat
+        confirmed dashboard; unclear chat button; unclear export to excel
+PASS  Check locally · approval pending
+        confirmed website; unclear payment gateway
+PASS  Check locally · keep blog
+        confirmed blog; confirmed website
+PASS  Check locally · staff exception
+        confirmed website; unclear no login
+PASS  Check locally · conditional checkout
+        confirmed app; unclear checkout; unclear login
+PASS  Check locally · page components
+        confirmed five public pages; confirmed two private pages; confirmed website
+PASS  Check locally · cost components
+        confirmed 15k for development; confirmed 40k for design; confirmed website
+PASS  Check locally · skip mat karna
+        confirmed dark mode; confirmed login; confirmed website
+PASS  Check locally · don't skip
+        confirmed blog; confirmed login; confirmed website
+PASS  Check locally · request under a heading
+        confirmed website; confirmed, excluded no blog
+PASS  Check locally · list after without
+        confirmed 5 pages; confirmed website; confirmed, excluded no blog; confirmed, excluded no login
+PASS  Check locally · request after no
+        confirmed blog; confirmed website; confirmed, excluded no login
+PASS  Check locally · mat skip karo
+        confirmed dark mode; confirmed login; confirmed website
+PASS  Check locally · mat avoid karo
+        confirmed dark mode; confirmed login; confirmed website
+PASS  Check locally · avoid one, keep the next
+        confirmed blog; confirmed website; confirmed, excluded no login
+PASS  Check locally · skip one, keep the next
+        confirmed blog; confirmed website; confirmed, excluded no login
+PASS  Check locally · bhi nahi
+        confirmed website; confirmed, excluded no blog
+PASS  Check locally · keep one, bhi nahi the next
+        confirmed login; confirmed website; confirmed, excluded no blog
+PASS  Check locally · chat spelling
+        confirmed login; confirmed website; confirmed, excluded no blog
+PASS  Check locally · skip nahi
+        confirmed login; confirmed website
+PASS  Check locally · skip nhi
+        confirmed login; confirmed website
+PASS  Check locally · skip na
+        confirmed login; confirmed website
+PASS  Check locally · skip nahi, then skip karo
+        confirmed login; confirmed website; confirmed, excluded no dark mode
+PASS  Check locally · skip karo na
+        confirmed website; confirmed, excluded no login
+PASS  Check locally · skip nahi chahiye
+        confirmed website; unclear login
+PASS  Check locally · bilkul nahi
+        confirmed website; confirmed, excluded no login
+PASS  Check locally · add karo after avoid
+        confirmed login; confirmed website; confirmed, excluded no blog
+PASS  Check locally · mat bhoolna
+        confirmed login; confirmed website
+PASS  Check locally · brother's opinion
+        confirmed website; unclear app
+PASS  Check locally · no wait
+        confirmed landing page
+PASS  Check locally · shop hours and a deadline
+        confirmed 15 jan; confirmed website
+PASS  Masking preview hides the whole address and keeps the login
+        Need a website. Need 5 login block. Shop in [ADDRESS_1].
+PASS  Reload keeps the draft, and Clear removes it for good
+        0 results
+PASS  Empty message
+        Paste a client request
+PASS  Message over the limit
+        That's over the length limit
+PASS  Not a request, and HTML in the message
+        This doesn't look like a project request
+PASS  Quote Check · strict limit, invalid price, client decision and export
+        ₹50,000 breaks this limit. The boundary itself is excluded. / ₹49,999 fits this limit. / confirmed login; confirmed website; confirmed, lower limit at least 5 pages; confirmed, upper limit under ₹50k; unclear app
+PASS  Check with AI · a model that confirms everything is corrected
+        confirmed website; unclear app; unclear whatsapp button
+PASS  Check with AI · skip nahi keeps the login, skip karo doesn't keep dark mode
+        confirmed login; confirmed website; unclear dark mode
+PASS  Check with AI · a refused feature is never confirmed as wanted
+        confirmed login; confirmed website; unclear blog
+PASS  Client approves only the WhatsApp button, and only that is confirmed
+        confirmed website; confirmed whatsapp button; unclear app
+PASS  Download brief
+        project-brief.txt
+PASS  Broken review link
+        This link is incomplete
+PASS  No network · Check with AI falls back to a local draft
+        AI unavailable. Showing a local draft. Couldn't reach BriefReady's server. Check your connection and try again.
+PASS  Phone screen · nothing is cut off sideways
+PASS  No errors in the browser console
+all passed
