@@ -24,6 +24,7 @@ import {
   VAGUE_PATTERNS,
   exclusionAround,
   followsExcludedList,
+  quantityPrefix,
   startsRequest,
   hasDigit,
   type Trigger,
@@ -482,7 +483,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       reasons.push("“nahi” rules out " + q(value));
     }
     const list = item.polarity === "exclude" && followsExcludedList(original.slice(bounds.start, range.start));
-    const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
+    const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, clause.post);
     if (/शायद|बाद में/.test(context)) lower("tentative", "The client left this open", "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".

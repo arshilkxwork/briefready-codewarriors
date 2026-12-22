@@ -77,3 +77,8 @@ it.each(["42 mg road", "23 park street", "7 Lake view road"])("still masks an ad
 it.each(["features like Swiggy", "pages like zomato"])("asks about a reference in '%s'", text => {
   expect(localAnalysis("Need a website with " + text + ".").items[0].status).toBe("Unclear");
 });
+it.each(["No login for 5 pages", "Skip login on 5 pages"])("does not negate a quantity in %s", line => {
+  const {items} = localAnalysis("Need a website. " + line + ".");
+  expect(items.find(i => i.value === "login")?.polarity).toBe("exclude");
+  expect(items.find(i => i.field === "pages")).toMatchObject({status:"Confirmed", polarity:"include"});
+});

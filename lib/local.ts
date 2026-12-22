@@ -5,7 +5,7 @@ import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
 import { limitIn } from "./precision";
-import { exclusionAround, followsExcludedList, startsRequest } from "./triggers";
+import { exclusionAround, followsExcludedList, quantityPrefix, startsRequest } from "./triggers";
 import type { ReviewItem } from "./contracts";
 
 const fields: [Field, RegExp][] = [
@@ -49,7 +49,7 @@ export function localProposals(prep: Prepared) {
       const post = after.split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or)\s/i)[0];
       const numeric = ["pages", "budget", "deadline"].includes(field);
       const exclude = !(numeric && limitIn(before + m[0] + post)?.negated) &&
-        (/^\s*नहीं/.test(after) || exclusionAround(before, m[0], post) !== null || followsExcludedList(line, true) && !startsRequest(text.slice(m.index + m[0].length)));
+        (/^\s*नहीं/.test(after) || exclusionAround(numeric ? quantityPrefix(before) : before, m[0], post) !== null || followsExcludedList(line, true) && !startsRequest(text.slice(m.index + m[0].length)));
       const uncertain = /शायद|बाद में/.test(before) || !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before);

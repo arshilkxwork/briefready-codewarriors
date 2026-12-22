@@ -159,6 +159,12 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /\brehne\s+do\b/i, label: "rehne do" },
 ];
 
+// A feature exclusion can be followed by the scope it applies to
+// ("no login for 5 pages"). Only inspect the quantity's own phrase.
+export function quantityPrefix(pre: string): string {
+  return pre.split(/\b(?:for|on|across|within|by|with|in)\s+/i).pop() ?? "";
+}
+
 // Finds the words that rule an item out, looking on the correct side of it.
 export function exclusionAround(pre: string, quote: string, post: string): { label: string; text: string } | null {
   // "Remove the newsletter from the site" rules out the newsletter, not the site.
