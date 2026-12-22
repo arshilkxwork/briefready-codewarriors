@@ -163,7 +163,8 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /\b(?:must|should)(?:\s+not|n['’]t)\s+have\b(?!\s+(?:more|less|fewer|over|under)\b)/i, label: "must not have" },
   { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\b(?:skip|avoid|leave\s+out|get\s+rid\s+of)\b(?!\s+(?:mat|na|nahi)\b)/i, label: "skip" },
   { re: /\b(?:remove|drop)\s+(?:the|our|that|this)\b/i, label: "remove" },
-  { re: /\bexclud(?:e|ing)\b/i, label: "exclude" },
+  { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\bexclud(?:e|ing)\b/i, label: "exclude" },
+  { re: /^\s*(?:please\s+|pls\s+)?(?:remove|delete|drop)\s+$/i, label: "remove", before: true },
   { re: /^\s*nahi\s+(?:chahiye|chaiye)\s+$/i, label: "nahi chahiye", before: true },
   { re: /\bw\/o\s+$/i, label: "w/o", before: true },
 ];
@@ -185,8 +186,9 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /\b(?:zarurat|zaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
   { re: /\bmat\s+(?:dalo|daalo|dalna|daalna|karo|karna|rakho|rakhna|banao|banana)\b/i, label: "mat karo" },
   { re: /\brehne\s+do\b/i, label: "rehne do" },
-  { re: /^\s+(?:ko\s+)?(?:hata(?:o|na|\s+do|\s+dena)|chh?od\s*(?:o|do)|cancel|skip|nikal\s+do)\b/i, label: "hata do" },
-  { re: /^\s+(?:ko\s+)?mat\s+\w+/i, label: "mat karo" },
+  { re: /^\s+(?:ko\s+)?(?:hata(?:o|na|\s+do|\s+dena)|chh?od\s*(?:o|do)|cancel|skip|nikal\s+do|(?:avoid|remove|delete|exclude|ignore)\s+kar\w*)\b/i, label: "hata do" },
+  { re: /^\s+(?:ko\s+)?mat(?:\s+\w+|\s*$)/i, label: "mat karo" },
+  { re: /^\s+(?:add\s+)?(?:d(?:a|aa)lna|karna|rakhna|banana|lagana)\s+(?:mat|nahi)\b/i, label: "mat dalna" },
   { re: /^\s+(?:chahiye|chaiye)\s+nahi\b/i, label: "chahiye nahi" },
   { re: /^\s+(?:wage?ra\s+)(?:kuch\s+)?nahi\b/i, label: "wagera nahi" },
   { re: /^\s+na\s+(?:ho|hona|rakhna|dalna)\b/i, label: "na ho" },
@@ -203,15 +205,33 @@ export function quantityPrefix(pre: string): string {
 
 // One spelling for "nahi" (nhi, nhin, nai).
 const NAHI_RE = /\b(?:nhi|nhin|nahee|(?:nai|ni)(?=\s+(?:chahiye|chaiye|hona)\b|\s*[.,!]|\s*$))\b/gi;
-export const oneNahi = (s: string) => s.replace(NAHI_RE, "nahi");
+// Chat spellings of "mat" and "karo" too: "mt kro".
+export const oneNahi = (s: string) => s.replace(NAHI_RE, "nahi").replace(/\bmt\b/gi, "mat").replace(/\bkr(?=(?:o|na|ni|do|e|en|iye)\b)/gi, "kar");
+// The client's own spelling of words matched after oneNahi.
+function asWritten(words: string, written: string): string {
+  const spelling = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")
+    .replace(/\bnahi\b/gi, "(?:nahi|nhi|nhin|nahee|nai|ni)").replace(/\bmat\b/gi, "(?:mat|mt)").replace(/\bkar(?=[a-z])/gi, "ka?r");
+  return new RegExp(spelling, "i").exec(written)?.[0] ?? words;
+}
 // "website chahiye blog nahi chahiye": the first verb ends what is said about the website.
 const FIRST_VERB_RE = /(?<=\b(?:chahiye|chaiye|banwan[ai] hai|banan[ai] hai|bana do|banwa do))\s+(?!nah|na\b|thi?\b)/i;
 // "no blog need gallery" and "without blog with gallery": a new request word ends the "no".
 const NEW_ASK_RE = /(?<=\bwithout\s+[\w ]{1,20}\s)with\s|(?<!\b(?:no|not|never|dont|do)\s)(?<!n['’]t\s)(?<!really\s)\b(?:need|want|add|bas|sirf|budget)\s/i;
 
-// "Login mat bhoolna" and "login skip mat karna" ask for the login. Words after
-// that belong to something else.
-const KEEP_RE = /\b(?:mat\s+(?:bh?(?:oo|u)l|hata|chh?od|nikal|miss|skip|ignore|cancel|remove|delete|drop)\w*|(?:bh?(?:oo|u)l\w*|chh?odna|hatana)\s+mat|(?:miss|skip|ignore|cancel|remove|delete|drop|avoid)\s+(?:mat|na|nahi)\s+kar\w*|(?:miss|skip|ignore|cancel|remove|delete|drop|avoid)\s+mat)\b/i;
+// "Login mat bhoolna", "mat skip karo" and "skip mat karna" all ask for the login,
+// whichever side the "mat" is on. Words after that belong to something else.
+const DROP_VERB = "(?:miss|skip|ignore|cancel|remove|delete|drop|avoid|exclude)";
+const DROP_VERB_HINDI = String.raw`(?:bh?(?:oo|u)l|hata|chh?od|nikal)`;
+const KEEP = [
+  String.raw`mat\s+${DROP_VERB}(?:\s+(?:kar|ho)\w*)?`,
+  String.raw`mat\s+${DROP_VERB_HINDI}\w*`,
+  String.raw`(?:na|nahi)\s+(?:${DROP_VERB}\s+(?:kar|ho)\w*|${DROP_VERB_HINDI}n\w*)`,
+  String.raw`${DROP_VERB}\s+(?:mat|(?:na|nahi)\s+(?:kar|ho)\w*)`,
+  String.raw`${DROP_VERB_HINDI}\w*\s+mat`,
+  String.raw`${DROP_VERB_HINDI}na\s+(?:na|nahi)`,
+].join("|");
+const KEEP_RE = new RegExp(String.raw`\b(?:${KEEP})\b`, "i");
+const ALL_KEEP_RE = new RegExp(KEEP_RE.source, "gi");
 function beforeKeep(quote: string, post: string): [string, string] {
   const inQuote = KEEP_RE.exec(quote);
   if (inQuote) return [quote.slice(0, inQuote.index), ""];
@@ -221,10 +241,12 @@ function beforeKeep(quote: string, post: string): [string, string] {
 
 export function exclusionAround(pre: string, quote: string, post: string): { label: string; text: string } | null {
   const written = pre + quote + post;
-  pre = oneNahi(pre).split(NEW_ASK_RE).pop() ?? "";
+  pre = oneNahi(pre).replace(ALL_KEEP_RE, "keep").split(NEW_ASK_RE).pop() ?? "";
   quote = oneNahi(quote);
   post = oneNahi(post).split(FIRST_VERB_RE)[0];
   [quote, post] = beforeKeep(quote, post);
+  // "Blog bhi nahi" and "blog ko bhi hata do": the small word changes nothing.
+  post = post.replace(/^(?:\s+(?:bhi|toh|hi|(?:to|ko)(?=\s+(?:bhi|nahi|mat|abhi)\b))(?=\s))+/i, "");
   // "No login contact form chahiye": the verb belongs to the form.
   if (/^\s+(?:bhi\s+)?(?:chahiye|chaiye)\b(?!\s+nahi)/i.test(post) && /\bno\s+[\w-]+\s+$/i.test(pre)) pre = "";
   // "Remove the newsletter from the site" rules out the newsletter, not the site.
@@ -236,8 +258,7 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
   ] as const) {
     for (const t of list) {
       const m = t.re.exec(t.before ? near : text);
-      // Quote the client's own spelling.
-      if (m) return { label: t.label, text: m[0].trim().replace(/\bnahi\b/i, (w) => written.match(NAHI_RE)?.[0] ?? w) };
+      if (m) return { label: t.label, text: asWritten(m[0].trim(), written) };
     }
   }
   return null;
@@ -245,7 +266,7 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
 
 // "5 pages login nahi chahiye" rules out the login, not the pages.
 export function quantitySuffix(post: string): string {
-  return /^\s*(?:pages?\s+)?(?:nah|nhi|mat\b|not\b|is\b|are\b|[:–-])/i.test(post) ? post : "";
+  return /^\s*(?:pages?\s+)?(?:(?:bhi|toh?|hi)\s+)?(?:nah|nhi|mat\b|not\b|is\b|are\b|[:–-])/i.test(post) ? post : "";
 }
 
 // "No login, blog or payments": the words between "no" and a later list entry.
@@ -253,12 +274,12 @@ const LIST_WORD = String.raw`(?!(?:need|want|add|include|just|only|please|build|
 const LIST_ENTRY = String.raw`${LIST_WORD}(?: ${LIST_WORD}){0,2}`;
 const LIST_JOIN = String.raw`(?:, ?(?:(?:and|or|aur) )?| (?:and|or|aur) )`;
 const EXCLUDED_LIST_RE = new RegExp(
-  String.raw`\b(?:no|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to) )(?:skip|avoid)(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)) ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
+  String.raw`\b(?:no|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)) ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
 
 const LIST_GOES_ON_RE = new RegExp(String.raw`^(?:, ?${LIST_ENTRY})*,? (?:and|or|aur) ${LIST_ENTRY}\s*(?:[.!?;,\n]|$)`, "iu");
 
 function excludedList(textBefore: string) {
-  const text = textBefore.slice(-120).replace(/\bno\s+wait\b/gi, "correction");
+  const text = oneNahi(textBefore.slice(-120)).replace(/\bno\s+wait\b/gi, "correction").replace(ALL_KEEP_RE, "keep");
   const hit = EXCLUDED_LIST_RE.exec(text);
   if (!hit) return null;
   return {
@@ -268,6 +289,8 @@ function excludedList(textBefore: string) {
     endsInOr: / or $/i.test(hit[0]),
     endsInComma: /,\s*$/.test(hit[0]),
     hasNumber: /\d/.test(hit[0]),
+    // "Skip login, blog mat bhoolna, gallery": part of the list is wanted.
+    hasRequest: /\b(?:keep|chahiye|chaiye|must|needed|required|[zj]a?roo?ri?|[zj]aruri?)\b/i.test(hit[0]),
   };
 }
 
@@ -280,7 +303,7 @@ export function followsExcludedList(textBefore: string): boolean {
 // middle of a sentence, the next entry can be a new instruction ("no login, gallery").
 export function surelyExcluded(textBefore: string, after: string): boolean {
   const list = excludedList(textBefore);
-  if (!list || list.hasNumber || list.word === "no") return false;
+  if (!list || list.hasNumber || list.hasRequest || list.word === "no") return false;
   if (startsRequest(after)) return false;
   return list.word !== "without" || list.opensSentence || list.joinedByWord || LIST_GOES_ON_RE.test(after);
 }
@@ -290,6 +313,7 @@ export function requestAfterList(textBefore: string, after: string): boolean {
   const list = excludedList(textBefore);
   if (!list || !startsRequest(after)) return false;
   if (list.word !== "no" && list.word !== "without") return true;
+  if (KEEP_RE.test(oneNahi(after.split(/[.!?;,\n]/)[0]))) return true;
   return list.endsInComma && /\b(?:must|needed|required|chahiye|chaiye|zaroori|essential|mandatory)\b/i.test(after.split(/[.!?;,\n]/)[0]);
 }
 
@@ -300,9 +324,10 @@ export function quantityAfterList(textBefore: string): boolean {
 
 // "Skip login, gallery is a must": the comma starts a new request.
 export function startsRequest(after: string) {
-  const rest = after.split(/[.!?;,\n]|\s(?:but|lekin)\s/i)[0];
-  return !/^\s*ke\b/i.test(rest) && !/\b(?:not|nahi|nahin)\b|n['’]t\b/i.test(rest)
-    && /\b(?:is|are|should|must|needed|required|chahiye|chaiye|zaroori|hona|honi|daal|rakho|banao)\b/i.test(rest);
+  const rest = oneNahi(after.split(/[.!?;,\n]|\s(?:but|lekin)\s/i)[0]);
+  if (KEEP_RE.test(rest)) return true;
+  return !/^\s*ke\b/i.test(rest) && !/\b(?:not|nahi|nahin|mat)\b|n['’]t\b/i.test(rest)
+    && /\b(?:is|are|should|must|needed|required|chahiye|chaiye|[zj]a?roo?ri?|[zj]aruri?|hona|honi|daal|rakho|banao)\b/i.test(rest);
 }
 
 // A fact about the past, an existing product or another business, not this job.
