@@ -24,6 +24,7 @@ import {
   VAGUE_PATTERNS,
   exclusionAround,
   followsExcludedList,
+  startsRequest,
   hasDigit,
   type Trigger,
 } from "./triggers";
@@ -389,12 +390,15 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       }
     }
 
-    if (/\b(?:either|or|ya)\b/i.test(context.replace(/\bor so\b/gi,"")) && !accepted) {
+    if (p.polarity !== "exclude" && /\b(?:either|or|ya)\b/i.test(context.replace(/\bor so\b/gi,"")) && !accepted) {
       lower("alternative", "Several options remain open", "question");
     }
     if (p.field === "deliverable" || p.field === "feature") {
       const reference = /\b(?:(?<!would )(?<!I )(?<!we )like|similar to|same as)\s+[\w-]+|\b[\w-]+\s+(?:jaisa|jaisi)\b/i.exec(context);
-      if (reference) lower("scope-reference", q(reference[0]) + " names a reference but leaves the features open");
+      // "Features like login" lists scope. "Features like Swiggy" names a reference.
+      const listed = /\b(?:features|things|pages)\s+$/i.test(context.slice(0, reference?.index)) && reference
+        && proposals.some((o) => o.field === "feature" && o.quote.toLowerCase().startsWith(reference[0].replace(/^like\s+/i, "").toLowerCase()));
+      if (reference && !listed) lower("scope-reference", q(reference[0]) + " names a reference but leaves the features open");
     }
 
     // Facts about an existing product, a competitor or someone else's price.
@@ -477,11 +481,13 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       item.rulesApplied.push("explicit-contrast");
       reasons.push("“nahi” rules out " + q(value));
     }
-    const exclusion = contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
+    const list = item.polarity === "exclude" && followsExcludedList(original.slice(bounds.start, range.start));
+    const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : exclusionAround(nearPre, quote, clause.post);
     if (/शायद|बाद में/.test(context)) lower("tentative", "The client left this open", "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".
-    if (item.polarity === "include" && !exclusion && !/^(?:only|just|sirf)\b/i.test(quote) && followsExcludedList(before)) {
+    if (item.polarity === "include" && !exclusion && !/^(?:only|just|sirf)\b/i.test(quote) && followsExcludedList(before)
+      && !(followsExcludedList(before, true) && startsRequest(original.slice(range.end, bounds.end)))) {
       lower("excluded-list", "it follows a list of things the client doesn't want");
     }
     if (item.polarity === "include" && exclusion) {
@@ -537,7 +543,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     }
 
     // Corrections the model claimed: verify the marker.
-    const wait = /\bno\s+wait\s*[,–—-]?\s*$/i.exec(original.slice(bounds.start, range.start));
+    const wait = /\bno\s+wait\s*[,–—-]?\s*(?:(?:an?|the)\s+)?$/i.exec(original.slice(bounds.start, range.start));
     const correction = (wait ? { text: "no wait", label: "correction" } : null) ?? match(CORRECTION_PATTERNS, context)
       ?? (msg && /^\s*(?:\S+\s+)?nahi[n]?,/i.test(msg.text) ? match(CORRECTION_PATTERNS, msg.text) : null);
     // A model may return only the final date. Recover the preceding
@@ -593,7 +599,27 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     working.push({ item, order: range.start, hasCorrectionMarker: correction, context });
   });
 
-  let items = mergeDuplicates(working);
+  // Local proposals have no supersedes metadata. Only infer a replacement
+  // when the old deliverable ends immediately before "no wait".
+  for (const w of working) {
+    if (w.item.field !== "deliverable" || w.hasCorrectionMarker?.text !== "no wait" ||
+        w.item.history.length || w.item.status !== "Confirmed") continue;
+    const old = working.find(other => other.item.field === "deliverable" && other.item.sourceEnd < w.order &&
+      /^[ \t]*,?[ \t]*no\s+wait\s*[,–—-]?\s*(?:(?:an?|the)\s+)?$/i.test(original.slice(other.item.sourceEnd, w.order)));
+    if (!old) continue;
+    const {value, quote, sourceStart, sourceEnd} = old.item;
+    w.item.history.push({value, quote, sourceStart, sourceEnd, reason:"superseded"});
+    w.item.rulesApplied.push("correction-verified");
+    w.item.reason = '“no wait” replaces ' + q(quote) + " with " + q(w.item.quote);
+  }
+  // A deliverable can coexist with others. Remove only the earlier source
+  // explicitly replaced by a verified correction, before duplicate merging.
+  const replaced = working.filter(w => w.item.field === "deliverable" &&
+    w.item.status === "Confirmed" && w.item.rulesApplied.includes("correction-verified"))
+    .flatMap(w => w.item.history.filter(h => h.reason === "superseded"));
+  let items = mergeDuplicates(working.filter(({ item }) => item.field !== "deliverable" ||
+    !replaced.some(h => h.sourceStart === item.sourceStart && h.sourceEnd === item.sourceEnd &&
+      h.value.toLowerCase() === item.value.toLowerCase())));
   items = resolveConflicts(items);
 
   // No clear deliverable: nothing may be Confirmed. A page count also counts
