@@ -5,6 +5,7 @@ const proposal = { items: [{ field: "deliverable", value: "website", quote: "web
 const completion = (content: string) => Response.json({ model: "openai/gpt-oss-20b", choices: [{ finish_reason: "stop", message: { content } }] });
 function setup(...responses: Response[]) {
   vi.stubEnv("GROQ_API_KEY", "test-key");
+  vi.stubEnv("CLOUDFLARE_AI_TOKEN", "");
   vi.stubEnv("BRIEFREADY_GROQ_MODEL", "");
   vi.stubEnv("BRIEFREADY_GROQ_BACKUP_MODEL", "");
   const request = vi.fn();
@@ -106,5 +107,67 @@ describe("when a Groq model is full", () => {
     vi.stubEnv("BRIEFREADY_GROQ_BACKUP_MODEL", "off");
     await callModel("website");
     expect(models(off)).toEqual([MAIN]);
+  });
+});
+
+describe("optional Cloudflare fallback", () => {
+  const account = "a".repeat(32);
+  function configured(...responses: Response[]) {
+    const request = setup(...responses);
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", account);
+    vi.stubEnv("CLOUDFLARE_AI_TOKEN", "cf-test");
+    return request;
+  }
+  const failure = (status: number) => new Response("private", { status, headers: { "retry-after": "30" } });
+  const success = () => completion(JSON.stringify(proposal));
+
+  it("uses separate credentials, the same masked messages and schema, then returns to Groq", async () => {
+    const request = configured(failure(429), failure(429), success(), success());
+    expect(await callModel("website [PERSON_1]")).toMatchObject({ ok: true, model: "@cf/openai/gpt-oss-20b", output: proposal });
+    const [url, options] = request.mock.calls[2];
+    expect(url).toBe(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`);
+    expect(options).toMatchObject({ redirect: "error", cache: "no-store", headers: { Authorization: "Bearer cf-test" } });
+    const primary = JSON.parse(request.mock.calls[0][1].body);
+    expect(JSON.parse(options.body)).toMatchObject({ messages: primary.messages, response_format: primary.response_format });
+    expect(await callModel("website")).toMatchObject({ model: "openai/gpt-oss-20b" });
+    expect(request.mock.calls[3][1].headers.Authorization).toBe("Bearer test-key");
+  });
+  it.each([503, 504, 408])("handles temporary status %i", async status => {
+    configured(failure(status), success());
+    expect(await callModel("website")).toMatchObject({ ok: true, model: "@cf/openai/gpt-oss-20b" });
+  });
+  it("preserves the original rate limit on invalid JSON, refusal or provider error", async () => {
+    for (const response of [completion("private"), failure(403), Response.json({ choices: [{ finish_reason: "content_filter" }] })]) {
+      const request = configured(failure(429), failure(429), response);
+      const result = await callModel("website");
+      expect(result).toMatchObject({ code: "rate_limited", retryAfterSeconds: 30 });
+      expect(JSON.stringify(result)).not.toContain("private");
+      expect(request).toHaveBeenCalledTimes(3);
+    }
+  });
+  it("keeps comparisons and explicit models pinned", async () => {
+    for (const opts of [{ mode: "baseline" as const }, { model: "pinned" }]) {
+      const request = configured(failure(429));
+      await callModel("website", opts);
+      expect(request).toHaveBeenCalledTimes(1);
+    }
+  });
+  it("does not forward refusals, authentication errors or schema errors", async () => {
+    for (const response of [failure(401), failure(403), Response.json({ choices: [{ finish_reason: "content_filter" }] }), completion("bad")]) {
+      const request = configured(response, completion("bad"));
+      await callModel("website");
+      expect(request.mock.calls.every(([url]) => url.startsWith("https://api.groq.com/"))).toBe(true);
+    }
+  });
+  it("stops when the backup declines after the primary rate limit", async () => {
+    const request = configured(failure(429), Response.json({ choices: [{ finish_reason: "content_filter" }] }));
+    expect(await callModel("website")).toMatchObject({ code: "rate_limited" });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+  it("skips malformed or incomplete configuration", async () => {
+    const request = configured(failure(503));
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "../invalid");
+    await callModel("website");
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });
