@@ -72,7 +72,7 @@ The Round 2 report documents the earlier Claude implementation. The app now also
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 221 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and all 222 tests work without an API key. The Round 2 report lists 172 because it was written before the later tests were added.
 
 ~~~sh
 npm ci
@@ -106,14 +106,14 @@ The server checks origin, size and input length, returns no-store responses and 
 
 ## How we built it
 
-Arshil uploaded the initial app from a shared workspace in one commit. The log shows the uploader. The following review areas come from the team plan.
+Arshil uploaded the initial app from a shared workspace in one commit. The log shows who uploaded the work, so it cannot show who wrote each part of that first version. The review areas come from the team plan.
 
-| Member | Review area | Evidence status |
+| Member | Review area | In the commit history |
 |---|---|---|
-| Ayan Alam · lead | Acceptance cases, labels, presentation | Individual code contribution unverified |
-| Arshil Khan | Model integration, evaluation and repository | Initial upload and README history under arshilkxwork |
-| Bhavya Nayal | Checker, triggers and thread rules | Individual code contribution unverified |
-| Vaidik Garg | Review UI, editing and accessibility | Individual code contribution unverified |
+| Ayan Alam · lead | Acceptance cases, labels, presentation | Limit and wording fixes with their tests, demo video |
+| Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq support, evaluation, README |
+| Bhavya Nayal | Checker, triggers and thread rules | No separate commits |
+| Vaidik Garg | Review UI, editing and accessibility | No separate commits |
 
 ## Round 3
 
@@ -130,4 +130,4 @@ A first studio pilot could show the quote behind each added, removed or revised 
 - [ ] We did **not** use an LLM or AI tool to build this project.
 - [x] We used an LLM / AI agent, details below.
 
-Claude Code (claude-opus-5-5) assisted planning, implementation, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
+Claude Code (claude-opus-5-5) assisted planning, implementation, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script, record and edit the demo video. Its narration is a synthetic voice, and the AI answers in it are saved responses from the live site. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
