@@ -108,7 +108,7 @@ export const APPROXIMATE_PATTERNS: Trigger[] = [
 
 // Words that rule something out when they come BEFORE it ("no login").
 export const EXCLUSION_PATTERNS: Trigger[] = [
-  { re: /\bno\b(?!\s+(?:problem|issues?|worries|later|more|less|fewer|doubt|objection)\b)/i, label: "no" },
+  { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection)\b)/i, label: "no" },
   { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement)\b/i, label: "do not include" },
   { re: /\bwithout\b/i, label: "without" },
   // "not asking for", "aren't looking for", "don't really want", but not "don't forget to include".
@@ -160,11 +160,12 @@ const EXCLUDED_LIST_RE = new RegExp(
 
 // textBefore: the sentence up to the item. Only its end matters.
 export function followsExcludedList(textBefore: string): boolean {
-  return EXCLUDED_LIST_RE.test(textBefore.slice(-120));
+  return EXCLUDED_LIST_RE.test(textBefore.slice(-120).replace(/\bno\s+wait\b/gi, "correction"));
 }
 
 // A fact about the past, an existing product or another business, not this job.
 export const BACKGROUND_PATTERNS: Trigger[] = [
+  { re: /\b(?:hate|dislike|loathe|can['’]?t stand|don['’]?t like)\b|नापसंद/i, label: "a dislike" },
   { re: /\bcompet(?:itor|ition)(?:['’]?s|s['’])?\b/i, label: "competitor" },
   { re: /\b(?:old|previous|existing|current|last|earlier)\s+(?:web)?(?:site|app|page|version|agency|developer|designer|budget|project|logo)\s+(?:had|has|have|was|were|is|cost|used|came|took)\b/i, label: "the existing one" },
   { re: /\b(?:friend|neighbou?r|cousin|brother|sister|uncle|aunt|partner|boss)\s+(?:paid|spent|got|built|made|used)\b/i, label: "someone else's project" },
@@ -197,6 +198,7 @@ export const OTHER_PRICE_PATTERNS: Trigger[] = [
 
 // Explicit correction markers. Only these let a later value replace an earlier one.
 export const CORRECTION_PATTERNS: Trigger[] = [
+  { re: /\bno\s+wait\b/i, label: "no wait" },
   { re: /\bactually\b/i, label: "actually" },
   { re: /\bmake\s+it\b/i, label: "make it" },
   { re: /\bchange(?:d)?\s+(?:it\s+|that\s+)?to\b/i, label: "change to" },

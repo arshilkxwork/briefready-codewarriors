@@ -19,7 +19,7 @@ describe("Groq adapter", () => {
     expect(result).toMatchObject({ ok: true, model: "openai/gpt-oss-20b", output: proposal });
     const [url, options] = request.mock.calls[0];
     expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
-    expect(JSON.parse(options.body)).toMatchObject({ model: "openai/gpt-oss-20b", response_format: { type: "json_schema", json_schema: { strict: true } } });
+    expect(JSON.parse(options.body)).toMatchObject({ temperature: 0, model: "openai/gpt-oss-20b", response_format: { type: "json_schema", json_schema: { strict: true } } });
     expect(options.body).toContain("[PERSON_1]");
     expect(options.signal).toBeInstanceOf(AbortSignal);
     expect(options.redirect).toBe("error");
