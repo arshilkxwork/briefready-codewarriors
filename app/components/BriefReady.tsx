@@ -331,7 +331,7 @@ export default function BriefReady() {
           <div className="intake-actions">
             <button type="button" className="btn btn-primary" disabled={phase === "loading"} onClick={() => runLocal(text)}>Check locally</button>
             <button type="button" onClick={() => void analyze(text)} className="btn btn-secondary" disabled={phase === "loading"}>
-              {phase === "loading" ? "Checking…" : "Check with Claude"}
+              {phase === "loading" ? "Checking…" : "Check with AI"}
             </button>
             {text && phase !== "loading" ? (
               <button
@@ -361,8 +361,8 @@ export default function BriefReady() {
             ) : null}
           </div>
           <p className="privacy" id="privacy-note">
-            Local checks stay in this tab and recognise common terms. Choosing Claude sends your original to our server,
-            which masks some identifiers before calling Anthropic. Masking can miss details. Remove sensitive information first.
+            Local checks stay in this tab and recognise common terms. Choosing AI analysis sends your original to our server,
+            which masks some identifiers before calling the configured AI provider. Masking can miss details. Remove sensitive information first.
             Drafts stay in tab storage until cleared or closed.
           </p>
         </form>
@@ -552,7 +552,7 @@ export default function BriefReady() {
                         <button type="button" className="btn btn-secondary" onClick={addReply} disabled={!reply.trim() || phase !== "done"}>
                           Add reply and check again
                         </button>
-                        <span className="group-note">Edits are kept. Recheck {origin.kind === "live" ? "with Claude" : "locally using common phrases"}.</span>
+                        <span className="group-note">Edits are kept. Recheck {origin.kind === "live" ? "with AI" : "locally using common phrases"}.</span>
                       </div>
                     </div>
                   </section>
