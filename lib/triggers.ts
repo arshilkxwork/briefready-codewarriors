@@ -30,6 +30,11 @@ export const TENTATIVE_PATTERNS: Trigger[] = [
   { re: /\bsoch\s*(?:rah[eai]|te|ta|ti)\b/i, label: "soch rahe" },
   { re: /\bbaad\s+m(?:e|ei|ein|ai)n?\b/i, label: "baad mein" },
   { re: /\bagar\s+(?:zarurat|zaroorat|budget|time)\b/i, label: "agar zarurat" },
+  { re: /\bcan\s+wait\b/i, label: "can wait" },
+  { re: /\bnot\s+a\s+priority\b/i, label: "not a priority" },
+  { re: /\bdown\s+the\s+line\b/i, label: "down the line" },
+  { re: /\bhold\s+off\b/i, label: "hold off" },
+  { re: /\bdekh\s+lenge\b/i, label: "dekh lenge" },
 ];
 
 // Unresolved questions about an option ("Could we use WordPress?").
