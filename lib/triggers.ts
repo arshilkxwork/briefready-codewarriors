@@ -148,7 +148,8 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   // "App nahi, website chahiye", but not "website nahi hai" or "nahi pata".
   { re: /^\s+nah(?:i|in|ee)(?:\s*$|\s+(?!(?:hai|hain|h|tha|thi|the|pata|to|toh|ho|hua|hui|bana|bani|chal|chala|chalta|chalti|kaam|khul|khulta|khulti|mil|mila|mili|aa|aata|aati|dikh|kar|karta|karti)\b)[\w-]+)/i, label: "nahi" },
   { re: /\b(?:zarurat|zaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
-  { re: /\bmat\s+(?:dalo|daalo|karo|rakho|banao)\b/i, label: "mat karo" },
+  { re: /\bmat\s+(?:dalo|daalo|dalna|daalna|karo|karna|rakho|rakhna|banao|banana)\b/i, label: "mat karo" },
+  { re: /\brehne\s+do\b/i, label: "rehne do" },
 ];
 
 // Finds the words that rule an item out, looking on the correct side of it.
