@@ -4,7 +4,7 @@
 
 A freelancer can copy the right number and still make the wrong promise. BriefReady keeps the limit, the evidence and the open question together in an editable project brief.
 
-[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Two-minute walkthrough](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
+[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Demo video (2:34)](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
 **CodeWarriors India 2026 · Round 2 · Team ayanalamxnaruto**
 
