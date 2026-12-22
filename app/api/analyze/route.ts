@@ -1,5 +1,7 @@
 import type { AnalyzeError, AnalyzeResponse } from "@/lib/contracts";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
+import { unmaskString } from "@/lib/mask";
+import { FIELD_LABELS } from "@/lib/templates";
 import { callModel } from "@/lib/model";
 import { buildAnalysis, clientToken, prepare } from "@/lib/pipeline";
 import { clientKey, RateLimiter } from "@/lib/rateLimit";
@@ -75,11 +77,11 @@ export async function POST(request: Request) {
     return fail("too_long", `The limit is ${MAX_INPUT_CHARS.toLocaleString("en-IN")} characters; trim it and try again.`);
   }
 
-  let payload: { text?: unknown; clientName?: unknown };
+  let payload: { text?: unknown; clientName?: unknown; mode?: unknown };
   try {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("not an object");
-    payload = parsed as { text?: unknown; clientName?: unknown };
+    payload = parsed as { text?: unknown; clientName?: unknown; mode?: unknown };
   } catch {
     return fail("bad_request", "Send JSON with a text field.");
   }
@@ -104,11 +106,21 @@ export async function POST(request: Request) {
     typeof payload.clientName === "string" && payload.clientName.length <= MAX_CLIENT_NAME ? payload.clientName : null;
   const prep = prepare(input.text, requestedClient);
 
+  const plain = payload.mode === "baseline";
   const result = await callModel(prep.masked.masked, {
+    mode: plain ? "baseline" : "briefready",
     isThread: prep.thread.isThread,
     clientToken: clientToken(prep),
   });
   if (!result.ok) return fail(result.code, result.message, result.retryAfterSeconds);
+
+  if (plain) {
+    const lines = result.output.items.map(p => [
+      FIELD_LABELS[p.field], p.proposedStatus, p.polarity === "exclude" ? "Exclude" : "",
+      p.qualifier === "none" ? "" : p.qualifier.replaceAll("_", " "), unmaskString(prep.masked, p.value),
+    ].filter(Boolean).join(" · "));
+    return Response.json({ model: result.model, lines }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   const analysis: AnalyzeResponse = buildAnalysis(
     prep,

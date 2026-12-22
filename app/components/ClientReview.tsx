@@ -1,0 +1,80 @@
+"use client";
+
+import { useState } from "react";
+import type { AnalyzeResponse } from "@/lib/contracts";
+import { FIELD_LABELS, formatValue, type EditableBrief, type EditableChecklist } from "@/lib/templates";
+import { proposalLines } from "@/lib/proposals";
+import CopyButton from "./CopyButton";
+
+type Comparison = { model: string; lines: string[] };
+
+export function PromptComparison({ result, text }: { result: AnalyzeResponse; text: string }) {
+  const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  async function compare() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, clientName: result.thread.clientName, mode: "baseline" }),
+        signal: AbortSignal.timeout(55000),
+      });
+      if (res.status === 429) {
+        const delay = Number(res.headers.get("retry-after"));
+        setMessage("Comparison limit reached. Try again in " + (delay > 0 ? Math.ceil(delay) : 60) + " seconds.");
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data.lines)) throw new Error();
+      setComparison(data);
+    } catch {
+      setMessage("Comparison unavailable. Your checked brief is unchanged.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const checked = result.items.map(i => [FIELD_LABELS[i.field], i.status,
+    i.polarity === "exclude" ? "Exclude" : "", formatValue(i)].filter(Boolean).join(" · "));
+  return <div className="prompt-compare">
+    <h3>Would a plain prompt agree?</h3>
+    <p className="group-note">Send the same request for one more AI check with a short prompt. The comparison stays out of your brief.</p>
+    {!comparison && <button type="button" disabled={busy} className="btn btn-secondary" onClick={compare}>
+      {busy ? "Comparing…" : "Compare with a plain prompt"}
+    </button>}
+    <p role="status">{message}</p>
+    {comparison && <div className="pair">
+      {[{ label: "Plain prompt", model: comparison.model, lines: comparison.lines },
+        { label: "BriefReady", model: result.source.model, lines: checked }].map(side =>
+        <section key={side.label}><h4>{side.label}</h4><p>{side.model}</p>
+          {side.lines.length ? <ul>{side.lines.map((line,n) => <li key={n}>{line}</li>)}</ul> : <p>No items returned.</p>}
+        </section>)}
+    </div>}
+  </div>;
+}
+
+export function ClientReview({ brief, checklist }: { brief: EditableBrief; checklist: EditableChecklist }) {
+  const proposals = proposalLines(brief, checklist);
+  const [votes, setVotes] = useState<Record<string,string>>({});
+  const lines = [...new Set([...brief.filter(s => !s.edited && s.itemIds.length).map(s => s.label + " · " + s.value),
+    ...proposals.map(p => "Proposed · " + p)])];
+  return <div className="client-preview">
+    <h3>You propose</h3>
+    <p className="group-note">Edit a brief field or add a checklist line to suggest a decision. Only the client can approve it.</p>
+    {proposals.length > 0 && <><ul>{proposals.map((p,i) => <li key={i}>{p}</li>)}</ul>
+      <CopyButton label="Copy proposals" getText={() => "Proposed for your review\n" + proposals.join("\n")} /></>}
+    <details>
+      <summary>Preview client approval</summary>
+      <p>Local simulation. Choices stay on this screen. No link is sent and the brief stays unchanged.</p>
+      {lines.length === 0 && <p>Add a proposal to try the preview.</p>}
+      {lines.map(line => <fieldset key={line}>
+        <legend>{line}</legend>
+        {["Approve", "Change", "Not sure"].map(choice =>
+          <button key={choice} type="button" className="btn btn-secondary" aria-pressed={votes[line] === choice}
+            onClick={() => setVotes(v => ({...v, [line]: choice}))}>{choice}</button>)}
+      </fieldset>)}
+      <p role="status">{lines.filter(l => votes[l] === "Approve").length} of {lines.length} approved in this preview</p>
+    </details>
+  </div>;
+}
