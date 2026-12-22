@@ -331,6 +331,12 @@ export default function BriefReady() {
             ref={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
             placeholder={"Paste an email, a DM or a WhatsApp chat. For example:\nNeed a website for my bakery, about 5 pages. Maybe online orders later. No login."}
             rows={7}
             aria-describedby="request-meta privacy-note"
