@@ -37,6 +37,8 @@ function collectSpans(text: string, extraNames: string[]): RawSpan[] {
   const patterns: [MaskKind, RegExp][] = [
     ["HANDLE", /(?<![\w.])@[\w.-]*\w/g],
     ["ID", /\b(?:\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]|[A-Z]{5}\d{4}[A-Z])\b/gi],
+    // "3 pages for login road map" is scope, not a street.
+    ["ADDRESS", /\b\d{1,5}[A-Z]?,?[ \t]+(?!(?:pages?|items?|screens?|products?|photos?|images?|days?|weeks?|months?)\b)(?:[A-Z][\w.-]*[ \t]+){1,5}(?:street|st|road|rd|avenue|lane|nagar|marg|sector|block)\b/gi],
     ["ADDRESS", /\b(?:Sector|sector|SECTOR)[ \t-]+\d{1,3}[a-zA-Z]?\b(?:,[ \t]*[A-Z][a-z]+)?/g],
     ["ADDRESS", /\baddress\s*:\s*[^\n;]{3,100}/gi],
     ["PERSON", /\b[A-Z][a-z]+(?: [A-Z][a-z]+)?(?= here\b)/g],
@@ -44,13 +46,6 @@ function collectSpans(text: string, extraNames: string[]): RawSpan[] {
   ];
   for (const [kind, pattern] of patterns) {
     for (const m of text.matchAll(pattern)) push(m.index, m.index + m[0].length, kind);
-  }
-  // Match street suffixes in any case, then check capitalization separately.
-  for (const m of text.matchAll(/\b\d{1,5}[a-z]?(,?)[ \t]+((?:[\w.-]+[ \t]+?){1,5}?)(?:street|st|road|rd|avenue|lane|nagar|marg|sector|block)\b/gi)) {
-    if (/^(?:pages?|items?)\b/i.test(m[2])) continue;
-    if (m[1] || m[2].trim().split(/\s+/).every(word => /^[A-Z]/.test(word))) {
-      push(m.index, m.index + m[0].length, "ADDRESS");
-    }
   }
   for (const m of text.matchAll(EMAIL_RE)) push(m.index!, m.index! + m[0].length, "EMAIL");
   for (const m of text.matchAll(URL_RE)) push(m.index!, m.index! + m[0].length, "URL");

@@ -184,6 +184,13 @@ export function followsExcludedList(textBefore: string, explicitOnly = false): b
   return !!hit && !(explicitOnly && /^(?:no|without)\b/i.test(hit[0]));
 }
 
+// "Skip login, gallery is a must": the comma starts a new request.
+export function startsRequest(after: string) {
+  const rest = after.split(/[.!?;,\n]|\s(?:but|lekin)\s/i)[0];
+  return !/^\s*ke\b/i.test(rest) && !/\b(?:not|nahi|nahin)\b|n['’]t\b/i.test(rest)
+    && /\b(?:is|are|should|must|needed|required|chahiye|chaiye|zaroori|hona|honi|daal|rakho|banao)\b/i.test(rest);
+}
+
 // A fact about the past, an existing product or another business, not this job.
 export const BACKGROUND_PATTERNS: Trigger[] = [
   { re: /\b(?:hate|dislike|loathe|can['’]?t stand|don['’]?t like)\b|नापसंद/i, label: "a dislike" },

@@ -24,6 +24,7 @@ import {
   VAGUE_PATTERNS,
   exclusionAround,
   followsExcludedList,
+  startsRequest,
   hasDigit,
   type Trigger,
 } from "./triggers";
@@ -393,8 +394,11 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       lower("alternative", "Several options remain open", "question");
     }
     if (p.field === "deliverable" || p.field === "feature") {
-      const reference = /\b(?:(?<!would )(?<!I )(?<!we )(?<!features )(?<!things )(?<!pages )like|similar to|same as)\s+[\w-]+|\b[\w-]+\s+(?:jaisa|jaisi)\b/i.exec(context);
-      if (reference) lower("scope-reference", q(reference[0]) + " names a reference but leaves the features open");
+      const reference = /\b(?:(?<!would )(?<!I )(?<!we )like|similar to|same as)\s+[\w-]+|\b[\w-]+\s+(?:jaisa|jaisi)\b/i.exec(context);
+      // "Features like login" lists scope. "Features like Swiggy" names a reference.
+      const listed = /\b(?:features|things|pages)\s+$/i.test(context.slice(0, reference?.index)) && reference
+        && proposals.some((o) => o.field === "feature" && o.quote.toLowerCase().startsWith(reference[0].replace(/^like\s+/i, "").toLowerCase()));
+      if (reference && !listed) lower("scope-reference", q(reference[0]) + " names a reference but leaves the features open");
     }
 
     // Facts about an existing product, a competitor or someone else's price.
@@ -482,7 +486,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     if (/शायद|बाद में/.test(context)) lower("tentative", "The client left this open", "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".
-    if (item.polarity === "include" && !exclusion && !/^(?:only|just|sirf)\b/i.test(quote) && followsExcludedList(before)) {
+    if (item.polarity === "include" && !exclusion && !/^(?:only|just|sirf)\b/i.test(quote) && followsExcludedList(before)
+      && !(followsExcludedList(before, true) && startsRequest(original.slice(range.end, bounds.end)))) {
       lower("excluded-list", "it follows a list of things the client doesn't want");
     }
     if (item.polarity === "include" && exclusion) {

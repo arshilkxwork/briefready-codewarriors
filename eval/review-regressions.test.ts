@@ -64,3 +64,16 @@ it("does not exclude the new instruction or turn a ceiling into an exclusion", (
   expect(items.find(i=>i.value==="gallery")).toMatchObject({polarity:"include",status:"Confirmed"});
   expect(items.find(i=>i.field==="pages")).toMatchObject({polarity:"include",qualifier:"at_most"});
 });
+
+it.each(["Skip login, gallery is a must", "Don't add login, gallery is needed", "Avoid login, gallery chahiye", "Bina login, gallery chahiye", "Skip login and gallery is needed", "Skip login, blog, gallery is a must"])("keeps the new request after an exclusion: %s", line => {
+  const {items} = localAnalysis("Need a website. " + line + ".");
+  expect(items.find(i=>i.value==="gallery")).toMatchObject({polarity:"include",status:"Confirmed"});
+  expect(items.find(i=>i.value==="login")).toMatchObject({polarity:"exclude",status:"Confirmed"});
+});
+it.each(["42 mg road", "23 park street", "7 Lake view road"])("still masks an address typed without capitals: %s", address => {
+  expect(mask("My shop is at " + address + ".").masked).toBe("My shop is at [ADDRESS_1].");
+  expect(mask("Need 5 pages " + address + ".").masked).toBe("Need 5 pages [ADDRESS_1].");
+});
+it.each(["features like Swiggy", "pages like zomato"])("asks about a reference in '%s'", text => {
+  expect(localAnalysis("Need a website with " + text + ".").items[0].status).toBe("Unclear");
+});
