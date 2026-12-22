@@ -91,7 +91,7 @@ An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Gr
 
 ## Run locally
 
-Use Node 22 LTS and npm. Local checks and all 453 tests work without an API key.
+Use Node 22 LTS and npm. Local checks and the full test suite work without an API key. Run `npm test` for the current count or open the [latest verification runs](https://github.com/arshilkxwork/briefready-codewarriors/actions) for the results on GitHub.
 
 ~~~sh
 npm ci
