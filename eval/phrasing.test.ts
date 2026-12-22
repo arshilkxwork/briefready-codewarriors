@@ -124,3 +124,16 @@ it("lists sentences that produced nothing", () => {
   const text = "We want a booking app. It must not have ads. Budget 50k.";
   expect(unreadSentences(text, localAnalysis(text).items)).toEqual(["It must not have ads."]);
 });
+
+it("doesn't call a chat answer unread when its question was read", () => {
+  const unread = (reply: string, question = "WordPress chalega?") => {
+    const text = `Client: website chahiye\nYou: ${question}\nClient: ${reply}`;
+    return unreadSentences(text, localAnalysis(text).items);
+  };
+  expect(unread("haan lekin abhi nahi")).toEqual([]);
+  expect(unread("yes but not now")).toEqual([]);
+  // New information and answers to questions that were not read still show.
+  expect(unread("haan aur mascot bhi chahiye")).toEqual(["Client: haan aur mascot bhi chahiye"]);
+  expect(unread("mascot zaroor banana hai")).toEqual(["Client: mascot zaroor banana hai"]);
+  expect(unread("haan lekin abhi nahi", "Mascot banau kya?")).toContain("Client: haan lekin abhi nahi");
+});

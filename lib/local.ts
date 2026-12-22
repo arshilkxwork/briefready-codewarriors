@@ -3,6 +3,7 @@
 import type { Field } from "./contracts";
 import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
+import { parseThread } from "./threads";
 import { exclusionAround } from "./triggers";
 import type { ReviewItem } from "./contracts";
 
@@ -73,14 +74,28 @@ export function localAnalysis(text: string, clientName?: string | null) {
 
 // Sentences that produced no item. Local patterns can miss things, so the
 // screen lists these instead of leaving a gap the reader can't see.
+// A short yes, no or "not now" to a suggestion that did produce an item has
+// already been weighed with that suggestion.
+const SHORT_ANSWER_RE =
+  /^(?:ha+n?|ji|yes|yeah|yep|ok(?:ay)?|sure|fine|done|no|nope|na+h?i?n?|not|maybe|shayad|chalega|the+k|thi+k)(?![a-z])/i;
+const ADDS_MORE_RE = /\b(?:aur|and|also|bhi|plus|add|with)\b|\d/i;
+
 export function unreadSentences(text: string, items: ReviewItem[]): string[] {
   const spans = items.flatMap((i) => [i, ...i.history]);
+  const covers = (start: number, end: number) => spans.some((s) => s.sourceStart < end && s.sourceEnd > start);
+  const thread = parseThread(text);
+  const answers = !thread.isThread ? [] : thread.messages.filter((m, i) => {
+    const asked = thread.messages[i - 1];
+    return asked && asked.name !== m.name && covers(asked.start, asked.end)
+      && SHORT_ANSWER_RE.test(m.text.trim()) && m.text.trim().split(/\s+/).length <= 6 && !ADDS_MORE_RE.test(m.text);
+  });
   const out: string[] = [];
   for (const m of text.matchAll(/(?:[^.!?\n]|[.](?=\S))+[.!?]*/g)) {
     const end = m.index + m[0].length;
     const sentence = m[0].trim();
     if (sentence.split(/\s+/).length < 3 || /^(?:Q:|Client's reply)/i.test(sentence)) continue;
-    if (!spans.some((s) => s.sourceStart < end && s.sourceEnd > m.index)) out.push(sentence);
+    if (answers.some((a) => a.start < end && a.end > m.index)) continue;
+    if (!covers(m.index, end)) out.push(sentence);
   }
   return out;
 }
