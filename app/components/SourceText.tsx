@@ -47,7 +47,7 @@ export default function SourceText({
     const b = points[i + 1];
     const chunk = text.slice(a, b);
     if (gaps.some(g => g.start <= a && g.end >= b)) {
-      pieces.push(<mark key={a} className="scope-gap" title="Not captured, please check">{chunk}</mark>);
+      pieces.push(<mark key={a} className="scope-gap" title="Compare this phrase with the brief">{chunk}</mark>);
       continue;
     }
     const covering = marks.filter((m) => m.start <= a && m.end >= b);
