@@ -8,6 +8,34 @@ type Aside = { text: string; reason: string };
 const OTHER_COUNT_RE = /^\s*\+?\s*(?:se\s+(?:zyada|jyada)\s+)?(followers|subscribers|students|customers|clients|users|members|products?|items?|orders?|people|photos?|images?|videos?|reels|visitors|downloads)\b/i;
 const OWN_PRICE_RE = /\b(?:fees?|membership|renewal|delivery|shipping|(?:we|hum)\s+sell|start(?:s|ing)?\s+(?:at|from)|orders?\s+(?:under|above|over|below)|(?:course|class|product)s?\s+(?:costs?|price)|products?\s+ki\s+price)\b/i;
 const OTHER_DATE_RE = /\baaj\s*kal\b|\b(?:call|closed|open)\b|\b(?:bhej\s*(?:dung[ai]|denge)|(?:i|we)(?:['’]?ll|\s+will)\s+(?:send|share|visit|provide))\b/i;
+// Words that describe the job, not a price or a call: "call booking", "open 24/7",
+// "delivery tracking", "a website for my gym membership".
+const JOB_CALL_RE = /\b(?:call\s+(?:booking|button|cent(?:er|re)|tracking|scheduling|recording|log|feature|option|management|reminder)s?|(?:click|tap)[\s-]+to[\s-]+call|open\s+(?:24|source\b))/gi;
+const JOB_PRICE_RE = /\b(?:(?:delivery|shipping|membership|renewal)\s+(?:tracking|apps?|websites?|sites?|pages?|system|management|portal|form|platform|module|feature)|for\s+(?:my|our|the|an?)\s+(?:[\w-]+\s+){0,2}(?:delivery|shipping|membership))\b/gi;
+const FREE_DELIVERY_RE = /\bfree\s+(?:home\s+)?(?:delivery|shipping)\b/gi;
+const ASKS_RE = /\b(?:need|want|build|make|create|looking\s+for|chahiye|chaiye|banwan[ai]|bana(?:na|o)?)\b/i;
+const DELIVERABLE_RE = /\b(?:websites?|sites?|apps?|landing\s+page|store|portal|dashboard|platform)\b/i;
+
+// "Need a website for my shop open on weekends by 15 Jan": the date is for the
+// website. "Shop will open by 15 Jan" and "call me by 15 Jan" are not.
+function dueDate(pre: string, post: string): boolean {
+  if (!ASKS_RE.test(pre + post) || !DELIVERABLE_RE.test(pre + post)) return false;
+  if (/^\s*tak\b/i.test(post)) return !/^\s*tak\s+(?:call|open|closed)\b/i.test(post);
+  const lead = /\s+(?:by|before|within)\s+$/i.exec(pre);
+  if (!lead) return false;
+  const before = pre.slice(0, lead.index);
+  return !/\bcall\b/i.test(before) && !/\b(?:open|closed)(?:\s+(?:up|again|for\s+[\w-]+))?$/i.test(before);
+}
+
+// The amount follows the request itself: "a food delivery app for 2 lakh".
+function jobPrice(pre: string, context: string, post: string): string {
+  if (!ASKS_RE.test(context) || !DELIVERABLE_RE.test(context)) return context;
+  const lead = /\b(for|in|within|under|below|upto|up\s+to|around|about)\s+$/i.exec(pre)?.[1] ?? /^\s*(?:mein|me|tak|ke\s+andar)\b/i.exec(post)?.[0];
+  if (!lead) return context;
+  const rest = context.replace(JOB_PRICE_RE, " ");
+  return /^(?:for|in|within)$/i.test(lead) ? rest.replace(FREE_DELIVERY_RE, " ") : rest;
+}
+
 const OTHER_SPAN_RE = /^\s*(?:ago|long|old|trial|a\s+week|free|(?:of\s+)?support|warranty|se(?!\s+(?:pehle|kam|zyada|jyada|upar)\b))\b/i;
 const NOT_DUE_RE = /^\s*ke\s+baad\b/i;
 
@@ -23,10 +51,12 @@ export function describesSomethingElse(
   if (field === "budget") {
     const count = OTHER_COUNT_RE.exec(post);
     if (count) return { text: count[1], reason: "counts something else, not money" };
-    return /\bbudget\b/i.test(context) ? null : hit(OWN_PRICE_RE.exec(context), "is a price in the client's business, not the budget");
+    return /\bbudget\b/i.test(context) ? null : hit(OWN_PRICE_RE.exec(jobPrice(pre, context, post)), "is a price in the client's business, not the budget");
   }
   if (field === "deadline") {
-    return hit(OTHER_DATE_RE.exec(context), "gives a date for something else")
+    const job = [pre, post].map((s) => s.replace(JOB_CALL_RE, " ")) as [string, string];
+    const other = OTHER_DATE_RE.exec(job[0] + quote + job[1]);
+    return hit(other && /^(?:call|open|closed)$/i.test(other[0]) && dueDate(...job) ? null : other, "gives a date for something else")
       ?? hit(OTHER_SPAN_RE.exec(post), "is a length of time, not a due date")
       ?? hit(NOT_DUE_RE.exec(post) ?? /\bnot\s+before\s+$/i.exec(pre), "says when it can start, not when it is due");
   }
