@@ -1,5 +1,6 @@
 "use client";
 
+import QuoteCheck from "./QuoteCheck";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
@@ -450,6 +451,8 @@ export default function BriefReady() {
               : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."
               : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
           </p>
+
+          <QuoteCheck key={analyzedText} items={result.items} />
 
           {result.requestType === "no-clear-deliverable" ? (
             <section className="no-deliverable" role="status">
