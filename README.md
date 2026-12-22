@@ -78,7 +78,7 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
                                         ↓
               Confirmed / Unclear / Missing → draft → edit → copy
 
-**Code can lower a status or remove a proposal. It can never raise one.** The checker maps masked offsets back to the original and enforces the invariant with assertNotRaised. Missing fields are computed separately. A new reply triggers a new analysis.
+**Code can lower a status or remove a proposal. It can never raise one.** If the AI leaves out an opinion or a “maybe” that the local patterns recognise, code adds it as Unclear and says so. The checker maps masked offsets back to the original and enforces the invariant with assertNotRaised. Missing fields are computed separately. A new reply triggers a new analysis.
 
 | Mode | Proposal source | What to expect |
 |---|---|---|

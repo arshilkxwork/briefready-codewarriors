@@ -4,6 +4,7 @@
 import type { AnalyzeErrorCode, AnalyzeResponse } from "./contracts";
 import { buildAnalysis, prepare } from "./pipeline";
 import { proposalsFor, SAMPLES } from "./samples";
+import { addSkipped } from "./skipped";
 import saved from "./savedAnswers.json";
 
 type Saved = { text: string; savedAt: string; response: AnalyzeResponse };
@@ -17,10 +18,11 @@ export function savedAnswer(text: string, clientName: string | null, code: Analy
   if (INPUT_ERRORS.includes(code)) return null;
   // Offsets point into the saved text, so only space after it may differ.
   const demo = DEMO_ANSWERS.find((d) => d.text === text.trimEnd());
-  if (demo) return demo.response;
+  if (demo) return addSkipped(prepare(demo.text, clientName), demo.response);
   const sample = SAMPLES.find((s) => !s.inputOnly && normal(s.text) === normal(text) && (s.clientName ?? null) === clientName);
   if (!sample) return null;
   const recorded = proposalsFor(sample, true);
   if (recorded.origin !== "recorded") return null;
-  return buildAnalysis(prepare(text, clientName), recorded.items, { kind: "sample", model: recorded.model });
+  const prep = prepare(text, clientName);
+  return addSkipped(prep, buildAnalysis(prep, recorded.items, { kind: "sample", model: recorded.model }));
 }
