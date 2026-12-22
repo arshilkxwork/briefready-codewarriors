@@ -1,0 +1,1 @@
+BriefReady preserves a strict budget ceiling, a minimum page count and an open decision about login.
