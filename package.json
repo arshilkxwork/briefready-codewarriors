@@ -8,9 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "eval": "tsx --env-file=.env.local eval/run.ts",
-    "eval:locate": "tsx eval/locate.ts",
-    "samples:record": "tsx --env-file=.env.local eval/record-samples.ts"
+    "eval:offline": "node --import tsx eval/offline.ts",
+    "eval": "node --import tsx --env-file=.env.local eval/run.ts",
+    "eval:locate": "node --import tsx eval/locate.ts",
+    "samples:record": "node --import tsx --env-file=.env.local eval/record-samples.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
