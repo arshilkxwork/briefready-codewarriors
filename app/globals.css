@@ -1036,7 +1036,7 @@ textarea:focus {
   overflow-wrap: anywhere;
 }
 .preview strong { color: var(--confirmed); flex-basis: 100%; }
-.source-local { background: #e3f7ee; color: #164835; }
+.source-local, .source-saved { background: #e3f7ee; color: #164835; }
 .checks-table { table-layout: fixed; overflow-wrap: anywhere; }
 .checks-table td:last-child { width: 45%; }
 .results:focus { outline: none; }

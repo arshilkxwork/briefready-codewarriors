@@ -1,0 +1,482 @@
+[
+  {
+    "text": "Need a website. Budget under 50k. Need 5 pages minimum. Maybe add login later.",
+    "savedAt": "2026-12-22",
+    "response": {
+      "items": [
+        {
+          "id": "deliverable-1",
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "sourceStart": 7,
+          "sourceEnd": 14,
+          "qualifier": "none",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: The client used “Need” to ask for “website”",
+          "rulesApplied": []
+        },
+        {
+          "id": "budget-2",
+          "field": "budget",
+          "value": "50k",
+          "quote": "under 50k",
+          "sourceStart": 23,
+          "sourceEnd": 32,
+          "qualifier": "below",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: “under” means under 50k; A quote at the ceiling would exceed the client’s budget",
+          "rulesApplied": [
+            "limit"
+          ]
+        },
+        {
+          "id": "pages-3",
+          "field": "pages",
+          "value": "5",
+          "quote": "5 pages minimum",
+          "sourceStart": 39,
+          "sourceEnd": 54,
+          "qualifier": "at_least",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: “minimum” means at least 5",
+          "rulesApplied": []
+        },
+        {
+          "id": "feature-4",
+          "field": "feature",
+          "value": "login",
+          "quote": "Maybe add login later",
+          "sourceStart": 56,
+          "sourceEnd": 77,
+          "qualifier": "tentative",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Unclear",
+          "status": "Unclear",
+          "reason": "Unclear: “Maybe” (tentative)",
+          "rulesApplied": [
+            "tentative"
+          ]
+        }
+      ],
+      "missingFields": [
+        "feature",
+        "deadline",
+        "contentOwner",
+        "definitionOfDone"
+      ],
+      "questions": [
+        {
+          "field": "deadline",
+          "itemId": null,
+          "allowsFreeText": true,
+          "text": "By what date do you need it?",
+          "options": [
+            "Not sure"
+          ],
+          "id": "q1"
+        },
+        {
+          "field": "contentOwner",
+          "itemId": null,
+          "allowsFreeText": false,
+          "text": "Who will provide the text and images?",
+          "options": [
+            "I will provide them",
+            "You create them",
+            "Some of each",
+            "Not sure"
+          ],
+          "id": "q2"
+        },
+        {
+          "field": "feature",
+          "itemId": "feature-4",
+          "allowsFreeText": false,
+          "text": "You mentioned “Maybe add login later”. Should it be part of this project?",
+          "options": [
+            "Yes, include it now",
+            "Later, not in this project",
+            "No",
+            "Not sure"
+          ],
+          "id": "q3"
+        },
+        {
+          "field": "definitionOfDone",
+          "itemId": null,
+          "allowsFreeText": false,
+          "text": "When will the site be considered finished?",
+          "options": [
+            "When it's live on my domain",
+            "When I approve a final review",
+            "After an agreed number of revisions",
+            "Not sure"
+          ],
+          "id": "q4"
+        }
+      ],
+      "requestType": "project",
+      "dropped": [],
+      "thread": {
+        "isThread": false,
+        "speakers": [],
+        "clientName": null
+      },
+      "maskedText": "Need a website. Budget under 50k. Need 5 pages minimum. Maybe add login later.",
+      "source": {
+        "kind": "sample",
+        "model": "openai/gpt-oss-20b"
+      }
+    }
+  },
+  {
+    "text": "Need a website. Budget under 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.",
+    "savedAt": "2026-12-22",
+    "response": {
+      "items": [
+        {
+          "id": "deliverable-1",
+          "field": "deliverable",
+          "value": "website",
+          "quote": "Need a website",
+          "sourceStart": 0,
+          "sourceEnd": 14,
+          "qualifier": "none",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: The client used “Need” to ask for “website”",
+          "rulesApplied": []
+        },
+        {
+          "id": "budget-2",
+          "field": "budget",
+          "value": "under 50k",
+          "quote": "Budget under 50k",
+          "sourceStart": 16,
+          "sourceEnd": 32,
+          "qualifier": "below",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: Keep the limit as written in “under 50k”; A quote at the ceiling would exceed the client’s budget",
+          "rulesApplied": [
+            "limit"
+          ]
+        },
+        {
+          "id": "pages-3",
+          "field": "pages",
+          "value": "5",
+          "quote": "Need 5 pages minimum",
+          "sourceStart": 34,
+          "sourceEnd": 54,
+          "qualifier": "at_least",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: “minimum” means at least 5",
+          "rulesApplied": []
+        },
+        {
+          "id": "feature-4",
+          "field": "feature",
+          "value": "login",
+          "quote": "Maybe add login later",
+          "sourceStart": 90,
+          "sourceEnd": 111,
+          "qualifier": "tentative",
+          "polarity": "exclude",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Unclear",
+          "status": "Unclear",
+          "reason": "Unclear: “Maybe” (tentative); proposed as not wanted, but no word like “no” or “without” is there",
+          "rulesApplied": [
+            "tentative",
+            "polarity"
+          ]
+        }
+      ],
+      "missingFields": [
+        "feature",
+        "deadline",
+        "contentOwner",
+        "definitionOfDone"
+      ],
+      "questions": [
+        {
+          "field": "deadline",
+          "itemId": null,
+          "allowsFreeText": true,
+          "text": "By what date do you need it?",
+          "options": [
+            "Not sure"
+          ],
+          "id": "q1"
+        },
+        {
+          "field": "contentOwner",
+          "itemId": null,
+          "allowsFreeText": false,
+          "text": "Who will provide the text and images?",
+          "options": [
+            "I will provide them",
+            "You create them",
+            "Some of each",
+            "Not sure"
+          ],
+          "id": "q2"
+        },
+        {
+          "field": "feature",
+          "itemId": "feature-4",
+          "allowsFreeText": false,
+          "text": "You mentioned “Maybe add login later”. Should it be part of this project?",
+          "options": [
+            "Yes, include it now",
+            "Later, not in this project",
+            "No",
+            "Not sure"
+          ],
+          "id": "q3"
+        },
+        {
+          "field": "feature",
+          "itemId": null,
+          "allowsFreeText": true,
+          "text": "What should the site do (for example, contact form, shop, booking)?",
+          "options": [
+            "Contact form",
+            "Online shop",
+            "Booking",
+            "Just information pages",
+            "Not sure"
+          ],
+          "id": "q4"
+        },
+        {
+          "field": "definitionOfDone",
+          "itemId": null,
+          "allowsFreeText": false,
+          "text": "When will the site be considered finished?",
+          "options": [
+            "When it's live on my domain",
+            "When I approve a final review",
+            "After an agreed number of revisions",
+            "Not sure"
+          ],
+          "id": "q5"
+        }
+      ],
+      "requestType": "project",
+      "dropped": [],
+      "thread": {
+        "isThread": false,
+        "speakers": [],
+        "clientName": null
+      },
+      "maskedText": "Need a website. Budget under 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.",
+      "source": {
+        "kind": "sample",
+        "model": "openai/gpt-oss-20b"
+      }
+    }
+  },
+  {
+    "text": "Need a website. Budget max 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.",
+    "savedAt": "2026-12-22",
+    "response": {
+      "items": [
+        {
+          "id": "deliverable-1",
+          "field": "deliverable",
+          "value": "website",
+          "quote": "website",
+          "sourceStart": 7,
+          "sourceEnd": 14,
+          "qualifier": "none",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: The client used “Need” to ask for “website”",
+          "rulesApplied": []
+        },
+        {
+          "id": "budget-2",
+          "field": "budget",
+          "value": "50k",
+          "quote": "Budget max 50k",
+          "sourceStart": 16,
+          "sourceEnd": 30,
+          "qualifier": "at_most",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: “max” means at most 50k",
+          "rulesApplied": [
+            "limit"
+          ]
+        },
+        {
+          "id": "pages-3",
+          "field": "pages",
+          "value": "5",
+          "quote": "Need 5 pages minimum",
+          "sourceStart": 32,
+          "sourceEnd": 52,
+          "qualifier": "at_least",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Confirmed",
+          "status": "Confirmed",
+          "reason": "Confirmed: “minimum” means at least 5",
+          "rulesApplied": []
+        },
+        {
+          "id": "deliverable-5",
+          "field": "deliverable",
+          "value": "app",
+          "quote": "My trainer thinks we need an app",
+          "sourceStart": 54,
+          "sourceEnd": 86,
+          "qualifier": "attributed",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Unclear",
+          "status": "Unclear",
+          "reason": "Unclear: “trainer thinks”: someone else's opinion, not the client's decision",
+          "rulesApplied": [
+            "attributed"
+          ]
+        },
+        {
+          "id": "feature-4",
+          "field": "feature",
+          "value": "login",
+          "quote": "Maybe add login later",
+          "sourceStart": 88,
+          "sourceEnd": 109,
+          "qualifier": "tentative",
+          "polarity": "include",
+          "speaker": "client",
+          "history": [],
+          "proposedStatus": "Unclear",
+          "status": "Unclear",
+          "reason": "Unclear: “Maybe” (tentative)",
+          "rulesApplied": [
+            "tentative"
+          ]
+        }
+      ],
+      "missingFields": [
+        "feature",
+        "deadline",
+        "contentOwner",
+        "definitionOfDone"
+      ],
+      "questions": [
+        {
+          "field": "deliverable",
+          "itemId": "deliverable-5",
+          "allowsFreeText": false,
+          "text": "Do you want app built in this project?",
+          "options": [
+            "Yes",
+            "No",
+            "Not sure"
+          ],
+          "id": "q1"
+        },
+        {
+          "field": "deadline",
+          "itemId": null,
+          "allowsFreeText": true,
+          "text": "By what date do you need it?",
+          "options": [
+            "Not sure"
+          ],
+          "id": "q2"
+        },
+        {
+          "field": "contentOwner",
+          "itemId": null,
+          "allowsFreeText": false,
+          "text": "Who will provide the text and images?",
+          "options": [
+            "I will provide them",
+            "You create them",
+            "Some of each",
+            "Not sure"
+          ],
+          "id": "q3"
+        },
+        {
+          "field": "feature",
+          "itemId": "feature-4",
+          "allowsFreeText": false,
+          "text": "You mentioned “Maybe add login later”. Should it be part of this project?",
+          "options": [
+            "Yes, include it now",
+            "Later, not in this project",
+            "No",
+            "Not sure"
+          ],
+          "id": "q4"
+        },
+        {
+          "field": "definitionOfDone",
+          "itemId": null,
+          "allowsFreeText": false,
+          "text": "When will the site be considered finished?",
+          "options": [
+            "When it's live on my domain",
+            "When I approve a final review",
+            "After an agreed number of revisions",
+            "Not sure"
+          ],
+          "id": "q5"
+        }
+      ],
+      "requestType": "project",
+      "dropped": [],
+      "thread": {
+        "isThread": false,
+        "speakers": [],
+        "clientName": null
+      },
+      "maskedText": "Need a website. Budget max 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.",
+      "source": {
+        "kind": "sample",
+        "model": "openai/gpt-oss-20b"
+      }
+    }
+  }
+]
