@@ -101,7 +101,18 @@ export default function QuestionsPanel({
 
       <div className="row-actions">
         {mode === "choices" ? (
-          <CopyButton variant="primary" label="Copy for WhatsApp" getText={() => formatWhatsApp(chosen)} />
+          <>
+            <CopyButton variant="primary" label="Copy for WhatsApp" getText={() => formatWhatsApp(chosen)} />
+            <a
+              className="btn btn-secondary"
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}
+              href={`https://wa.me/?text=${encodeURIComponent(formatWhatsApp(chosen))}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open in WhatsApp
+            </a>
+          </>
         ) : (
           <CopyButton variant="primary" label="Copy questions" getText={() => formatOpenQuestions(chosen)} />
         )}
