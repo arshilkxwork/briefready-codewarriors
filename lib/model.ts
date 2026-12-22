@@ -9,6 +9,7 @@ import { MAX_PROPOSALS, MODEL_OUTPUT_JSON_SCHEMA, ModelOutputSchema, ProposalSch
 import { baselinePrompt, briefReadyPrompt, userMessage } from "./prompt";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
+export const WORKERS_AI_MODEL = "@cf/openai/gpt-oss-20b";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
 // Groq lists rate limits per model, so a second model can answer while the first is full.
 export const DEFAULT_GROQ_BACKUP_MODEL = "openai/gpt-oss-120b";
@@ -199,14 +200,14 @@ async function callGroq(key: string, maskedText: string, opts: CallOptions, dead
 }
 
 // One optional, bounded attempt. Never follow redirects with a bearer token.
-async function callWorkersAI(maskedText: string, opts: CallOptions, deadline: number): Promise<Attempt | null> {
+export async function callWorkersAI(maskedText: string, opts: CallOptions, deadline: number, maxTokens = 8192): Promise<Attempt | null> {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const token = process.env.CLOUDFLARE_AI_TOKEN?.trim();
   const remaining = deadline - Date.now();
   if (!account || !/^[a-f0-9]{32}$/i.test(account) || !token || remaining < 1000) return null;
 
-  const model = "@cf/openai/gpt-oss-20b";
-  const system = briefReadyPrompt({ isThread: !!opts.isThread, clientToken: opts.clientToken ?? null });
+  const model = WORKERS_AI_MODEL;
+  const system = opts.mode === "baseline" ? baselinePrompt() : briefReadyPrompt({ isThread: !!opts.isThread, clientToken: opts.clientToken ?? null });
   try {
     const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`, {
       method: "POST",
@@ -218,7 +219,7 @@ async function callWorkersAI(maskedText: string, opts: CallOptions, deadline: nu
         model,
         messages: [{ role: "system", content: system }, { role: "user", content: userMessage(maskedText) }],
         temperature: 0,
-        max_tokens: 8192,
+        max_tokens: maxTokens,
         stream: false,
         response_format: { type: "json_schema", json_schema: { name: "briefready", strict: true, schema: MODEL_OUTPUT_JSON_SCHEMA } },
       }),
