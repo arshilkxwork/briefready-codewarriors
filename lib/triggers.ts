@@ -119,7 +119,7 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection)\b)/i, label: "no" },
   { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement)\b/i, label: "do not include" },
   { re: /\bwithout\b/i, label: "without" },
-  { re: /(?<!\bke\s+)\bbina\b/i, label: "bina" },
+  { re: /(?<!\bke\s+)\bbina\s+$/i, label: "bina", before: true },
   // "not asking for", "aren't looking for", "don't really want", but not "don't forget to include".
   { re: /(?:\b(?:not|never|dont|doesnt|wont)|n['’]t)\s+(?!forget|hesitate|miss)(?:[a-z]+\s+){0,2}?(?:ask(?:ed|ing)?\s+for|looking\s+for|interested\s+in|planning|want(?:ing)?|need(?:ing)?|requir(?:e|ing)|includ(?:e|ing))\b/i, label: "not wanted" },
   { re: /(?<!\b(?:why|if|or)\s)\bnot\s+$/i, label: "not", before: true },
