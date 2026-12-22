@@ -36,6 +36,6 @@ Report median seconds, completed counts and errors per mode, plus median paired 
 
 - Open the deployed page, PDF and source while signed out. Confirm the deadline and submitter with the organiser.
 - Check 375 px and 200% zoom. Test Tab, Enter, Space, VoiceOver, quote selection, speaker picker, comparison, undo and clipboard feedback.
-- Verify provider retention and billing ceiling. The route allows five requests per IP and twenty per instance per rolling minute. Configure a shared Vercel Firewall rule for POST /api/analyze, keyed by IP, five per minute with a 429 response. Verify in staging using a mock provider and inspect firewall events across instances. A local 429 alone cannot demonstrate an edge rule.
+- Verify provider retention and billing ceiling. The route allows five requests per IP and twenty per instance per rolling minute. The published Vercel Firewall rule covers POST /api/analyze, keyed by IP, five per 60-second fixed window with a 429 response. Configuration checked on 22 December. Verify in staging using a mock provider and inspect firewall events across instances. A local 429 alone cannot demonstrate an edge rule.
 - Keep participant notes outside Git. Freeze a new consented set. Double-label ten development requests independently and log disagreements.
 - Match contributions to actual commits. Each person should trace a field from source to draft, demonstrate one failure and explain what remains uncertain.
