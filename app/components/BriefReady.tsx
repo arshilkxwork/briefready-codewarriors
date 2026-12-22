@@ -287,6 +287,19 @@ export default function BriefReady() {
     void analyze(appended, { keepEdits: true });
   }
 
+  function downloadBrief() {
+    const content = formatBriefText(brief, checklist, analyzedText);
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "project-brief.txt";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function selectItem(id: string, from: "source" | "list") {
     setSelected((cur) => (cur === id ? null : id));
     const target =
@@ -578,6 +591,9 @@ export default function BriefReady() {
                         label="Copy brief and checklist"
                         getText={() => formatBriefText(brief, checklist, analyzedText)}
                       />
+                      <button type="button" className="btn btn-secondary" onClick={downloadBrief}>
+                        Download brief
+                      </button>
                       <CopyButton
                         label="Copy everything"
                         getText={() =>
