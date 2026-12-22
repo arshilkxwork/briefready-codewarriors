@@ -40,8 +40,20 @@ export type Stored = z.infer<typeof StoredDraft>;
 
 // A corrected or longer message keeps most of its words. A new client's doesn't.
 export function sameRequest(before: string, after: string): boolean {
+  // A single correction can change half the words of a two-word request.
+  const a = before.trim().toLowerCase();
+  const b = after.trim().toLowerCase();
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) <= 1) {
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    const left = a.length < b.length ? a.slice(i) : a.slice(i + 1);
+    const right = b.length < a.length ? b.slice(i) : b.slice(i + 1);
+    if (left === right) return true;
+  }
   const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []);
   const old = [...words(before)];
   const now = words(after);
-  return old.filter((w) => now.has(w)).length >= old.length * 0.8;
+  return old.length > 0 && old.filter((w) => now.has(w)).length >= old.length * 0.8;
 }
