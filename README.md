@@ -4,7 +4,7 @@
 
 A freelancer can copy the right number and still make the wrong promise. BriefReady keeps the limit, the evidence and the open question together in an editable project brief.
 
-[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Captioned demo (1:20)](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
+[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Demo video (2:34)](docs/BriefReady-walkthrough.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
 **CodeWarriors India 2026 · Round 2 · Team ayanalamxnaruto**
 
@@ -129,7 +129,7 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 
 | Member | Review area | In the commit history |
 |---|---|---|
-| Ayan Alam · lead | Acceptance cases, labels, presentation | Limit and wording fixes with their tests, original demo video |
+| Ayan Alam · lead | Acceptance cases, labels, presentation | Limit and wording fixes with their tests, demo video |
 | Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq support, evaluation, README |
 | Bhavya Nayal | Checker, triggers and thread rules | No separate commits |
 | Vaidik Garg | Review UI, editing and accessibility | No separate commits |
@@ -159,4 +159,4 @@ We still need independently labelled real requests and the [five-person timing s
 - [ ] We did **not** use an LLM or AI tool to build this project.
 - [x] We used an LLM / AI agent, details below.
 
-Claude Code (claude-opus-5-5) assisted planning, implementation, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script, record and edit the demo video. The silent walkthrough uses captioned interface captures from a local build with synthetic messages. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
+Claude Code (claude-opus-5-5) assisted planning, implementation, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script, record and edit the demo video. Its narration is a synthetic voice, and the AI answers in it are saved responses from the live site. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
