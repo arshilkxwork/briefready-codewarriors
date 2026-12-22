@@ -392,7 +392,16 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       const timeBound = exception && /^until/i.test(exceptionText);
       const subjectAt = conditionContext.toLowerCase().lastIndexOf(value.toLowerCase());
       const namedException = exception && !exception[1] && /^except/i.test(exception[0]) && subjectAt > exception.index;
-      if (exception && (!timeBound || p.polarity === "exclude") && !namedException && !(p.field === "deliverable" && /\bwithout\b/i.test(context))) {
+      const featureException = p.field === "deliverable"
+        && /^except(?:\s+for)?\s+(?!if\b|when\b|that\b|unless\b)/i.test(exceptionText)
+        && proposals.some((other) => {
+          const name = other.value.trim();
+          if (other.field !== "feature" || !name) return false;
+          const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu").test(exceptionText);
+        });
+      if (exception && (!timeBound || p.polarity === "exclude") && !namedException
+        && !(p.field === "deliverable" && /\bwithout\b/i.test(context)) && !featureException) {
         // Keep the exception visible in the linked quote and client question.
         const start = exception[1] ? range.end + beforeComma.length : range.start - clause.pre.length + exception.index;
         if (p.field === "feature" && start >= range.end) {
