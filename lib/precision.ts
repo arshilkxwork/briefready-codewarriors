@@ -1,9 +1,12 @@
 // Strict and inclusive bounds differ at the quoted amount.
+// Negated comparisons come first: "not more than 6" is a ceiling, never "over 6".
 const limits = [
-  ["at_most", /\b(?:no more than|no later than|at most|max(?:imum)?|up to|within|se (?:zya|jya)da nahi[n]?|tak)\b|≤/i],
-  ["at_least", /\b(?:no less than|at least|min(?:imum)?|kam se kam|se kam nahi[n]?)\b|≥/i],
+  ["at_most", /(?:\b(?:not|never|cannot|[a-z]+n['’]t))\s+(?:[a-z]+\s+){0,3}?(?:more than|over|above|beyond|exceed(?:ing)?|cross(?:ing)?|later than|longer than)\b/i],
+  ["at_least", /(?:\b(?:not|never|cannot|[a-z]+n['’]t))\s+(?:[a-z]+\s+){0,3}?(?:less than|fewer than|under|below)\b/i],
+  ["at_most", /\b(?:no more than|no later than|at most|max(?:imum)?|up to|within|se (?:zyada|jyada|upar) (?:nahi[n]?|na)|(?:ke|k) and(?:a|e)r|tak)\b|≤/i],
+  ["at_least", /\b(?:no less than|no fewer than|at least|min(?:imum)?|kam se kam|se kam nahi[n]?)\b|≥/i],
   ["below", /\b(?:under|below|less than|fewer than|se kam)\b|</i],
-  ["above", /\b(?:above|more than|over|se (?:zyada|jyada))\b|>/i],
+  ["above", /\b(?:above|more than|over|se (?:zyada|jyada|upar))\b|>/i],
 ] as const;
 export const limitLabels = {
   at_most: "at most", at_least: "at least", below: "under", above: "over",
@@ -12,7 +15,7 @@ export function limitIn(text: string) {
   const normalized = text.replace(/\s+/g, " ").replace(/<=/g, "≤").replace(/>=/g, "≥");
   for (const [kind, pattern] of limits) {
     const hit = pattern.exec(normalized);
-    if (hit) return { kind, word: hit[0] };
+    if (hit) return { kind, word: hit[0], negated: /^(?:not|never|cannot|[a-z]+n['’]t)\b/i.test(hit[0]) };
   }
   return null;
 }
@@ -20,8 +23,8 @@ export function limitIn(text: string) {
 // A clause can contain a price, page count and duration. Split the space
 // between adjacent quantities so a prefix such as "within" follows its
 // number and a suffix such as "minimum" stays with the previous quantity.
-const quantity = /(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*)?\d+(?:[.,]\d+)*(?:\s*-?\s*(?:pages?|weeks?|months?|days?|din|hafte|k|lakh|lac|crore|thousand|rupees|INR)\b)?/gi;
-const suffix = /^\s*(?:(?:se\s+(?:[zj]yada|kam)(?:\s+nahi[n]?)?|tak|or so|ish)\b|(?:min(?:imum)?|max(?:imum)?)\b(?!\s*(?:[₹$£€]|\d|budget|cost|price|time)))/i;
+const quantity = /(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*)?\d+(?:[.,]\d+)*(?:\s*-?\s*(?:pages?|weeks?|months?|days?|din|hafte|k|lakh|lac|crore|thousand|haz+a+r|rupees|INR)\b)?/gi;
+const suffix = /^\s*(?:(?:se\s+(?:[zj]yada|kam|upar)(?:\s+nahi[n]?)?|ke\s+andar|tak|or so|ish)\b|(?:min(?:imum)?|max(?:imum)?)\b(?!\s*(?:[₹$£€]|\d|budget|cost|price|time)))/i;
 
 export function precisionContext(pre: string, quote: string, post: string, number: number) {
   const text = pre + quote + post;

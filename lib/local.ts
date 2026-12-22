@@ -3,19 +3,30 @@
 import type { Field } from "./contracts";
 import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
+import { exclusionAround } from "./triggers";
+import type { ReviewItem } from "./contracts";
 
 const fields: [Field, RegExp][] = [
-  ["deliverable", /\b(?:landing page|(?:mobile |web |android |iOS )?app|website|site|online store|dashboard|logo|poster|portfolio|brochure|web design|chatbot|flyer|catalogue|e-?commerce store)\b/gi],
-  ["feature", /\b(?:contact form|(?:online )?(?:booking|payments?|orders?|ordering)|login|log in|blog|checkout|search|dark mode|cart|chat|newsletter|gallery|registration|sign[ -]?up|delivery tracking|reviews|map|FAQ|analytics|authentication|admin panel|QR code|(?:WhatsApp|Telegram|call|share|download|contact|submit) button|(?:CSV|Excel|PDF|JSON) (?:export|import)|(?:Hindi|English|multilingual|Tamil|Marathi|Urdu) support)\b/gi],
+  ["deliverable", /\b(?:landing page|(?:mobile |web |android |iOS )?app|website|site|online store|dashboard|(?:menu|business|visiting) cards?|banner|logo|poster|portfolio|brochure|web design|chatbot|flyer|\d+\s+(?:logos|posters|banners|flyers|brochures|dashboards|(?:mobile )?apps|websites|landing pages)|logos|posters|banners|flyers|brochures|websites|catalogue|e-?commerce store)\b/gi],
+  ["feature", /\b(?:contact form|class schedule|wish ?list|testimonials|coupons?|(?:Razorpay|Stripe|PayPal|UPI|Paytm)(?: (?:integration|payments?|checkout))?|(?:inventory|order|user|stock|staff) management|(?:push|email|SMS|WhatsApp) (?:notifications?|reminders?|alerts?)|user (?:profiles?|accounts?)|order tracking|payment gateway|(?:online )?(?:booking|payments?|orders?|ordering)|login|log in|blog|checkout|search|dark mode|cart|chat|newsletter|gallery|registration|sign[ -]?up|delivery tracking|reviews|(?:Google )?maps?|FAQ|analytics|authentication|admin panel|QR code|(?:WhatsApp|Telegram|call|share|download|contact|submit) button|(?:CSV|Excel|PDF|JSON) (?:export|import)|(?:Hindi|English|multilingual|Tamil|Marathi|Urdu) support)\b/gi],
   ["platform", /\b(?:WordPress|Shopify|Webflow|React|Next\.js|Wix|Flutter|Figma)\b/gi],
-  ["pages", /\b(\d+(?:\s*[-–]\s*\d+)?)\s*[- ]?pages?\b/gi],
-  ["deadline", /\b(?:\d+\s*(?:weeks?|days?|months?|din|hafte)|\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?|\d{4}-\d\d-\d\d|(?:next )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month)|tomorrow|today|kal|parso|quickly|ASAP|jaldi|soon|urgent)\b/gi],
-  ["budget", /(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*)\d[\d,.]*\d(?:\s*(?:k|lakh|lac|crore|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|rupees|INR)\b/gi],
+  ["pages", /\b(\d+(?:\s*(?:[-–]|to|se)\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|teen|cha+r|pa+nch)\s*[- ]?pages?\b|\bpages\s*[:=]\s*(\d+)\b/gi],
+  ["deadline", /\b(?:\d+\s*(?:weeks?|days?|months?|din|hafte)|\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b(?!\s*(?:-|–|to)?\s*\d*\s*(?:pages?|k|lakh)\b)|\d{4}-\d\d-\d\d|Diwali|Holi|Christmas|New Year|(?:next )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month)|tomorrow|today|kal|parso|quickly|ASAP|jaldi|soon|urgent)\b/gi],
+  ["budget", /\bbetween\s+(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|haz+a+r|rupees|INR)\b|(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*)\d[\d,.]*\d(?:\s*(?:k|lakh|lac|crore|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|thousand|haz+a+r|rupees|INR)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi],
   ["style", /\b(?:modern|simple|clean|premium|professional|stylish|sleek|minimal|accha|beautiful)\b/gi],
   ["contentOwner", /\b(?:logo|content|photos|text|images) (?:hum|main) (?:denge|dunga|dungi)\b/gi],
   ["contentOwner", /\b(?:I|we|you)(?:'ll| will| can)? (?:supply|provide|send|write) (?:the )?(?:copy|content|text|images|photos|logo)(?: and (?:text|images|photos|logo))?\b/gi],
+  // The closed choices in our own questions, once a lettered reply is expanded.
+  ["contentOwner", /(?<=\bA:\s)(?:I will provide them|You create them|Some of each)\b/gi],
+  ["definitionOfDone", /(?<=\bA:\s)(?:When it's live on my domain|When I approve a final review|After an agreed number of revisions)\b/gi],
   ["definitionOfDone", /\b(?:done when|finished when|complete when) [^.!?\n]{1,120}/gi],
 ];
+
+// "Five pages" is stored as 5, so it matches a later "5 pages".
+const PAGE_WORDS: Record<string, string> = {
+  one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9",
+  ten: "10", twelve: "12", ek: "1", teen: "3", char: "4", chaar: "4", paanch: "5", panch: "5",
+};
 
 export function localProposals(prep: Prepared) {
   const hits: { start: number; item: Proposal }[] = [];
@@ -29,13 +40,13 @@ export function localProposals(prep: Prepared) {
       const after = text.slice(m.index + m[0].length, m.index + m[0].length + 28);
       if (field === "deliverable" && /^logo$/i.test(m[0]) &&
         (/^\s+(?:hum|main)\b/i.test(after) || /\b(?:supply|send|provide) (?:the )?$/i.test(before))) continue;
-      const exclude = /\b(?:no|without|skip|exclude|don't want)\s+(?:a |an )?$/i.test(before)
-        || /^\s+(?:nahi chahiye|not needed)\b/i.test(after);
+      const exclude = !["pages", "budget", "deadline"].includes(field)
+        && exclusionAround(before, m[0], after.split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or)\s/i)[0]) !== null;
       const uncertain = /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
-        /\b(?:if|could|can|potential|example|consider|possibly|optional|or|ya)\b/i.test(before)
+        /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|or|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before);
       hits.push({ start: m.index, item: {
-        field, value: m[1] ?? m[0], quote: m[0], qualifier: "none",
+        field, value: PAGE_WORDS[m[1]?.toLowerCase()] ?? m[1]?.replace(/\s*(?:to|se)\s*/i, "-") ?? m[2] ?? m[0].replace(/^between\s+(.+?)\s+and\s+/i, "$1-").replace(/\s+/g, " "), quote: m[0], qualifier: "none",
         polarity: exclude ? "exclude" : "include", supersedes: [],
         proposedStatus: uncertain && !/\bno problem if\b/i.test(before) ? "Unclear" : "Confirmed",
         note: "Check the surrounding condition or alternative.",
@@ -58,4 +69,18 @@ export function localProposals(prep: Prepared) {
 export function localAnalysis(text: string, clientName?: string | null) {
   const prep = prepare(text, clientName);
   return buildAnalysis(prep, localProposals(prep), {kind: "local", model: null});
+}
+
+// Sentences that produced no item. Local patterns can miss things, so the
+// screen lists these instead of leaving a gap the reader can't see.
+export function unreadSentences(text: string, items: ReviewItem[]): string[] {
+  const spans = items.flatMap((i) => [i, ...i.history]);
+  const out: string[] = [];
+  for (const m of text.matchAll(/(?:[^.!?\n]|[.](?=\S))+[.!?]*/g)) {
+    const end = m.index + m[0].length;
+    const sentence = m[0].trim();
+    if (sentence.split(/\s+/).length < 3 || /^(?:Q:|Client's reply)/i.test(sentence)) continue;
+    if (!spans.some((s) => s.sourceStart < end && s.sourceEnd > m.index)) out.push(sentence);
+  }
+  return out;
 }

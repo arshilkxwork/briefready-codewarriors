@@ -18,7 +18,7 @@ import {
 } from "@/lib/templates";
 import { defaultClient, parseThread } from "@/lib/threads";
 import { readAnalysis } from "@/lib/http";
-import { localAnalysis } from "@/lib/local";
+import { localAnalysis, unreadSentences } from "@/lib/local";
 import { replyHint, formatValue, FIELD_LABELS } from "@/lib/templates";
 import { validateInput } from "@/lib/validate";
 import BriefEditor from "./BriefEditor";
@@ -96,6 +96,7 @@ export default function BriefReady() {
 
   const preview = useMemo(() => text.trim() && text.length <= 1200 && text !== analyzedText
     ? localAnalysis(text, clientName) : null, [text, clientName, analyzedText]);
+  const unread = useMemo(() => result ? unreadSentences(analyzedText, result.items) : [], [result, analyzedText]);
 
   // Restore the last result and edits for this browser tab.
   useEffect(() => {
@@ -452,6 +453,12 @@ export default function BriefReady() {
                   selected={selected}
                   onSelect={(id) => selectItem(id, "source")}
                 />
+                {origin.kind === "local" && unread.length > 0 ? (
+                  <div className="unread" role="note">
+                    <p><strong>Nothing picked up here.</strong> Read {unread.length === 1 ? "this sentence" : "these sentences"} yourself:</p>
+                    <ul>{unread.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                  </div>
+                ) : null}
                 <button type="button" aria-expanded={showMasked} className="link-btn masked-toggle" onClick={() => setShowMasked((v) => !v)}>
                   {showMasked ? "Hide masking preview" : "Show masking preview"}
                 </button>
