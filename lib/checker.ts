@@ -6,7 +6,7 @@ import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speak
 import { limitIn, limitLabels, precisionContext, withLimit } from "./precision";
 import { describesSomethingElse } from "./aside";
 import { listRuling } from "./lists";
-import { ownAdvice, pastProject } from "./past";
+import { ownAdvice, pastProject, revisedLater } from "./past";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
 import { findAcceptance, messageAt, speakerRole, type ParsedThread, type ThreadMessage } from "./threads";
@@ -454,6 +454,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       }
     }
 
+    const revised = p.polarity === "include" ? revisedLater(original, range.start, range.end, p.field) : null;
+    if (revised) lower("revised", `the client changed this afterwards (${q(revised)})`);
     const advice = ownAdvice(original, range.start);
     if (advice) lower("attributed", `${q(advice)}: your advice, not the client's decision`, "attributed");
 

@@ -20,7 +20,7 @@ const REQUEST_RE = new RegExp([
   // These also describe old work ("an app to create lists"), so only as an order after a comma.
   String.raw`,\s*(?:(?:and|so|then|also|just)\s+)*(?:add|build|make|create|keep|code|move|design|develop)\b(?!\s+(?:was|were|is|are|had|got|quality|tha|thi|in\s+mind|sure)\b)`,
   // "Had an app made, budget 2 lakh" is the old price. "Budget 50k for a website" is new.
-  String.raw`,\s*(?:(?:my|our|the)\s+)?budget\s+(?:is\s+)?[\w.₹$]+(?:\s+(?:lakhs?|hazaar|thousand))?\s+for\s+an?\b`,
+  String.raw`,\s*(?:(?:my|our|the)\s+)?budget\s+(?:is\s+)?(?:(?:of|rs\.?|inr|under|around|about|max)\s+){0,2}[\w.₹$]+(?:,\d+)*k?(?:\s+(?:lakhs?|hazaar|thousand|rupees))?\s+for\s+(?:an?|the)\s+(?:[\w-]+\s+){0,3}?${PRODUCT}\b`,
   String.raw`,\s*(?:an?\s+)?new\s+(?:[\w-]+\s+){1,3}?budget\b`,
 ].join("|"), "i");
 // "We made a site on Wix. Please redesign it" is about that site.
@@ -34,6 +34,16 @@ function sentenceAround(text: string, at: number): [number, number] {
   const start = Math.max(...[".", "!", "?", "\n", ";"].map((c) => text.lastIndexOf(c, at - 1))) + 1;
   const end = text.slice(at).search(/[.!?;\n]/);
   return [start, end < 0 ? text.length : at + end];
+}
+
+// Where the new request starts. A budget "for the app" is the old price if the old project was the app.
+function nextRequest(rest: string, old: string): RegExpExecArray | null {
+  const m = REQUEST_RE.exec(rest);
+  const thing = m && /\bfor\s+the\s+(?:[\w-]+\s+)*?([\w-]+)$/i.exec(m[0])?.[1];
+  if (!m || !thing || !new RegExp(String.raw`\b${thing}\b`, "i").test(old)) return m;
+  const later = REQUEST_RE.exec(rest.slice(m.index + m[0].length));
+  if (later) later.index += m.index + m[0].length;
+  return later;
 }
 
 // "Fix it" keeps the old project in this job, unless something new was named in between.
@@ -50,7 +60,7 @@ export function pastProject(text: string, start: number, end: number, price = fa
   for (const m of sentence.matchAll(PAST_RE)) {
     if (REQUEST_RE.test(sentence.slice(0, m.index).split(",").pop() ?? "")) continue;
     const after = m.index + m[0].length;
-    const next = REQUEST_RE.exec(sentence.slice(after));
+    const next = nextRequest(sentence.slice(after), m[0]);
     // A new request may start before its verb: "had an app made, website chahiye".
     const comma = next ? sentence.lastIndexOf(",", after + next.index) : -1;
     const stop = next ? (comma >= after ? comma : after + next.index) : sentence.length;
@@ -69,4 +79,20 @@ export function ownAdvice(text: string, start: number): string | null {
   const before = text.slice(from, start);
   const advice = ADVICE_RE.exec(before);
   return advice && !DECIDED_RE.test(before.slice(advice.index + advice[0].length)) ? advice[0] : null;
+}
+
+const EARLIER_WISH_RE = /\b(?:i|we)(?:\s+had|['’]d)\s+(?:\w+ly\s+|also\s+)?(?:said|asked|mentioned|requested|wanted|told|suggested|planned)\b/i;
+const REVISED_RE = /\b(?:make\s+it|change|now|instead|skip|drop|leave|cancel|remove|forget|actually|earlier|before|not|no|don['’]?t|nahi|nhi|lekin|but|ab)\b/i;
+const NEW_PAGES_RE = /^\s*(?:pages?)?\s*[,.;-]?\s*(?:please\s+|now\s+|but\s+)?make\s+it\s+\d+\s*(?:pages?)?\s*(?=[.,;!?\n]|$)/i;
+
+// "We had said 7 pages, make it 4": the 7 was replaced, so it can't be Confirmed.
+export function revisedLater(text: string, start: number, end: number, field: string): string | null {
+  const [from, to] = sentenceAround(text, start);
+  const next = field === "pages" ? NEW_PAGES_RE.exec(text.slice(end)) : null;
+  if (next) return next[0].replace(/^\W*(?:pages?\W*)?/i, "").trim();
+  if (!EARLIER_WISH_RE.test(text.slice(from, start))) return null;
+  // The change often comes in the next sentence: "I had asked for a blog. Skip it."
+  const [, until] = sentenceAround(text, Math.min(to + 1, text.length));
+  return REVISED_RE.exec(text.slice(end, to))?.[0]
+    ?? /^\W*(?:please\s+|but\s+|now\s+)*(?:skip|drop|leave|cancel|remove|forget|change)\s+(?:it|that)\b/i.exec(text.slice(to, until))?.[0].replace(/^\W+/, "") ?? null;
 }
