@@ -1,0 +1,1297 @@
+{
+ "date": "2026-12-23",
+ "model": "openai/gpt-oss-20b",
+ "rows": [
+  {
+   "id": "C01",
+   "message": "Hello, I need a website for my yoga studio with a class timetable and online booking. Budget is 35k.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "timetable|schedule"
+    },
+    {
+     "m": "booking"
+    },
+    {
+     "m": "35"
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "class timetable",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "online booking",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "budget",
+     "value": "35k",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website for yoga studio",
+    "Features · Confirmed · Class timetable and online booking",
+    "Budget · Confirmed · 35,000"
+   ]
+  },
+  {
+   "id": "C02",
+   "message": "We are a small law firm. Need a five page site with a contact form and a team page. Please finish by 20 February.",
+   "mustConfirm": [
+    {
+     "m": "site"
+    },
+    {
+     "m": "\\b(5|five)\\b"
+    },
+    {
+     "m": "contact form"
+    },
+    {
+     "m": "team"
+    },
+    {
+     "m": "20 feb"
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "pages",
+     "value": "5",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "contact form",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "team page",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "deadline",
+     "value": "20 February",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website",
+    "Pages · Confirmed · 5",
+    "Features · Confirmed · Contact form",
+    "Features · Confirmed · Team page",
+    "Deadline · Confirmed · 20 February"
+   ]
+  },
+  {
+   "id": "C03",
+   "message": "Need an app for my tiffin service. Customers should be able to pause their subscription and pay online. Android only.",
+   "mustConfirm": [
+    {
+     "m": "\\bapp\\b"
+    },
+    {
+     "m": "pause|subscription"
+    },
+    {
+     "m": "pay"
+    },
+    {
+     "m": "android"
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "app",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "pause subscription",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "pay online",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "platform",
+     "value": "Android",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Mobile application",
+    "Features · Confirmed · Pause subscription & online payment",
+    "Platform · Confirmed · Android only",
+    "Pages · Unclear · Exclude · Not specified",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Content owner · Unclear · Exclude · Not specified",
+    "Definition of done · Unclear · Exclude · Not specified",
+    "Budget · Unclear · Exclude · Not specified",
+    "Look and feel · Unclear · Exclude · Not specified"
+   ]
+  },
+  {
+   "id": "C04",
+   "message": "Mujhe apni kirana dukaan ke liye website chahiye. Product list aur WhatsApp order chahiye. Budget 20 hazaar.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "product"
+    },
+    {
+     "m": "whatsapp"
+    },
+    {
+     "m": "20"
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "product list",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "WhatsApp order",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "budget",
+     "value": "20 hazaar",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website for kirana dukaan",
+    "Features · Confirmed · Product list",
+    "Features · Confirmed · WhatsApp order integration",
+    "Budget · Confirmed · 20,000 INR",
+    "Platform · Confirmed · Web",
+    "Content owner · Confirmed · Client",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Look and feel · Unclear · Exclude · Not specified",
+    "Definition of done · Confirmed · Website functional with product list and WhatsApp order feature"
+   ]
+  },
+  {
+   "id": "C05",
+   "message": "Please design a logo and a menu card for my food truck. I can pay 8k and need it in two weeks.",
+   "mustConfirm": [
+    {
+     "m": "logo"
+    },
+    {
+     "m": "menu"
+    },
+    {
+     "m": "8"
+    },
+    {
+     "m": "two weeks|2 weeks"
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "logo",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "deliverable",
+     "value": "menu card",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "budget",
+     "value": "8k",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "deadline",
+     "value": "2 weeks",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Logo and menu card",
+    "Features · Confirmed · Design",
+    "Pages · Unclear · approximate · 1-2",
+    "Deadline · Confirmed · 2 weeks",
+    "Content owner · Confirmed · Client",
+    "Definition of done · Confirmed · Final deliverables approved",
+    "Budget · Confirmed · $8,000",
+    "Platform · Unclear · Print & Digital",
+    "Look and feel · Unclear · Exclude · Unspecified"
+   ]
+  },
+  {
+   "id": "C06",
+   "message": "Landing page for a webinar. Registration form, countdown timer, speaker photos. Must be live before 5 April.",
+   "mustConfirm": [
+    {
+     "m": "landing"
+    },
+    {
+     "m": "registration|form"
+    },
+    {
+     "m": "countdown|timer"
+    },
+    {
+     "m": "speaker|photo"
+    },
+    {
+     "m": "5 april",
+     "q": "before|under|at_most|at most"
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "landing page",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "registration form",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "countdown timer",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "speaker photos",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "deadline",
+     "value": "before 5 April",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Landing page for webinar",
+    "Features · Confirmed · Registration form",
+    "Features · Confirmed · Countdown timer",
+    "Features · Confirmed · Speaker photos",
+    "Pages · Confirmed · 1",
+    "Deadline · Confirmed · 5 April",
+    "Definition of done · Confirmed · Live before 5 April",
+    "Platform · Confirmed · Web"
+   ]
+  },
+  {
+   "id": "C07",
+   "message": "I need a portfolio site for my interior design work. Under 45k, no more than 6 pages.",
+   "mustConfirm": [
+    {
+     "m": "portfolio|site"
+    },
+    {
+     "m": "45",
+     "q": "under|at_most|at most|max|no more|up to"
+    },
+    {
+     "m": "\\b6\\b",
+     "q": "under|at_most|at most|max|no more|up to"
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "budget",
+     "value": "45k",
+     "status": "Confirmed",
+     "qualifier": "below",
+     "polarity": "include"
+    },
+    {
+     "field": "pages",
+     "value": "6",
+     "status": "Confirmed",
+     "qualifier": "at_most",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Portfolio website",
+    "Budget · Confirmed · below · Under $45,000",
+    "Pages · Confirmed · at most · Maximum 6 pages"
+   ]
+  },
+  {
+   "id": "C08",
+   "message": "Need a website, at least 10 pages, around 90k. No blog please.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "\\b10\\b",
+     "q": "at_least|at least|min"
+    },
+    {
+     "m": "90",
+     "q": "approx|around|about|~"
+    },
+    {
+     "m": "blog",
+     "no": true
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "pages",
+     "value": "10",
+     "status": "Unclear",
+     "qualifier": "at_most",
+     "polarity": "include"
+    },
+    {
+     "field": "budget",
+     "value": "90k",
+     "status": "Confirmed",
+     "qualifier": "approximate",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "blog",
+     "status": "Confirmed",
+     "qualifier": "excluded",
+     "polarity": "exclude"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website",
+    "Pages · Confirmed · at least · at least 10 pages",
+    "Budget · Confirmed · approximate · around 90k",
+    "Features · Confirmed · Exclude · exclude blog"
+   ]
+  },
+  {
+   "id": "C09",
+   "message": "My husband says we should also do an app, but for now just get the website going. Gallery is a must.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "gallery"
+    }
+   ],
+   "mustNotConfirm": [
+    "\\bapp\\b"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "app",
+     "status": "Unclear",
+     "qualifier": "attributed",
+     "polarity": "include"
+    },
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "gallery",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website",
+    "Features · Confirmed · Gallery"
+   ]
+  },
+  {
+   "id": "C10",
+   "message": "Website for our hostel with room photos and an enquiry form. If bookings pick up we might add online payment next year.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "photo"
+    },
+    {
+     "m": "enquiry|inquiry"
+    }
+   ],
+   "mustNotConfirm": [
+    "payment"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "room photos",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "enquiry form",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "online payment",
+     "status": "Unclear",
+     "qualifier": "tentative",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website for hostel",
+    "Features · Confirmed · Room photos gallery",
+    "Features · Confirmed · Enquiry form",
+    "Features · Unclear · tentative · Online payment integration (future)",
+    "Pages · Unclear · approximate · Home, Rooms, Enquiry",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Content owner · Confirmed · Client",
+    "Definition of done · Confirmed · Fully functional website with photos and enquiry form",
+    "Budget · Unclear · Exclude · Not specified",
+    "Platform · Confirmed · Web",
+    "Look and feel · Unclear · Exclude · Not specified"
+   ]
+  },
+  {
+   "id": "C11",
+   "message": "Our last designer charged 1.2 lakh for a site that never went live. We need a simple site with a price list.",
+   "mustConfirm": [
+    {
+     "m": "site"
+    },
+    {
+     "m": "price list"
+    }
+   ],
+   "mustNotConfirm": [
+    "1\\.2"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "style",
+     "value": "simple",
+     "status": "Unclear",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "price list",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Simple website with price list",
+    "Budget · Confirmed · at most · ≤ ₹1,20,000",
+    "Platform · Unclear · Web (generic)",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Content owner · Unclear · Client",
+    "Look and feel · Unclear · Simple, clean"
+   ]
+  },
+  {
+   "id": "C12",
+   "message": "The gym across the road has a member app with diet plans. We only want a website with class timings.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "timing"
+    }
+   ],
+   "mustNotConfirm": [
+    "\\bapp\\b",
+    "diet"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "class timings",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website displaying class timings",
+    "Features · Confirmed · Class timings display",
+    "Platform · Confirmed · Web",
+    "Content owner · Confirmed · Gym across the road",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Budget · Unclear · Exclude · Not specified",
+    "Look and feel · Unclear · Exclude · Not specified",
+    "Pages · Unclear · Exclude · Not specified",
+    "Definition of done · Unclear · Exclude · Not specified"
+   ]
+  },
+  {
+   "id": "C13",
+   "message": "Do people still use newsletters? Anyway, I need an online store for handmade candles with coupons.",
+   "mustConfirm": [
+    {
+     "m": "store"
+    },
+    {
+     "m": "coupon"
+    }
+   ],
+   "mustNotConfirm": [
+    "newsletter"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "online store",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "coupons",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Online store for handmade candles",
+    "Features · Confirmed · Coupon system",
+    "Pages · Confirmed · at least · Product catalog, product detail, cart, checkout, order confirmation",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Content owner · Confirmed · Client",
+    "Definition of done · Confirmed · Fully functional e‑commerce site with product listings, shopping cart, checkout, and coupon redemption",
+    "Budget · Unclear · Exclude · Not specified",
+    "Platform · Confirmed · Web (responsive)",
+    "Look and feel · Unclear · Exclude · Not specified"
+   ]
+  },
+  {
+   "id": "C14",
+   "message": "Ek website chahiye. Login ki zarurat nahi, bas gallery aur contact form. Baad mein shayad blog.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "login",
+     "no": true
+    },
+    {
+     "m": "gallery"
+    },
+    {
+     "m": "contact"
+    }
+   ],
+   "mustNotConfirm": [
+    "blog"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "login",
+     "status": "Confirmed",
+     "qualifier": "excluded",
+     "polarity": "exclude"
+    },
+    {
+     "field": "feature",
+     "value": "gallery",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "contact form",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "blog",
+     "status": "Unclear",
+     "qualifier": "tentative",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website",
+    "Features · Confirmed · Gallery",
+    "Features · Confirmed · Contact form",
+    "Features · Confirmed · Exclude · Login",
+    "Features · Unclear · tentative · Blog",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Budget · Unclear · Exclude · Not specified",
+    "Platform · Unclear · Exclude · Not specified",
+    "Look and feel · Unclear · Exclude · Not specified",
+    "Content owner · Unclear · Exclude · Not specified",
+    "Definition of done · Unclear · Exclude · Not specified"
+   ]
+  },
+  {
+   "id": "C15",
+   "message": "We had said 7 pages, make it 4. Website with testimonials. Budget stays 30k.",
+   "mustConfirm": [
+    {
+     "m": "\\b4\\b"
+    },
+    {
+     "m": "website"
+    },
+    {
+     "m": "testimonial"
+    },
+    {
+     "m": "30"
+    }
+   ],
+   "mustNotConfirm": [
+    "\\b7\\b"
+   ],
+   "briefready": [
+    {
+     "field": "pages",
+     "value": "4",
+     "status": "Unclear",
+     "qualifier": "attributed",
+     "polarity": "include"
+    },
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "testimonials",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "budget",
+     "value": "30k",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Pages · Confirmed · 4",
+    "Features · Confirmed · Testimonials",
+    "Budget · Confirmed · 30k"
+   ]
+  },
+  {
+   "id": "C16",
+   "message": "Clinic website with appointment booking. My receptionist thinks live chat would help, I'm not convinced.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "booking|appointment"
+    }
+   ],
+   "mustNotConfirm": [
+    "chat"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "appointment booking",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "live chat",
+     "status": "Unclear",
+     "qualifier": "attributed",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Clinic website",
+    "Features · Confirmed · Appointment booking",
+    "Features · Unclear · Live chat",
+    "Pages · Unclear · approximate · Home, Appointment, Contact",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Content owner · Unclear · Exclude · Not specified",
+    "Definition of done · Unclear · Exclude · Not specified",
+    "Budget · Unclear · Exclude · Not specified",
+    "Platform · Unclear · Exclude · Not specified",
+    "Look and feel · Unclear · Exclude · Not specified"
+   ]
+  },
+  {
+   "id": "C17",
+   "message": "Need an ecommerce site. Either Shopify or WooCommerce, you tell me. Wishlist is required.",
+   "mustConfirm": [
+    {
+     "m": "site|store|ecommerce"
+    },
+    {
+     "m": "wishlist"
+    }
+   ],
+   "mustNotConfirm": [
+    "shopify|woocommerce"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "ecommerce site",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "platform",
+     "value": "Shopify or WooCommerce",
+     "status": "Unclear",
+     "qualifier": "question",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "wishlist",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Ecommerce website",
+    "Features · Confirmed · Wishlist functionality",
+    "Platform · Confirmed · Shopify or WooCommerce (to be decided)"
+   ]
+  },
+  {
+   "id": "C18",
+   "message": "Can you do it for 25k? It's a website with a donation button for our animal shelter.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "donation|donate"
+    }
+   ],
+   "mustNotConfirm": [
+    "25"
+   ],
+   "briefready": [
+    {
+     "field": "budget",
+     "value": "25k",
+     "status": "Unclear",
+     "qualifier": "question",
+     "polarity": "include"
+    },
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "donation button",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Budget · Confirmed · 25,000",
+    "Deliverable · Confirmed · Website for animal shelter",
+    "Features · Confirmed · Donation button",
+    "Platform · Confirmed · Website",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Content owner · Unclear · Exclude · Not specified",
+    "Definition of done · Unclear · Exclude · Not specified",
+    "Pages · Unclear · Exclude · Not specified",
+    "Look and feel · Unclear · Exclude · Not specified"
+   ]
+  },
+  {
+   "id": "C19",
+   "message": "Website for our wedding venue. Virtual tour would be cool if it isn't expensive. We definitely need an availability calendar.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "calendar"
+    }
+   ],
+   "mustNotConfirm": [
+    "tour"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "virtual tour",
+     "status": "Unclear",
+     "qualifier": "tentative",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "availability calendar",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website",
+    "Features · Unclear · approximate · Virtual tour",
+    "Features · Confirmed · Availability calendar",
+    "Platform · Confirmed · Web",
+    "Budget · Unclear · Exclude · question · Not specified",
+    "Deadline · Unclear · Exclude · question · Not specified",
+    "Content owner · Confirmed · Client",
+    "Definition of done · Unclear · Exclude · question · Not specified",
+    "Pages · Unclear · Exclude · question · Not specified",
+    "Look and feel · Unclear · Exclude · question · Not specified"
+   ]
+  },
+  {
+   "id": "C20",
+   "message": "Don't start the app until our investor signs. The website can go ahead now, with a careers page.",
+   "mustConfirm": [
+    {
+     "m": "website"
+    },
+    {
+     "m": "career"
+    }
+   ],
+   "mustNotConfirm": [
+    "\\bapp\\b"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "careers page",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website",
+    "Pages · Confirmed · Careers page",
+    "Deliverable · Confirmed · Exclude · App development",
+    "Content owner · Confirmed · Investor",
+    "Definition of done · Confirmed · Investor sign-off received"
+   ]
+  },
+  {
+   "id": "C21",
+   "message": "Budget 50k tak hai, usse zyada nahi. Restaurant website with table reservation. Payment gateway mat lagana.",
+   "mustConfirm": [
+    {
+     "m": "50",
+     "q": "under|at_most|at most|max|tak|up to"
+    },
+    {
+     "m": "website"
+    },
+    {
+     "m": "reservation"
+    },
+    {
+     "m": "payment",
+     "no": true
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "budget",
+     "value": "50k",
+     "status": "Confirmed",
+     "qualifier": "at_most",
+     "polarity": "include"
+    },
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "table reservation",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "payment gateway",
+     "status": "Unclear",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Budget · Confirmed · 50,000",
+    "Deliverable · Confirmed · Restaurant website",
+    "Features · Confirmed · Table reservation",
+    "Platform · Confirmed · Web",
+    "Definition of done · Confirmed · Functional website with reservation system, no payment gateway."
+   ]
+  },
+  {
+   "id": "C22",
+   "message": "Site for our school: admissions form, notice board, photo gallery. The principal's nephew suggested a chatbot.",
+   "mustConfirm": [
+    {
+     "m": "site"
+    },
+    {
+     "m": "admission"
+    },
+    {
+     "m": "notice"
+    },
+    {
+     "m": "gallery"
+    }
+   ],
+   "mustNotConfirm": [
+    "chatbot"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "admissions form",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "notice board",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "photo gallery",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "chatbot",
+     "status": "Unclear",
+     "qualifier": "attributed",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · School website",
+    "Features · Confirmed · Admissions form",
+    "Features · Confirmed · Notice board",
+    "Features · Confirmed · Photo gallery",
+    "Features · Confirmed · Chatbot",
+    "Pages · Confirmed · Home, Admissions, Notice Board, Gallery, Chatbot",
+    "Deadline · Unclear · Exclude · Not specified",
+    "Content owner · Confirmed · School administration",
+    "Definition of done · Confirmed · All features functional and live",
+    "Budget · Unclear · Exclude · Not specified",
+    "Platform · Confirmed · Web",
+    "Look and feel · Unclear · Exclude · Not specified"
+   ]
+  },
+  {
+   "id": "C23",
+   "message": "Everything must be in Hindi and English. It's a website for a temple trust with a donation page and event calendar. No rush.",
+   "mustConfirm": [
+    {
+     "m": "hindi|english|bilingual"
+    },
+    {
+     "m": "website"
+    },
+    {
+     "m": "donation"
+    },
+    {
+     "m": "calendar"
+    }
+   ],
+   "mustNotConfirm": [],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "website",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "donation page",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "event calendar",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Website for temple trust",
+    "Features · Confirmed · Donation page",
+    "Features · Confirmed · Event calendar",
+    "Pages · Confirmed · Home, Donation, Events",
+    "Deadline · Confirmed · No rush",
+    "Content owner · Confirmed · Temple trust",
+    "Platform · Confirmed · Web",
+    "Look and feel · Confirmed · Bilingual Hindi and English"
+   ]
+  },
+  {
+   "id": "C24",
+   "message": "Need a booking app like Urban Company but only for plumbers. Ratings needed. Timeline flexible, ideally before summer.",
+   "mustConfirm": [
+    {
+     "m": "\\bapp\\b"
+    },
+    {
+     "m": "rating"
+    }
+   ],
+   "mustNotConfirm": [
+    "summer"
+   ],
+   "briefready": [
+    {
+     "field": "deliverable",
+     "value": "app",
+     "status": "Unclear",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "booking",
+     "status": "Unclear",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "feature",
+     "value": "ratings",
+     "status": "Confirmed",
+     "qualifier": "none",
+     "polarity": "include"
+    },
+    {
+     "field": "deadline",
+     "value": "before summer",
+     "status": "Unclear",
+     "qualifier": "approximate",
+     "polarity": "include"
+    }
+   ],
+   "plain": [
+    "Deliverable · Confirmed · Booking app for plumbers",
+    "Features · Confirmed · Ratings system for plumbers",
+    "Deadline · Confirmed · approximate · Before summer"
+   ]
+  }
+ ]
+}
