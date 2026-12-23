@@ -4,7 +4,8 @@ import { buildAnalysis, prepare } from "../lib/pipeline";
 import type { Proposal } from "../lib/schema";
 
 type Items = ReturnType<typeof localAnalysis>["items"];
-const confirmed = (items: Items) => items.filter((i) => i.status === "Confirmed").map((i) => i.value.toLowerCase());
+// "Skip login" is Confirmed as excluded, which isn't a wish.
+const confirmed = (items: Items) => items.filter((i) => i.status === "Confirmed" && i.polarity !== "exclude").map((i) => i.value.toLowerCase());
 const live = (text: string, items: [string, string][]) => buildAnalysis(prepare(text),
   items.map(([field, value]) => ({ field, value, quote: value, qualifier: "none", polarity: "include", proposedStatus: "Confirmed", supersedes: [], note: "" })) as Proposal[],
   { kind: "live", model: "m" }).items;
@@ -56,4 +57,60 @@ it.each([
 });
 it("keeps the old project's price in the past", () => {
   expect(confirmed(localAnalysis("I had an app made last year, budget ₹2,00,000 for the app. Need a website.").items)).toEqual(["website"]);
+});
+
+// A later "but", "not" or "now" about something else doesn't change the earlier wish.
+it.each([
+  ["Need a website. I had asked for a blog, but no login.", ["blog"]],
+  ["Need a website. I had asked for a blog and login, not a cart.", ["blog", "login"]],
+  ["Need a website. We had requested login and blog earlier.", ["blog", "login"]],
+  ["Need a website. I had asked for a blog before launch.", ["blog"]],
+  ["Need a website. I had asked for a blog, don't add search.", ["blog"]],
+  ["Need a website. I had asked for a blog and now a contact form.", ["blog", "contact form"]],
+  ["Need a website. I had mentioned a 50k budget, but I also want login.", ["50k", "login"]],
+  ["Need a website. I had mentioned a 50k budget, but we need 5 pages.", ["50k"]],
+  ["Need a website. I had asked for a blog, login not needed.", ["blog"]],
+  ["Need a website. I had asked for a blog and login but skip login.", ["blog"]],
+  ["Need a website. I had asked for a blog. Login is not needed now.", ["blog"]],
+  ["Need a website. I had asked for a blog, and don't forget the login.", ["blog", "login"]],
+  ["Need a website. I had mentioned a 50k budget, now 10 products are ready.", ["50k"]],
+  ["Need a website. I had mentioned a 50k budget, but now I want login.", ["50k"]],
+])("keeps the earlier wish: %s", (text, want) => {
+  expect(confirmed(localAnalysis(text).items)).toEqual(expect.arrayContaining(want));
+});
+
+it.each([
+  ["Need a website. I had asked for a blog and login, but not needed now.", "feature", ["blog", "login"]],
+  ["Need a website. I had asked for a blog and login but skip both.", "feature", ["blog", "login"]],
+  ["Need a website. I had asked for a blog and login but skip login.", "feature", ["login"]],
+  ["Need a website. I had asked for a blog but I don't need it anymore.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog, but forget the blog.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog, but now I want a gallery instead.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog but changed my mind.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog. Not needed now.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog. We don't want it anymore.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog lekin ab nahi chahiye.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog but rehne do.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog. Drop the blog.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog but we don't need the blog.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog but the blog is not needed.", "feature", ["blog"]],
+  ["Need a website. I had asked for a blog but now I want a gallery instead of the blog.", "feature", ["blog"]],
+  ["Need a website. We had said 50k but make it ₹70,000.", "budget", ["50k"]],
+  ["Need a website. We had said 50k but now 70k.", "budget", ["50k"]],
+  ["Need a website. We had said 50k, actually 70k.", "budget", ["50k"]],
+  ["Need a website. We had said 7 pages but now 4 pages.", "pages", ["7"]],
+])("still sees the change: %s", (text, field, dropped) => {
+  for (const value of dropped) {
+    expect(confirmed(localAnalysis(text).items)).not.toContain(value);
+    expect(confirmed(live(text, [[field, value]]))).not.toContain(value);
+  }
+});
+
+it("doesn't read \"instead of a cart\" as dropping the blog", () => {
+  const blog = localAnalysis("Need a website. I had asked for a blog instead of a cart.").items.find((i) => i.value === "blog");
+  expect(blog?.reason).not.toContain("changed this afterwards");
+});
+
+it("doesn't read \"no blog comments\" as dropping the blog", () => {
+  expect(confirmed(live("Need a website. I had asked for a blog. No blog comments please.", [["feature", "blog"]]))).toContain("blog");
 });
