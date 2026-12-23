@@ -10,7 +10,7 @@ On 23 December 2026 we sent 24 new invented client messages through the live sit
 
 A trap is something the client mentioned but didn't ask for, such as an old price or a relative's idea.
 
-The plain prompt found more of the real requirements. BriefReady missed six, and one of those was a mistake: it read "at least 10 pages" as "at most 10" and marked it Unclear.
+The plain prompt found more of the real requirements. BriefReady missed six. In one of them the model read "at least 10 pages" as "at most 10". The checker caught the mismatch and marked it Unclear, though the item still showed the wrong limit.
 
 ## What the plain prompt Confirmed
 
