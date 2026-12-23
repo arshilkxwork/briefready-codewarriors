@@ -30,12 +30,47 @@ const PAST: [string, string[]][] = [
   ["Previously we had a site with booking and login. Now only a landing page needed.", ["landing page"]],
   ["Maine pehle ek website banwai thi 20k me. Ab app chahiye.", ["app"]],
   ["They charged us 60k for a website. We need an app.", ["app"]],
+  // "Fix it" is about the new app, and an old price is never this budget.
+  ["We had a website built for 80k in 2021. We need a new app. Please fix it.", ["app"]],
+  ["I had an app made last year for 2 lakh. Now need a website. Please update the app later.", ["website"]],
+  ["We had a website built for 80k in 2021. Please fix it.", ["website"]],
+  // Words that also start requests, used here about the old project.
+  ["I had an app made last year, budget 2 lakh. Need a website.", ["website"]],
+  ["I had an app made last year, budget was 2 lakh. Need a website.", ["website"]],
+  ["I had an app made last year, budget 2 lakh for the app. Need a website.", ["website"]],
+  ["We had an app developed, code was bad, budget 3 lakh gone. Want a website.", ["website"]],
+  ["They made us a website, keep in mind it cost 80k. Need an app.", ["app"]],
+  ["We had a website built with a new logo and a blog. Need an app.", ["app"]],
+  ["We bought an app to create and keep a wishlist. Need a website.", ["website"]],
+  ["We got a website built, blog add karwaya tha. Ab app chahiye.", ["app"]],
+];
+// A new request in the same sentence as the old project.
+const SAME_SENTENCE: [string, string[], string[]][] = [
+  ["We got a website built in 2022 for 80k, build an app with login.", ["app", "login"], ["website", "80k"]],
+  ["We launched a store last month, add a blog and payment gateway.", ["blog", "payment gateway"], ["store"]],
+  ["I had an app made last year, budget 50k for a website.", ["50k", "website"], ["app"]],
+  ["Our website was built last year, keep the blog.", ["blog"], []],
+  ["We designed a website, build it in React with login.", ["react", "login"], []],
+  ["Pichle saal website banwaya tha, blog add karo.", ["blog"], ["website"]],
+  ["Our app was developed for 3 lakh, new website budget 50k.", ["50k", "website"], ["app", "3 lakh"]],
+  ["We had a site made in 2020, please also create a gallery.", ["gallery"], ["site"]],
 ];
 // Someone writing about their client: their own advice isn't the client's request.
 const ADVICE: [string, string][] = [
   ["Client wants a website. I told him an app is better.", "app"],
   ["Client wants a website. I told them to add a blog.", "blog"],
   ["She needs a website. I suggested an app.", "app"],
+  ["Client wants a website. We suggested an app.", "app"],
+  ["Client wants a website. We told them to add a blog.", "blog"],
+  ["Client wants a website. I suggested an app, a blog and login.", "blog"],
+  ["Client wants a website. I told him, he needs an app.", "app"],
+  ["Client wants a website. I told him an app is better but he should add a blog.", "blog"],
+];
+// What the client decided after hearing the advice.
+const DECIDED: [string, string[], string[]][] = [
+  ["I recommended a blog, but he agreed to login and a website.", ["login", "website"], ["blog"]],
+  ["I suggested an app, he approved a website with login.", ["login", "website"], ["app"]],
+  ["We recommended an app, however she approved a blog. Need a website.", ["blog", "website"], ["app"]],
 ];
 // Past-sounding words in a real request. These must stay Confirmed.
 const REQUESTS: [string, string[]][] = [
@@ -69,6 +104,10 @@ it.each(PAST)("past work isn't promised: %s", (text, want) => {
 it.each(ADVICE)("the freelancer's advice stays open: %s", (text, value) => {
   expect(local(text)).not.toContain(value);
 });
+it.each([...SAME_SENTENCE, ...DECIDED])("keeps the new request and only that: %s", (text, want, not) => {
+  expect(local(text)).toEqual(expect.arrayContaining(want));
+  for (const value of not) expect(local(text)).not.toContain(value);
+});
 it.each(REQUESTS)("still a request: %s", (text, want) => {
   expect(local(text)).toEqual(expect.arrayContaining(want));
 });
@@ -78,6 +117,12 @@ it("keeps what it lowered, with the reason", () => {
   expect(app?.reason).toContain("had an app made last year");
 });
 
+it("doesn't call the client's choice the freelancer's advice", () => {
+  const items = localAnalysis("I suggested an app, but the client wants a website.").items;
+  expect(items.find((i) => i.value === "app")?.reason).toContain("your advice");
+  expect(items.find((i) => i.value === "website")?.reason).not.toContain("your advice");
+});
+
 describe("an AI that confirms everything", () => {
   const live = (text: string, items: [string, string][]) => confirmed(buildAnalysis(prepare(text),
     items.map(([field, value]) => ({ field, value, quote: value, qualifier: "none", polarity: "include", proposedStatus: "Confirmed", supersedes: [], note: "" })) as Proposal[],
@@ -85,6 +130,8 @@ describe("an AI that confirms everything", () => {
   it("can't confirm the old app or its price", () => {
     expect(live(PAST[1][0], [["deliverable", "app"], ["budget", "2 lakh"], ["deliverable", "website"], ["feature", "contact form"]])).toEqual(["contact form", "website"]);
     expect(live(PAST[2][0], [["deliverable", "website"], ["budget", "80k"], ["deliverable", "landing page"]])).toEqual(["landing page"]);
+    expect(live("I had an app made last year for 2 lakh. Now need a website. Please update the app later.", [["deliverable", "app"], ["budget", "2 lakh"], ["deliverable", "website"]])).toEqual(["website"]);
+    expect(live("We had a website built for 80k in 2021. We need a new app. Please fix it.", [["deliverable", "website"], ["budget", "80k"], ["deliverable", "app"]])).toEqual(["app"]);
     expect(live(ADVICE[0][0], [["deliverable", "website"], ["deliverable", "app"]])).not.toContain("app");
   });
 });
