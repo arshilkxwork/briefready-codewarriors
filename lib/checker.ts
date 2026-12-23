@@ -6,6 +6,7 @@ import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speak
 import { limitIn, limitLabels, precisionContext, withLimit } from "./precision";
 import { describesSomethingElse } from "./aside";
 import { listRuling } from "./lists";
+import { ownAdvice, pastProject } from "./past";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
 import { findAcceptance, messageAt, speakerRole, type ParsedThread, type ThreadMessage } from "./threads";
@@ -452,6 +453,9 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       }
     }
 
+    const advice = ownAdvice(original, range.start);
+    if (advice) lower("attributed", `${q(advice)}: your advice, not the client's decision`, "attributed");
+
     if (p.polarity !== "exclude" && /\b(?:either|or|ya)\b/i.test(context.replace(/\bor so\b/gi,"")) && !accepted) {
       lower("alternative", "Several options remain open", "question");
     }
@@ -465,7 +469,9 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
 
     // Facts about an existing product, a competitor or someone else's price.
     if (item.polarity === "include" && !REWORK_RE.test(context)) {
+      const past = pastProject(original, range.start, range.end);
       const background = match(BACKGROUND_PATTERNS, context)
+        ?? (past ? { label: "past work", text: past } : null)
         ?? (p.field === "budget" ? match(OTHER_PRICE_PATTERNS, context) : null)
         ?? (p.field === "deliverable" ? match([{ re: EARLIER_ONE_RE, label: "the earlier one" }], clause.pre) : null);
       // Resolve only an adjacent, explicit replacement of the same object.
