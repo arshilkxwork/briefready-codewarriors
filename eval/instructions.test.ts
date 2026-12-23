@@ -41,3 +41,16 @@ it("asks what should be done instead of offering it as a feature", () => {
   expect(questions).toContain("What exactly should be done?");
   expect(questions).not.toContain("Do you want fix it included");
 });
+
+// The live model files "fix it" under definition of done, not features.
+it.each(["definitionOfDone", "deliverable", "platform", "style", "contentOwner", "feature"])("isn't confirmed as %s", (field) => {
+  const items = check("We need a new app. Please fix it.", [["deliverable", "app"], [field, "fix it"]]);
+  expect(items.filter((i) => i.status === "Confirmed").map((i) => i.value)).toEqual(["app"]);
+});
+it.each([
+  ["Need a website. It is done when it goes live on my domain.", "goes live on my domain"],
+  ["Need a website. Work is complete once I approve the final review.", "complete once I approve the final review"],
+  ["Need a website. The project is finished when the site is live.", "finished when the site is live"],
+])("still confirms a real definition of done: %s", (text, value) => {
+  expect(check(text, [["deliverable", "website"], ["definitionOfDone", value]]).find((i) => i.field === "definitionOfDone")).toMatchObject({ status: "Confirmed" });
+});
