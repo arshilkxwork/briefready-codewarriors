@@ -2,7 +2,7 @@
 
 ## Captured run on 23 December
 
-[47 browser checks and 10 HTTP checks](evidence/browser.txt) passed on [build 3ceaf97](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/51171166790/job/158041081308). The text file reproduces the result lines with CI prefixes removed. A stand-in supplied model responses. The [54-second video](BriefReady-quote-to-approval.mp4) uses the local path and crops of the screenshots from that same run. The existing narrated demo predates the price check and link.
+[47 browser checks and 10 HTTP checks](evidence/browser.txt) passed on [build 3ceaf97](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/51171166790/job/158041081308). The text file reproduces the result lines with CI prefixes removed. A stand-in supplied model responses. The [narrated demo](BriefReady-demo.mp4) is a separate recording of the live site with live AI responses. Its waiting time is cut.
 
 ## Two-minute walkthrough
 
