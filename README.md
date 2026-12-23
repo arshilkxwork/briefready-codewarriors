@@ -12,9 +12,9 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 
 **Watch one decision change.** The [54-second captioned demo](docs/BriefReady-quote-to-approval.mp4) uses real Chrome screenshots and synthetic input. The quote fails at ₹50,000 and passes at ₹49,999. The client approves only login. The trainer’s app suggestion stays open.
 
-[Browser test output](docs/evidence/browser.txt) · [Price check](docs/evidence/demo-03-boundary.png) · [Client view](docs/evidence/demo-06-client.png) · [Updated brief](docs/evidence/demo-08-approved.png) · [Offline fallback](docs/evidence/4-no-network.png) · [Study kit](docs/study.md) · [Judge rehearsal](docs/judge-rehearsal.md)
+[Browser test output](docs/evidence/browser.txt) · [Price check](docs/evidence/demo-03-boundary.png) · [Client view](docs/evidence/demo-06-client.png) · [Updated brief](docs/evidence/demo-08-approved.png) · [Offline fallback](docs/evidence/4-no-network.png) · [Plain prompt comparison](docs/plain-comparison.md) · [Judge rehearsal](docs/judge-rehearsal.md)
 
-**A failure worth seeing.** [20 frozen synthetic cases](https://github.com/arshilkxwork/briefready-codewarriors/blob/1af93c0f9984c6aa6a75de4cf411bbbe736fd957/docs/frozen-pairs.md) caught a temporary checkout restriction that became a permanent exclusion. The first patch had one false confirmation out of 46. After the fix, the same local test had zero out of 45. Those inputs are now regression cases. Independent labels and a paired live comparison remain pending.
+**A failure worth seeing.** [20 frozen synthetic cases](https://github.com/arshilkxwork/briefready-codewarriors/blob/1af93c0f9984c6aa6a75de4cf411bbbe736fd957/docs/frozen-pairs.md) caught a temporary checkout restriction that became a permanent exclusion. The first patch had one false confirmation out of 46. After the fix, the same local test had zero out of 45. Those inputs are now regression cases. A [separate live run on 24 new messages](docs/plain-comparison.md) compared the app with a plain prompt. Independent labels remain pending.
 
 ## Try the boundary case in 30 seconds
 
@@ -176,7 +176,7 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 2. **Scope change tracker.** Paste later messages and compare them with the approved brief. Work that was added, changed or dropped is listed with the client's quote, so the freelancer can price extra work before starting it.
 3. **Voice notes.** Upload a WhatsApp voice note in Hindi, English or Hinglish. The transcript goes through the same checks, and every item links back to the words that were spoken.
 
-We still need independently labelled real requests and the [five-person timing study](docs/validation.md).
+We still need independently labelled real requests and the [five-person timing study](docs/study.md).
 
 ## AI usage disclosure
 
