@@ -82,7 +82,26 @@ export function ownAdvice(text: string, start: number): string | null {
 }
 
 const EARLIER_WISH_RE = /\b(?:i|we)(?:\s+had|['’]d)\s+(?:\w+ly\s+|also\s+)?(?:said|asked|mentioned|requested|wanted|told|suggested|planned)\b/i;
-const REVISED_RE = /\b(?:make\s+it|change|now|instead|skip|drop|leave|cancel|remove|forget|actually|earlier|before|not|no|don['’]?t|nahi|nhi|lekin|but|ab)\b/i;
+// What drops or changes the earlier wish: "skip it", "not needed now", "changed my mind".
+const LINK = String.raw`(?:(?:but|and|now|then|so|actually|please|sorry|lekin|par|ab|earlier|before|it|its|it['’]s|that|that['’]s|this|is|are|they|they['’]re|we|i|you|can|abhi|usko|isko|woh|wo)[\s,]+)*`;
+const DROPPED = String.raw`(?:(?:skip|drop|leave|cancel|remove|forget|scrap|ignore|change)\s+(?:it|that|this|them|these|those|both|all)\b|(?:skip|cancel|drop|hata|rehne|chhod|chod)\s+(?:karo|kar\s+do|do|dena)\b|(?:not|no\s+longer|don['’]?t|do\s+not)\s+(?:really\s+)?(?:needed|required|necessary|anymore|any\s+more|now|sure|(?:need|want)\s+(?:it|that|this|them|both))\b|no\s+longer\b|chang(?:ed|ing)\s+(?:my|our)\s+minds?\b|(?:nahi|nhi)\s+(?:chahiye|chaiye)\b)`;
+const DROPPED_RE = new RegExp(String.raw`(?:^|,|\b(?:but|lekin|par|however|and|earlier|before)\b)[\s,]*${LINK}${DROPPED}`, "i");
+const DROPPED_NEXT_RE = new RegExp(String.raw`^\W*${LINK}${DROPPED}`, "i");
+const REPLACED_RE = /\binstead\b(?!\s+of\b)|\b(?:but|lekin)\s+(?:now|ab)\b(?![^.?!\n]*\b(?:also|too|as\s+well)\b)/i;
+// For a number, "but now" only counts when a new number follows: "50k but now 70k".
+const NEW_NUMBER_RE = /\binstead\b(?!\s+of\b)|\b(?:but|lekin)\s+(?:now|ab)\b[^.?!\n\d]{0,20}\d/i;
+const NEW_AMOUNT_RE = /\b(?:but|now|actually|make\s+it|lekin|ab)\s+(?:(?:now|it|is|it['’]s|budget|only|to|make)\s+)*(?:(?:₹|rs\.?|inr)\s*\d[\d,.]*|\d[\d,.]*\s*(?:k|lakhs?|hazaar|thousand)\b|\d[\d,]*(?=\s*(?:[.,;!?\n]|$)))/i;
+const DROP_WORDS = String.raw`(?<!(?:don['’]?t|not|never)\s+)\b(?:skip|drop|leave|cancel|remove|forget|scrap|ignore|instead\s+of|(?:don['’]?t|do\s+not|no\s+longer)\s+(?:need|want))\s+(?:the\s+|a\s+)?`;
+const DROPPED_BEFORE_RE = new RegExp(`${DROP_WORDS}$`, "i");
+
+// "Forget the blog", "no blog", but not "no blog comments".
+function droppedByName(item: string, rest: string): RegExpExecArray | null {
+  const words = item.replace(/[^\p{L}\p{N}\s]/gu, "").trim().replace(/\s+/g, String.raw`\s+`);
+  if (!words) return null;
+  const refused = new RegExp(String.raw`(?:${DROP_WORDS}|\b(?:no|not)\s+(?:the\s+|a\s+)?)${words}\b(?=\s*(?:[.,;!?\n]|$|(?:now|any\s*more|please|and|but|for\s+now)\b))`, "iu");
+  const unneeded = new RegExp(String.raw`\b${words}\s+(?:(?:is|are|ab)\s+)?(?:(?:not|no\s+longer)\s+(?:needed|required|necessary)|(?:nahi|nhi)\s+(?:chahiye|chaiye))\b`, "iu");
+  return refused.exec(rest) ?? unneeded.exec(rest);
+}
 const NEW_PAGES_RE = /^\s*(?:pages?)?\s*[,.;-]?\s*(?:please\s+|now\s+|but\s+)?make\s+it\s+\d+\s*(?:pages?)?\s*(?=[.,;!?\n]|$)/i;
 
 // "We had said 7 pages, make it 4": the 7 was replaced, so it can't be Confirmed.
@@ -91,8 +110,15 @@ export function revisedLater(text: string, start: number, end: number, field: st
   const next = field === "pages" ? NEW_PAGES_RE.exec(text.slice(end)) : null;
   if (next) return next[0].replace(/^\W*(?:pages?\W*)?/i, "").trim();
   if (!EARLIER_WISH_RE.test(text.slice(from, start))) return null;
-  // The change often comes in the next sentence: "I had asked for a blog. Skip it."
+  const rest = text.slice(end, to);
   const [, until] = sentenceAround(text, Math.min(to + 1, text.length));
-  return REVISED_RE.exec(text.slice(end, to))?.[0]
-    ?? /^\W*(?:please\s+|but\s+|now\s+)*(?:skip|drop|leave|cancel|remove|forget|change)\s+(?:it|that)\b/i.exec(text.slice(to, until))?.[0].replace(/^\W+/, "") ?? null;
+  const number = field === "budget" || field === "pages";
+  const hit = DROPPED_BEFORE_RE.exec(text.slice(from, start))
+    ?? DROPPED_RE.exec(rest)
+    ?? droppedByName(text.slice(start, end), text.slice(end, until))
+    ?? (number ? NEW_NUMBER_RE : REPLACED_RE).exec(rest)
+    ?? (field === "budget" ? NEW_AMOUNT_RE.exec(rest) : null)
+    // The change often comes in the next sentence: "I had asked for a blog. Skip it."
+    ?? DROPPED_NEXT_RE.exec(text.slice(to, until));
+  return hit ? hit[0].replace(/^\W+/, "").trim() : null;
 }

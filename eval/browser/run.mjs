@@ -91,6 +91,8 @@ for (const [name, text, want] of [
   ["the client's answer to advice", "I recommended a blog, but he agreed to login and a website.", "confirmed login; confirmed website; unclear blog"],
   ["my earlier words are mine", `${N}I had asked for a blog and login.`, "confirmed blog; confirmed login; confirmed website"],
   ["a dropped earlier wish", `${N}I had asked for a blog but skip it.`, "confirmed website; unclear blog"],
+  ["an earlier wish with another thing refused", `${N}I had asked for a blog and login, not a cart.`, "confirmed blog; confirmed login; confirmed website; confirmed, excluded no cart"],
+  ["an earlier budget with a new wish", `${N}I had mentioned a 50k budget, but I also want login.`, "confirmed 50k; confirmed login; confirmed website"],
   ["a rupee budget after the old project", "I had an app made last year, budget ₹50,000 for a website.", "confirmed website; confirmed ₹50,000; unclear app"],
   ["skip nahi", `${N}Login skip nahi.`, "confirmed login; confirmed website"],
   ["skip nhi", `${N}Login skip nhi.`, "confirmed login; confirmed website"],
