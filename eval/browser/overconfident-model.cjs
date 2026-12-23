@@ -4,7 +4,7 @@
 const realFetch = globalThis.fetch;
 const WORDS = [
   ["deliverable", "website"], ["deliverable", "landing page"], ["deliverable", "app"],
-  ["feature", "WhatsApp button"], ["feature", "login"], ["feature", "dark mode"], ["feature", "blog"], ["feature", "fix it"],
+  ["feature", "WhatsApp button"], ["feature", "login"], ["feature", "dark mode"], ["feature", "blog"], ["definitionOfDone", "fix it"],
 ];
 
 globalThis.fetch = async (url, options) => {
