@@ -1,6 +1,7 @@
 // Brief, checklist and question templates. The brief and checklist use
 // Confirmed items only; every other field reads exactly "To be confirmed".
 
+import { BARE_ORDER_RE } from "./triggers";
 import { limitIn, limitLabels, withLimit } from "./precision";
 import type { Field, Question, ReviewItem } from "./contracts";
 
@@ -220,6 +221,9 @@ function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Questio
           text: `You mentioned “${item.quote}”. Should it be part of this project?`,
           options: withNotSure(["Yes, include it now", "Later, not in this project", "No"]),
         };
+      }
+      if (BARE_ORDER_RE.test(v)) {
+        return { ...base, text: `You wrote “${item.quote}”. What exactly should be done?`, options: withNotSure([]), allowsFreeText: true };
       }
       return { ...base, text: `Do you want ${v} included?`, options: withNotSure(["Yes", "No"]) };
     case "contentOwner":

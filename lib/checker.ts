@@ -25,6 +25,7 @@ import {
   START_DATE_RE,
   TENTATIVE_PATTERNS,
   VAGUE_PATTERNS,
+  BARE_ORDER_RE,
   couldGoEitherWay,
   exclusionAround,
   followsExcludedList,
@@ -539,6 +540,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     } else if (p.field === "definitionOfDone") {
       const vague = match(VAGUE_PATTERNS, value);
       if (vague) lower("vague", `${q(vague.text)} can't be checked`);
+    } else if (BARE_ORDER_RE.test(value)) {
+      lower("vague", `${q(value)} doesn't say what is needed`);
     } else if (words(value).length > 0 && words(value).every((w) => match(VAGUE_PATTERNS, w))) {
       lower("vague", `${q(value)} can mean different things`);
     }

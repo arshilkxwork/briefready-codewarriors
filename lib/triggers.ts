@@ -94,6 +94,14 @@ export const ATTRIBUTED_PATTERNS: Trigger[] = [
   { re: /\b(?:partner|dost|friend|boss|wife|husband|bhai|bhaiya|behen|didi|papa|mummy|manager|team|uncle|cousin|designer)\s+ke\s+his+a+b\s+se\b/i, label: "ke hisaab se" },
 ];
 
+// "Fix it" or "bana do" is the whole item, so it doesn't say what to build.
+const POLITE = String.raw`(?:(?:please|pls|plz|kindly|just|now|then|also|asap|soon|quickly|jaldi|again|up|for\s+(?:me|us))\s*)*`;
+export const BARE_ORDER_RE = new RegExp([
+  String.raw`^\s*${POLITE}(?:fix|do|make|build|create|start|finish|complete|update|change|improve|redo|handle)\s+(?:it|this|that|them|these|those|everything|all)\s*${POLITE}[.!]*\s*$`,
+  String.raw`^\s*${POLITE}get\s+(?:it|this|that|everything)\s+(?:done|fixed|made|built|finished)\s*${POLITE}[.!]*\s*$`,
+  String.raw`^\s*${POLITE}(?:(?:ise|isse|isko|ise\s+bhi|usko|use|yeh?|sab)\s+)?${POLITE}(?:th?ee?k\s+kar|thik\s+kar|fix\s+kar|bana|kar)\s*(?:do|dena|dijiye|dijiyega)\s*${POLITE}[.!]*\s*$`,
+].join("|"), "i");
+
 // Words that describe a wish, not a checkable requirement.
 export const VAGUE_PATTERNS: Trigger[] = [
   { re: /\bquick(?:ly)?\b/i, label: "quickly" },

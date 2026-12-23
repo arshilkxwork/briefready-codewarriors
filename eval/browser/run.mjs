@@ -200,6 +200,14 @@ await check("Check with AI · skip nahi keeps the login, skip karo doesn't keep 
   await shot("1b-skip-nahi");
   return same(await shown(), "confirmed login; confirmed website; unclear dark mode");
 });
+await check("Check with AI · fix it isn't a requirement", async () => {
+  await fresh();
+  await page.locator("#request").fill("We had a website built for 80k in 2021. We need a new app. Please fix it.");
+  await button("Check with AI").click();
+  await page.locator(".source-live").waitFor();
+  await shot("1c-fix-it");
+  return same(await shown(), "confirmed app; unclear fix it; unclear website");
+});
 await check("Check with AI · a refused feature is never confirmed as wanted", async () => {
   await fresh();
   await page.locator("#request").fill(`${N}Login mat skip karo, blog bhi nahi.`);
