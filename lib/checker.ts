@@ -529,7 +529,9 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     }
 
     // Vague wording.
-    if (p.field === "deadline" && !hasDigit(value) && !CONCRETE_DATE_RE.test(value)) {
+    if (BARE_ORDER_RE.test(value)) {
+      lower("vague", `${q(value)} doesn't say what is needed`);
+    } else if (p.field === "deadline" && !hasDigit(value) && !CONCRETE_DATE_RE.test(value)) {
       const vague = match(VAGUE_PATTERNS, value) ?? match(VAGUE_PATTERNS, quote);
       lower("vague", vague ? `${q(vague.text)} is not a date` : "no date given");
     } else if (p.field === "budget" && !hasDigit(value) && numbersIn(value).length === 0) {
@@ -542,8 +544,6 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     } else if (p.field === "definitionOfDone") {
       const vague = match(VAGUE_PATTERNS, value);
       if (vague) lower("vague", `${q(vague.text)} can't be checked`);
-    } else if (BARE_ORDER_RE.test(value)) {
-      lower("vague", `${q(value)} doesn't say what is needed`);
     } else if (words(value).length > 0 && words(value).every((w) => match(VAGUE_PATTERNS, w))) {
       lower("vague", `${q(value)} can mean different things`);
     }
