@@ -469,7 +469,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
 
     // Facts about an existing product, a competitor or someone else's price.
     if (item.polarity === "include" && !REWORK_RE.test(context)) {
-      const past = pastProject(original, range.start, range.end);
+      const past = pastProject(original, range.start, range.end, p.field === "budget");
       const background = match(BACKGROUND_PATTERNS, context)
         ?? (past ? { label: "past work", text: past } : null)
         ?? (p.field === "budget" ? match(OTHER_PRICE_PATTERNS, context) : null)
