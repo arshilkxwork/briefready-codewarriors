@@ -9,7 +9,7 @@
 | Ayan | 0–15 s | Paste the README example. Pick **Check locally** for a predictable run. Point to the client’s actual words. |
 | Bhavya | 15–30 s | Select the app and explain why a trainer’s suggestion stays open. Change the input to “Our school wants a website” and contrast a direct request. Restore the first message. |
 | Arshil | 30–45 s | Try the boundary, then enter 49999. Explain what leaves the device in AI mode and how to continue with the provider unavailable. |
-| Vaidik | 45–60 s | Open a prepared client review with only login selected. Approve, copy and paste the reply. Show that the app remains open. |
+| Vaidik | 45–60 s | Open a prepared client review with only login selected. Approve, create the receipt, then copy and paste the reply. Show that the app remains open. |
 
 These are suggested speaking parts. Rehearse each once without notes and once with another person interrupting. Have the next speaker take over if someone gets stuck.
 
@@ -23,7 +23,7 @@ These are suggested speaking parts. Rehearse each once without notes and once wi
 
 **What happens if AI fails?** Show [model.ts](../lib/model.ts). The configured Groq path tries its backup on capacity limits. An optional Workers AI fallback handles selected temporary failures. Claude is a separate configuration when Groq is absent. The UI can use local checks. The browser test with a stand-in never establishes live model quality.
 
-**Is client approval legally verified or private?** No identity check or signature exists. The selected text travels in a URL fragment. Anyone holding the link can read and modify it. Share only non-sensitive fields. The client must return the reply through a trusted channel. No message is sent automatically.
+**Is client approval legally verified or private?** No. A signed link and its receipt show which lines were sent, which answers came back and when, and an edited copy is refused. Nothing checks who answered, and it isn't an e-signature. The selected text travels in the link, so anyone holding it can read it. Share only non-sensitive fields. The client must return the reply through a trusted channel. No message is sent automatically.
 
 **What about privacy and money?** Show [mask.ts](../lib/mask.ts) and [quote.ts](../lib/quote.ts). Masking can miss personal details. Use synthetic inputs and inspect the preview. Price comparisons use hundredths, reject unsupported conversions and require a single confirmed bound. They do not estimate the cost of the work.
 

@@ -6,9 +6,17 @@ Groq [lists rate limits per model](https://console.groq.com/docs/rate-limits), s
 
 `lib/savedAnswers.json` holds real answers from the live site to the README message, its "max" version and the 50k trap. They appear, labelled as saved, only when the live AI fails. An edited message gets a local draft.
 
+Voice notes use the same key with `whisper-large-v3-turbo`. The app accepts files up to 4 MB, three a minute for one address and eight a minute for each server instance. The recording is sent as it is and isn't stored by BriefReady.
+
 Do not store credentials in Git or expose them to browser code. The original request goes to the server, where likely identifiers are masked before contacting the provider. Review the output and remove sensitive information from requests.
 
 Run `npm test` to check the provider adapter with mocked responses. A passing test does not establish live provider quality. Use a synthetic request to smoke-test production, and run the live evaluation only within the authorized provider budget.
+
+## Signed review links
+
+1. Run `openssl rand -hex 32` and save the result in Vercel as `BRIEFREADY_SIGNING_SECRET`, Production only. Redeploy.
+2. Create a link on the live site. It should say “Signed link for version 1”. If it says the link is unsigned, the server can't see the secret or it is shorter than 32 characters.
+3. Changing the secret makes every link and receipt sent so far fail its check.
 
 ## Optional Cloudflare Workers AI backup
 

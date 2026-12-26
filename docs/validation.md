@@ -1,8 +1,18 @@
 # How to challenge BriefReady
 
-## Captured run on 23 December
+## Captured run on 27 December
 
-[47 browser checks and 10 HTTP checks](evidence/browser.txt) passed on [build 3ceaf97](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/51171166790/job/158041081308). The text file reproduces the result lines with CI prefixes removed. A stand-in supplied model responses. The [narrated demo](BriefReady-demo.mp4) is a separate recording of the live site with live AI responses. Its waiting time is cut.
+[76 browser checks and 12 HTTP checks](evidence/browser.txt) passed on a local production build of the Round 3 version. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request. The [narrated demo](BriefReady-demo.mp4) is a recording of the Round 2 version on the live site, with live AI responses and its waiting time cut.
+
+## Round 3 checks by hand
+
+| Do this | Expect |
+|---|---|
+| Create a signed link, open it and change one word in its address | “This link was changed” |
+| Answer every item, create the receipt, copy the reply, change one answer and paste it back | The reply isn't added |
+| Save version 1, then paste “Add a gallery. Drop the login. Maybe a blog.” | Gallery added, login dropped, blog still open |
+| Add a photo renamed to .ogg as a voice note | A message that it isn't an audio file |
+| Turn the network off and choose Find changes with AI | Local rules compare it, and the page says so |
 
 ## Two-minute walkthrough
 
@@ -27,7 +37,7 @@
 
 - Open the deployed page, PDF and source while signed out. Confirm the deadline and submitter with the organiser.
 - Check 375 px and 200% zoom. Test Tab, Enter, Space, VoiceOver, quote selection, speaker picker, comparison, undo and clipboard feedback.
-- Verify provider retention and billing ceiling. The route allows five requests per IP and twenty per instance per rolling minute. The published Vercel Firewall rule covers POST /api/analyze, keyed by IP, five per 60-second fixed window with a 429 response. Configuration checked on 22 December. Verify in staging using a mock provider and inspect firewall events across instances. A local 429 alone cannot demonstrate an edge rule.
+- Verify provider retention and billing ceiling. The analysis route allows five requests per IP and twenty per instance per rolling minute. The published Vercel Firewall rule covers POST /api/analyze, keyed by IP, five per 60-second fixed window with a 429 response. Configuration checked on 22 December. Verify in staging using a mock provider and inspect firewall events across instances. A local 429 alone cannot demonstrate an edge rule.
 - Keep participant notes outside Git. Freeze a new consented set. Double-label ten development requests independently and log disagreements.
 - Match contributions to actual commits. Each person should trace a field from source to draft, demonstrate one failure and explain what remains uncertain.
 
