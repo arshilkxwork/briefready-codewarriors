@@ -4,13 +4,27 @@
 
 A freelancer can copy the right number and still make the wrong promise. BriefReady keeps the limit, the evidence and the open question together in an editable project brief.
 
-[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 2 report](docs/BriefReady-Round-2.pdf) · [Narrated demo · 1:31](docs/BriefReady-demo.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
+[Try BriefReady](https://briefready-lyart-nine.vercel.app/) · [Round 3 report](docs/BriefReady-Round-3.pdf) · [Round 2 demo · 1:31](docs/BriefReady-demo.mp4) · [Results](docs/results.md) · [Demo script](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
-**CodeWarriors India 2026 · Round 2 · Team ayanalamxnaruto**
+**CodeWarriors India 2026 · Round 3 · Team ayanalamxnaruto**
 
-![BriefReady checking the message below. 50,000 breaks the client's limit of under 50k. Website, budget and pages are Confirmed. The app and login are Unclear, with the reason for each.](docs/review-screen.png)
+![BriefReady checking the message below. The verdict is Blocked because 50,000 breaks the client's limit of under 50k. A line under it says BriefReady blocked 2 unconfirmed promises, the app and the login.](docs/review-screen.png)
 
-**Watch one decision change.** The [91-second narrated demo](docs/BriefReady-demo.mp4) was recorded on the live site with an invented client message. The quote fails at ₹50,000 and passes at ₹49,999. The client approves only login. The trainer’s app suggestion stays open.
+## New in Round 3
+
+Our Round 2 report promised three improvements. All three are in the app.
+
+| Promised | What you can do now | What it doesn't do |
+|---|---|---|
+| **Verified approvals** | Send a signed link that expires after 3, 7, 14 or 30 days. The client gets a dated receipt. If the link, an answer or the date is edited, BriefReady refuses it. | It doesn't check who opened the link. We promised verified recipients and haven't built that part. This isn't an e-signature. |
+| **Scope change tracker** | Save the agreed brief as version 1 and paste a later message. You see what was added, changed, dropped or left open, each with the client's sentence, and can copy a change-order message. | It doesn't price the extra work. |
+| **Voice notes** | Drop in a WhatsApp voice note in Hindi, English or Hinglish. Correct the transcript, then check it like a typed message. | Items link to words in the transcript, not to a moment in the recording. We haven't measured transcription accuracy. |
+
+The results page now opens with one verdict: **Blocked**, **Ask first** or **Safe**. Under it is the number of unconfirmed promises the checks stopped. Five buttons jump to each step, and the brief can be copied as Markdown or saved as a PDF.
+
+[Approval receipt](docs/evidence/receipt.png) · [Scope changes](docs/evidence/scope-changes.png) · [Voice note](docs/evidence/voice-note.png)
+
+**Watch one decision change.** The [91-second narrated demo](docs/BriefReady-demo.mp4) shows the Round 2 screens, recorded on the live site with an invented client message. The quote fails at ₹50,000 and passes at ₹49,999. The client approves only login. The trainer’s app suggestion stays open.
 
 [Browser test output](docs/evidence/browser.txt) · [Price check](docs/evidence/demo-03-boundary.png) · [Client view](docs/evidence/demo-06-client.png) · [Updated brief](docs/evidence/demo-08-approved.png) · [Offline fallback](docs/evidence/4-no-network.png) · [Plain prompt comparison](docs/plain-comparison.md) · [Judge rehearsal](docs/judge-rehearsal.md)
 
@@ -40,9 +54,11 @@ Paste **Website for my cafe with menu and table reservation. Maybe add COD. Budg
 
 1. **Inspect the evidence.** Underlined words may be context, paraphrases or omitted work. Read them alongside the draft.
 2. **Test the price.** Enter 49,999. That fits the original strict ceiling. Your price stays in the browser.
-3. **Get an answer.** Expand **Ask the client → Create a client review link**. Select only non-sensitive items and open the client view. Lines marked **To confirm** are still open, so the client can settle them. Approve the project, mark COD as **Not sure** and copy the reply. Paste it under **Add the client's reply** and check again.
+3. **Get an answer.** Go to **Share**, select only non-sensitive items and choose **Create signed link**. Open the client view. Lines marked **To confirm** are still open, so the client can settle them. Approve the project, mark COD as **Not sure**, create the receipt and copy the reply. Paste it under **Ask** in the client's reply box and check again.
+4. **Try to cheat.** Change “Not sure” to “Approve” in the copied reply before you paste it. BriefReady won't add it.
+5. **Change the scope.** Go to **Changes**, save version 1 and paste “Add a gallery. Drop the table reservation. Maybe a blog.”
 
-Anyone with the link can read and modify the selected text. The URL fragment can remain in history. Links cannot be revoked and replies are unverified. Nothing sends automatically.
+Anyone with the link can read the selected text, and it can stay in browser history. An edited copy of a signed link won't open. A link can't be cancelled before it expires, and nothing checks who the client is. Nothing sends automatically.
 
 ## What the checks changed
 
@@ -54,7 +70,7 @@ Run `npm ci`, then `node --import tsx eval/opinion-audit.ts`. To reproduce the o
 
 **Does “login skip nahi” drop the login?** It asks to keep it, but the local rules once confirmed it as excluded. Later reviews found several of these, including “login mat bhoolna” (don't forget the login) and “blog bhi nahi” (no blog either). The rules now read each item's own words, so “Login skip nahi, dark mode skip karo” keeps the login and drops dark mode. Wording that can mean either, such as “login skip nahi chahiye”, stays Unclear so the freelancer asks. [One test](eval/skip-nahi.test.ts) pairs every keep wording on its list with every drop wording, over 30,000 synthetic messages, and fails if any is confirmed the wrong way round. A typo such as “skip.nahi” is still read as skip.
 
-**Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The optional plain prompt under **Ask the client** uses an additional AI request and may agree with the checked result. The paired benchmark remains pending.
+**Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The optional plain prompt at the top of the results uses an additional AI request and may agree with the checked result. The paired benchmark remains pending.
 
 ### Local patterns on synthetic requests
 
@@ -90,7 +106,7 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
                                         ↓
               Confirmed / Unclear / Missing → draft → edit → copy
 
-**Code can lower a status or remove a proposal. It can never raise one.** If the AI leaves out an opinion or a “maybe” that the local patterns recognise, code adds it as Unclear and says so. When a client answers through the review link, code reads their Approve, Change and Not sure lines itself, so an approval doesn't depend on the AI noticing it. The checker maps masked offsets back to the original and enforces the invariant with assertNotRaised. Missing fields are computed separately. A new reply triggers a new analysis.
+**Code can lower a status or remove a proposal. It can never raise one.** If the AI leaves out an opinion or a “maybe” that the local patterns recognise, code adds it as Unclear and says so. A limit the AI gets backwards, such as “at most” for the client's “at least”, is set back to the client's and left Unclear. When a client answers through the review link, code reads their Approve, Change and Not sure lines itself, so an approval doesn't depend on the AI noticing it. The checker maps masked offsets back to the original and enforces the invariant with assertNotRaised. Missing fields are computed separately. A new reply triggers a new analysis.
 
 | Mode | Proposal source | What to expect |
 |---|---|---|
@@ -134,7 +150,7 @@ Every push to a branch runs [Merge safety](.github/workflows/merge-safety.yml). 
 
 ### Optional live measurement
 
-Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. To enable the optional backup, add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server. See [deployment, testing and rollback](docs/groq.md). Never commit keys. For a single-model score, set `BRIEFREADY_GROQ_BACKUP_MODEL=off` and leave the Cloudflare variables unset. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
+Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. Voice notes use the same Groq key. Set `BRIEFREADY_SIGNING_SECRET` to at least 32 random characters, for example from `openssl rand -hex 32`, to sign review links. Without it the links still work and are marked unsigned. To enable the optional backup, add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server. See [deployment, testing and rollback](docs/groq.md). Never commit keys. For a single-model score, set `BRIEFREADY_GROQ_BACKUP_MODEL=off` and leave the Cloudflare variables unset. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
 
 ~~~sh
 npm run eval -- --file eval/synthetic.json --set dev
@@ -146,9 +162,9 @@ For consented, redacted real examples use the ignored eval/requests.json. The ru
 
 ## Privacy and limits
 
-Local checks run in the tab. AI mode sends original text to the application server. Before contacting Groq or Anthropic, depending on server configuration, the server masks emails, phone numbers, links, handles, UPI IDs and common ID patterns. It also masks chat speakers’ names, some addresses, and names that follow a greeting, a label or a sign-off. A name in the middle of a sentence can get through. During a Groq outage or rate limit, Cloudflare may receive that same masked text. Detection is incomplete. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
+Local checks run in the tab. AI mode sends original text to the application server. Before contacting Groq or Anthropic, depending on server configuration, the server masks emails, phone numbers, links, handles, UPI IDs and common ID patterns. It also masks chat speakers’ names, some addresses, and names that follow a greeting, a label or a sign-off. A name in the middle of a sentence can get through. During a Groq outage or rate limit, Cloudflare may receive that same masked text. Detection is incomplete. A voice note goes to Groq as recorded, because names can't be masked in audio. Its transcript is masked like typed text when you check it with AI. Signing a link sends our server a fingerprint of the chosen lines, never the lines themselves. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
 
-The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. The live site returned 429 above the limit the same day. Shared networks share the allowance. Groq has its own limit and can refuse checks sent at the same moment. Cross-instance enforcement has yet to be tested. See [release checks](docs/validation.md). Clients must approve final scope.
+The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. The live site returned 429 above the limit the same day. Shared networks share the allowance. Groq has its own limit and can refuse checks sent at the same moment. Cross-instance enforcement has yet to be tested. That firewall rule doesn't cover the new voice and signing routes, which have per-instance limits only. See [release checks](docs/validation.md). Clients must approve final scope.
 
 ## How we built it
 
@@ -157,24 +173,18 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 | Member | Review area | In the commit history |
 |---|---|---|
 | Ayan Alam · lead | Acceptance cases, labels, presentation | Rate-limit backup, check for opinions the AI skips, limit and wording fixes, final review fixes, demo video |
-| Arshil Khan | Model integration, evaluation and repository | Initial upload, checker and thread rules, Groq and Cloudflare support, price check, client link, Hinglish keep-or-drop rules, merge checks, evaluation, README |
+| Arshil Khan | Model integration, evaluation and repository | Signed approvals, scope changes, voice notes, initial upload, checker and thread rules, Groq and Cloudflare support, price check, client link, Hinglish keep-or-drop rules, merge checks, evaluation, README |
 | Bhavya Nayal | Checker, triggers and thread rules | Rules for Hinglish exclusions, approximate amounts, features that can wait and more business types |
 | Vaidik Garg | Review UI, editing and accessibility | Brief download, WhatsApp button, keyboard shortcut, 404 page and review page title |
 
 ## From Round 1 to Round 3
 
-| Round 1 promise | Round 2 delivery | Evidence still needed |
-|---|---|---|
-| Separate decisions from guesses | Status checks, linked quotes, missing words and editable proposals | Independent labels on unseen requests |
-| Read the conversation | Client selection, corrections and conflicts | Consented client threads |
-| Get answers in one reply | Questions, reply hints and a separate proposal list | Timed trials with participants |
-| Compare with plain AI | A side-by-side view and an evaluation runner | 50 paired live results |
-
-## Round 3
-
-1. **Verified approvals.** Extend the current copy-back review with expiring links, verified recipients and a dated record of exactly which version was accepted.
-2. **Scope change tracker.** Paste later messages and compare them with the approved brief. Work that was added, changed or dropped is listed with the client's quote, so the freelancer can price extra work before starting it.
-3. **Voice notes.** Upload a WhatsApp voice note in Hindi, English or Hinglish. The transcript goes through the same checks, and every item links back to the words that were spoken.
+| Round 1 promise | Round 2 | Round 3 | Evidence still needed |
+|---|---|---|---|
+| Separate decisions from guesses | Status checks and linked quotes | One verdict and the count of blocked promises | Independent labels on unseen requests |
+| Read the conversation | Client selection, corrections and conflicts | Later messages compared with an agreed version, and voice notes | Consented client threads and real recordings |
+| Get answers in one reply | Questions, reply hints and a review link | Signed links with a dated receipt | Timed trials with participants |
+| Compare with plain AI | A side-by-side view and an evaluation runner | The comparison moved to the top of the results | 50 paired live results |
 
 We still need independently labelled real requests and the [five-person timing study](docs/study.md).
 
@@ -185,4 +195,4 @@ We still need independently labelled real requests and the [five-person timing s
 - [ ] We did **not** use an LLM or AI tool to build this project.
 - [x] We used an LLM / AI agent, details below.
 
-Claude Code (claude-opus-5-5 and claude-opus-5-6) assisted planning, implementation, review, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script and edit the demos. The 91-second demo shows live AI responses, with waiting time cut. Its narration is a synthetic voice from Kokoro-82M, run locally with kokoro-js. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
+Claude Code (claude-opus-5-5 and claude-opus-5-6) assisted planning, implementation, review, tests and deployment. ChatGPT with Codex assisted review, local analysis, fixes, synthetic cases, testing and documentation. AI tools also helped script and edit the demos. The 91-second demo shows live AI responses, with waiting time cut. Its narration is a synthetic voice from Kokoro-82M, run locally with kokoro-js. The app writes down voice notes with Whisper (whisper-large-v3-turbo) on Groq. The team remains responsible for the submission. The starter was create-next-app. Open-source dependencies are listed in [package.json](package.json).
