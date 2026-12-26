@@ -2,12 +2,17 @@
 
 ## Captured run on 27 December
 
-[76 browser checks and 12 HTTP checks](evidence/browser.txt) passed on a local production build of the Round 3 version. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request. The [narrated demo](BriefReady-demo.mp4) is a recording of the Round 2 version on the live site, with live AI responses and its waiting time cut.
+[79 browser checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52010495057) on a production build of the combined changes at 080a9db. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request. The [narrated demo](BriefReady-demo.mp4) is a recording of the Round 2 version on the live site, with live AI responses and its waiting time cut.
+
+The public signing endpoint initially returned HTTP 503. After the production configuration was repaired, sign, check, receipt and check-receipt each returned 200. See [the speech trial](voice-checks.md) for the three synthetic recordings, including the two material errors.
 
 ## Round 3 checks by hand
 
 | Do this | Expect |
 |---|---|
+| Send a private link and enter an incorrect recipient code | No review fields are shown. The correct code opens the signed items |
+| Refresh after comparing a change, save it, then check Share and Print | The comparison survives. Both outputs reflect agreed work |
+| Decline upload by discarding a recording | No speech request leaves the browser |
 | Create a signed link, open it and change one word in its address | “This link was changed” |
 | Answer every item, create the receipt, copy the reply, change one answer and paste it back | The reply isn't added |
 | Save version 1, then paste “Add a gallery. Drop the login. Maybe a blog.” | Gallery added, login dropped, blog still open |
