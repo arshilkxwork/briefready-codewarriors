@@ -1,6 +1,6 @@
 "use client";
 
-import { sameRequest, StoredDraft, type Stored } from "@/lib/storedDraft";
+import { sameRequest, StoredDraft, type Stored, type FollowUp } from "@/lib/storedDraft";
 import QuoteCheck from "./QuoteCheck";
 import BlockedBanner from "./BlockedBanner";
 import PrintBrief from "./PrintBrief";
@@ -9,6 +9,7 @@ import ScopeChanges from "./ScopeChanges";
 import StepNav, { openStep } from "./StepNav";
 import VoiceNote from "./VoiceNote";
 import { checkReceipt, hasReceipt, withoutReceipt } from "@/lib/approval";
+import { versionDraft } from "@/lib/versionDraft";
 import type { Baseline } from "@/lib/changes";
 import { proposalLines } from "@/lib/proposals";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -92,6 +93,7 @@ export default function BriefReady() {
   const [reply, setReply] = useState("");
   const [sentQuestions, setSentQuestions] = useState<Question[]>([]);
   const [showMasked, setShowMasked] = useState(false);
+  const [followUp, setFollowUp] = useState<FollowUp>({message:""});
   const [baseline, setBaseline] = useState<Baseline | null>(null);
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   // Goes up when the draft changes, so a slow receipt check can't bring an old one back.
@@ -149,6 +151,7 @@ export default function BriefReady() {
       setGeneratedBrief(s.generatedBrief);
       setChecklist(s.checklist);
       setBaseline(s.baseline ?? null);
+      setFollowUp(s.followUp ?? {message:""});
       setPhase("done");
     } catch {
       try { sessionStorage.removeItem(STORE_KEY); } catch {}
@@ -157,13 +160,13 @@ export default function BriefReady() {
 
   useEffect(() => {
     if (phase !== "done" || !result || !origin) return;
-    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline };
+    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp };
     try {
       sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
     } catch {
       // storage full or disabled: edits still live in memory
     }
-  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline]);
+  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp]);
 
   useEffect(() => {
     if (phase !== "loading") return;
@@ -190,7 +193,10 @@ export default function BriefReady() {
     }
     draft.current++;
     // A saved version belongs to one project. Only a new project clears it.
-    if (!keepEdits && !sameRequest(analyzedText, src)) setBaseline(null);
+    if ((!keepEdits && !sameRequest(analyzedText, src)) || (result && result.thread.clientName !== res.thread.clientName)) {
+      setBaseline(null);
+      setFollowUp({message:""});
+    }
     if (!keepEdits) setReceipt(null);
     setFellToLocal(false);
     setPreserve(null);
@@ -210,6 +216,21 @@ export default function BriefReady() {
       resultsRef.current?.focus({ preventScroll: true });
       resultsRef.current?.scrollIntoView({ block: "start" });
     });
+  }
+
+  function saveScope(next: Baseline | null, message?: string) {
+    if (next && message && result) {
+      const updated = versionDraft(next, result, analyzedText, message);
+      // Keep unaccepted manual edits as proposals, never as agreed scope.
+      const proposals = proposalLines(brief, checklist);
+      setText(updated.text);
+      setClientChoice(updated.result.thread.clientName);
+      applyResult(updated.result, updated.text, {kind:"local"}, false);
+      setChecklist([...freshChecklist(updated.result), ...proposals.map((text, i) =>
+        ({id:`proposal-${next.version}-${i}`, text, edited:true}))]);
+    }
+    setBaseline(next);
+    setFollowUp({message:""});
   }
 
   function failWith(err: AnalyzeError["error"]) {
@@ -495,6 +516,7 @@ export default function BriefReady() {
                   setSentQuestions([]);
                   setOrigin(null);
                   setBaseline(null);
+                  setFollowUp({message:""});
                   setReceipt(null);
                   setFellToLocal(false);
                   setResult(null);
@@ -571,6 +593,7 @@ export default function BriefReady() {
 
       {phase === "done" && result && origin ? (
         <div className="results" ref={resultsRef} tabIndex={-1} aria-label="Checked draft" role="region">
+          {baseline && baseline.version > 1 && <p role="status" className="group-note">Agreed scope saved as version {baseline.version}. The brief, quote check and sharing use the updated decisions. Manual proposals are listed separately.</p>}
           {stale && <p className="unread" role="status">
             <strong>Previous draft.</strong> Recheck the updated request before sharing or adding a reply.
             {!sameClient && " The client changed. Rechecking will discard the previous edits."}
@@ -735,7 +758,7 @@ export default function BriefReady() {
                   </ReviewStep>
 
                   <ReviewStep id="step-changes" title="5 · Track scope changes">
-                    <ScopeChanges items={result.items} proposed={proposed} baseline={baseline} onBaseline={setBaseline} />
+                    <ScopeChanges items={result.items} proposed={proposed} baseline={baseline} onBaseline={saveScope} followUp={followUp} onFollowUp={setFollowUp} />
                   </ReviewStep>
                   </>)}
                 </>

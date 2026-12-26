@@ -408,6 +408,35 @@ await check("Scope changes · no network falls back to local rules and says so",
   return note;
 });
 
+await check("Agreed changes survive refresh, update the share lines and print the same brief", async () => {
+  await locally("Need a website. 5 pages with login. Budget under 50k.");
+  await button("Save as version 1").click();
+  const message = "Please also add a gallery. Drop the login. Make it 7 pages now. Maybe a cart.";
+  await page.locator("#later").fill(message);
+  await button("Find changes locally").click();
+  await page.locator(".change-list").waitFor();
+  await page.reload();
+  await page.locator(".change-list").waitFor();
+  same(await page.locator("#later").inputValue(), message);
+  await button("Client agreed: save version 2").click();
+  await page.locator(".saved-version summary").filter({hasText:"Version 2"}).waitFor();
+  await page.reload();
+  await page.locator(".saved-version").waitFor();
+  const share = await page.locator(".share-link label").allTextContents();
+  for (const expected of ["Pages · 7 pages","Features · gallery","Not included · login","To confirm · Features · cart"])
+    if (!share.some(s=>s.trim() === expected)) throw Error(share.join(" / "));
+  same((await page.locator(".print-checks li").allTextContents()).join("|"),"Website|7 pages|Gallery|Not included: login");
+  await button("Copy as Markdown").click();
+  const md = await page.evaluate(() => navigator.clipboard.readText());
+  if (!md.includes("7 pages") || !md.includes("gallery") || !md.includes("Not included")) throw Error(md);
+  await page.locator("#later").fill(message);
+  await button("Find changes locally").click();
+  await page.getByText("No decided change to version 2.").waitFor();
+  same(await button("Client agreed: save version 3").count(),0);
+  await shot("updated-scope");
+  return share.join(" / ");
+});
+
 // ------------------------------------------------ voice notes
 
 // One second of a quiet tone, as a real .wav file.

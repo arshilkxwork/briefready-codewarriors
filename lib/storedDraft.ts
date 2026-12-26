@@ -13,6 +13,19 @@ const brief = z.array(z.object({
   label: text, value: text, itemIds: strings, edited: z.boolean(),
 }));
 const scope = z.array(z.object({ field, value: text, quote: text, qualifier: z.enum(QUALIFIERS), polarity: z.enum(["include","exclude"]) }));
+const analysis = z.object({
+    items: z.array(z.object({
+      ...span, id:text, field, qualifier:z.enum(QUALIFIERS), polarity:z.enum(["include","exclude"]),
+      speaker:z.enum(["client","builder","other","unknown"]), proposedStatus:status, status, reason:text,
+      rulesApplied:strings, history:z.array(z.object({...span, reason:z.enum(["superseded","conflict","accepted"])})),
+    })),
+    missingFields: z.array(field),
+    questions: z.array(z.object({id:text, field, itemId:text.nullable(), text, options:strings, allowsFreeText:z.boolean()})),
+    requestType: z.enum(["project","no-clear-deliverable"]),
+    dropped: z.array(z.object({field:text, value:text, quote:text, proposedStatus:text, reason:text})),
+    thread: z.object({isThread:z.boolean(), speakers:strings, clientName:text.nullable()}),
+    maskedText:text, source:z.object({kind:z.enum(["live","sample","local"]),model}),
+  });
 export const StoredDraft = z.object({
   // Drafts saved before versions existed don't have this.
   baseline: z.object({ version: z.int().positive(), savedAt: text, items: scope, open: scope }).nullish(),
@@ -25,21 +38,14 @@ export const StoredDraft = z.object({
   ]),
   brief, generatedBrief: brief,
   checklist: z.array(z.object({id:text, text, edited:z.boolean()})),
-  result: z.object({
-    items: z.array(z.object({
-      ...span, id:text, field, qualifier:z.enum(QUALIFIERS), polarity:z.enum(["include","exclude"]),
-      speaker:z.enum(["client","builder","other","unknown"]), proposedStatus:status, status, reason:text,
-      rulesApplied:strings, history:z.array(z.object({...span, reason:z.enum(["superseded","conflict","accepted"])})),
-    })),
-    missingFields: z.array(field),
-    questions: z.array(z.object({id:text, field, itemId:text.nullable(), text, options:strings, allowsFreeText:z.boolean()})),
-    requestType: z.enum(["project","no-clear-deliverable"]),
-    dropped: z.array(z.object({field:text, value:text, quote:text, proposedStatus:text, reason:text})),
-    thread: z.object({isThread:z.boolean(), speakers:strings, clientName:text.nullable()}),
-    maskedText:text, source:z.object({kind:z.enum(["live","sample","local"]),model}),
-  }),
+  result: analysis,
+  followUp: z.object({
+    message: text,
+    comparison: z.object({ result: analysis, note: text }).optional(),
+  }).optional(),
 });
 export type Stored = z.infer<typeof StoredDraft>;
+export type FollowUp = NonNullable<Stored["followUp"]>;
 
 // A corrected or longer message keeps most of its words. A new client's doesn't.
 export function sameRequest(before: string, after: string): boolean {
