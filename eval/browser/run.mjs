@@ -370,7 +370,7 @@ await check("Private review · a forwarded link needs the separate code and retu
   const input = client.getByLabel("Recipient code",{exact:true});
   await input.fill("wrong code");
   await button("Open review",client).click();
-  await client.getByRole("alert").waitFor();
+  await client.getByRole("alert").filter({hasText:"Check your code and link"}).waitFor();
   same(await client.locator("fieldset").count(),0);
   await input.fill(code);
   await button("Open review",client).click();
