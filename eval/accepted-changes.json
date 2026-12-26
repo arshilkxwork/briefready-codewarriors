@@ -1,1 +1,11 @@
-[]
+[
+  {
+    "text": "Need a website. I had asked for a blog. No blog comments please.",
+    "now": [
+      "Confirmed | deliverable | website | include | none",
+      "Confirmed | feature | blog | include | none",
+      "Confirmed | feature | blog comments | exclude | excluded"
+    ],
+    "reason": "Only comments were refused. The existing earlier-wish test already requires the blog to remain included."
+  }
+]

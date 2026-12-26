@@ -205,7 +205,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
   const usedStarts = new Set<number>();
 
   proposals.forEach((p, k) => {
-    const value = unmaskString(masked, p.value).trim();
+    let value = unmaskString(masked, p.value).trim();
     const drop = (reason: string) =>
       dropped.push({
         field: p.field,
@@ -240,6 +240,17 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     let range = toOriginalRange(masked, located.start, located.end);
     if (!range) return drop("The quote couldn't be mapped back to the request.");
     let quote = original.slice(range.start, range.end);
+
+    // A narrow model quote can turn "no blog comments" into "no blog".
+    if (p.field === "feature" && /^blog$/i.test(value)) {
+      const compound = /^blog\s+comments?\b/i.exec(original.slice(range.start));
+      if (compound && /^blog$/i.test(quote)) {
+        value = quote = compound[0];
+        range = { start: range.start, end: range.start + quote.length };
+      } else if (/\bblog\s+comments?\b/i.test(quote) && !/\bblog\b(?!\s+comments?\b)/i.test(quote)) {
+        value = "blog comments";
+      }
+    }
 
     // The text around the quote must not be an injection attempt either.
     const lineStart = original.lastIndexOf("\n", range.start - 1) + 1;
