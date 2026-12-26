@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { checkLink, CHOICES, getReceipt, readSigned, receiptCode, receiptTitle, stamp, type Failure, type Receipt, type SignedReview } from "@/lib/approval";
+import { unlockReview } from "@/lib/recipient";
 import { readReview } from "@/lib/share";
 import CopyButton from "../components/CopyButton";
 import "./review.css";
@@ -18,6 +19,8 @@ function split(line: string) {
 const UNCHECKED: Seal[] = ["offline", "not_configured", "rate_limited"];
 
 export default function ClientPage() {
+  const [locked,setLocked] = useState("");
+  const [code,setCode] = useState("");
   const [opened,setOpened] = useState<Opened | null>(null);
   const [seal,setSeal] = useState<Seal>("checking");
   const [answers,setAnswers] = useState<Record<number,string>>({});
@@ -28,6 +31,8 @@ export default function ClientPage() {
   const [attempt,setAttempt] = useState(0);
   useEffect(() => {
     function read() {
+      setLocked(window.location.hash.startsWith("#private=") ? window.location.hash : "");
+      setCode("");
       const signed = readSigned(window.location.hash);
       setOpened({ signed, lines: signed ? signed.lines : readReview(window.location.hash) });
       setSeal(signed ? "checking" : "unsigned");
@@ -48,6 +53,30 @@ export default function ClientPage() {
     return () => { current = false; };
   },[signed, attempt]);
 
+  async function unlock() {
+    if (busy) return;
+    setBusy(true);
+    const review = await unlockReview(locked, code);
+    setBusy(false);
+    if (window.location.hash !== locked) return;
+    if (!review) return setProblem("Check your code and link with the sender. Nothing was opened.");
+    setProblem("");
+    setCode("");
+    setSeal("checking");
+    setOpened({signed:review, lines:review.lines});
+    setLocked("");
+  }
+  if (locked) return <main className="page shared-review">
+    <strong>BriefReady · Private review</strong>
+    <h1>Enter your recipient code</h1>
+    <p>Ask the sender for the separate code. This browser uses it to open your review.</p>
+    <form onSubmit={e=>{e.preventDefault(); void unlock();}}>
+      <label>Recipient code<input type="password" autoComplete="off" value={code} maxLength={48} onChange={e=>setCode(e.target.value)}/></label>
+      <button className="btn btn-primary" disabled={busy || !code.trim()}>Open review</button>
+    </form>
+    {problem && <p role="alert">{problem}</p>}
+  </main>;
+
   if (!opened) return <main className="page">Opening review…</main>;
   const { lines } = opened;
   if (!lines.length) return <main className="page shared-review">
@@ -63,7 +92,7 @@ export default function ClientPage() {
     <p><Link href="/">What is BriefReady?</Link></p>
   </main>;
 
-  const closed = seal === "expired" || seal === "checking";
+  const closed = !!signed && seal !== "valid";
   const count = lines.filter((_,i)=>answers[i]).length;
   const done = count === lines.length;
   const reply = ["My scope review", ...lines.map((line,i)=> (i+1) + ". " + answers[i] + " · " + line), note.trim()].filter(Boolean).join("\n");
@@ -75,8 +104,10 @@ export default function ClientPage() {
   async function makeReceipt() {
     if (!signed) return;
     setBusy(true);
+    const current = window.location.hash;
     const r = await getReceipt(signed, reply);
     setBusy(false);
+    if (window.location.hash !== current) return;
     if (r.ok) return setReceipt(r.receipt);
     if (r.reason === "expired" || r.reason === "changed") return setSeal(r.reason);
     setProblem((r.reason === "rate_limited" ? "Too many receipts in the last minute." : "The receipt service couldn't be reached.") + " Try again, or copy your reply without a receipt.");

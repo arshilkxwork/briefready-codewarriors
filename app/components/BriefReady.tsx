@@ -8,7 +8,7 @@ import ReceiptResult, { type ReceiptState } from "./ReceiptResult";
 import ScopeChanges from "./ScopeChanges";
 import StepNav, { openStep } from "./StepNav";
 import VoiceNote from "./VoiceNote";
-import { checkReceipt, hasReceipt, withoutReceipt } from "@/lib/approval";
+import { checkReceipt, hasReceipt, replyBody, withoutReceipt } from "@/lib/approval";
 import type { Baseline } from "@/lib/changes";
 import { proposalLines } from "@/lib/proposals";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -93,6 +93,15 @@ export default function BriefReady() {
   const [sentQuestions, setSentQuestions] = useState<Question[]>([]);
   const [showMasked, setShowMasked] = useState(false);
   const [baseline, setBaseline] = useState<Baseline | null>(null);
+  const issued = useRef<{id:string; protectedLink:boolean} | null>(null);
+  function trackIssue(id: string, protectedLink: boolean) {
+    issued.current = {id, protectedLink};
+    try { sessionStorage.setItem("briefready:issued", JSON.stringify(issued.current)); } catch {}
+  }
+  function forgetIssue() {
+    issued.current = null;
+    try { sessionStorage.removeItem("briefready:issued"); } catch {}
+  }
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   // Goes up when the draft changes, so a slow receipt check can't bring an old one back.
   const draft = useRef(0);
@@ -150,6 +159,10 @@ export default function BriefReady() {
       setChecklist(s.checklist);
       setBaseline(s.baseline ?? null);
       setPhase("done");
+      try {
+        const link = JSON.parse(sessionStorage.getItem("briefready:issued") ?? "null");
+        if (typeof link?.id === "string" && typeof link.protectedLink === "boolean") issued.current = link;
+      } catch { /* Fail closed on a missing or malformed link reference. */ }
     } catch {
       try { sessionStorage.removeItem(STORE_KEY); } catch {}
     }
@@ -192,6 +205,7 @@ export default function BriefReady() {
     // A saved version belongs to one project. Only a new project clears it.
     if (!keepEdits && !sameRequest(analyzedText, src)) setBaseline(null);
     if (!keepEdits) setReceipt(null);
+    if (src !== analyzedText) forgetIssue();
     setFellToLocal(false);
     setPreserve(null);
     setSentQuestions(res.questions.slice(0, TOP_QUESTIONS));
@@ -328,8 +342,12 @@ export default function BriefReady() {
     const checked = await checkReceipt(reply);
     if (from !== draft.current) return setReceipt(null);
     if (!checked.ok && checked.reason === "changed") return setReceipt({ kind: "changed", reply });
-    addReply(withoutReceipt(reply));
-    setReceipt(checked.ok ? { kind: "valid", receipt: checked.receipt } : { kind: "unchecked", reason: checked.reason });
+    if (!checked.ok) return setReceipt({ kind:"unchecked", reason:checked.reason });
+    const link = issued.current;
+    if (!link || link.id !== checked.receipt.id || checked.receipt.version !== (baseline?.version ?? 1))
+      return setReceipt({kind:"different"});
+    addReply(replyBody(reply));
+    setReceipt({kind:"valid", receipt:checked.receipt, protectedLink:link.protectedLink});
   }
 
   function addReply(reply: string) {
@@ -496,6 +514,7 @@ export default function BriefReady() {
                   setOrigin(null);
                   setBaseline(null);
                   setReceipt(null);
+                  forgetIssue();
                   setFellToLocal(false);
                   setResult(null);
                   setError(null);
@@ -708,7 +727,7 @@ export default function BriefReady() {
                   </ReviewStep>
 
                   <ReviewStep id="step-share" title="4 · Share and approve">
-                    <ClientReview key={analyzedText + clientName} items={result.items} brief={brief} checklist={checklist} version={baseline?.version ?? 1} />
+                    <ClientReview key={analyzedText + clientName} items={result.items} brief={brief} checklist={checklist} version={baseline?.version ?? 1} onIssue={trackIssue} />
                     <h3>Take the brief with you</h3>
                     <p className="group-note">Every copy, download and PDF includes the original, unmasked request. Review it before sharing.</p>
                     <div className="row-actions">

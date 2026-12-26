@@ -8,3 +8,12 @@
 .pair ul, .client-preview ul { padding-inline-start: 1.1em; }
 .pair li { margin-bottom: .6em; }
 .pair h4 { margin: 0; }
+
+.recipient-option {
+  padding: 0.85rem;
+  margin-block: 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.recipient-option code { display: block; margin-block: 0.5rem; }
