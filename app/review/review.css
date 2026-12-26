@@ -23,3 +23,11 @@
 .receipt-code { font-size: .78rem; color: var(--ink-soft); }
 .receipt-limits { font-size: .9rem; margin: 0; }
 .shared-review .row-actions + p { margin-top: .8rem; }
+
+.shared-review input[type=password] {
+  display: block;
+  width: min(100%, 24rem);
+  padding: .75rem;
+  margin-block: .5rem 1rem;
+  font: inherit;
+}
