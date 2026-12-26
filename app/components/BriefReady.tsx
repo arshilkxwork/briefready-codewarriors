@@ -2,6 +2,15 @@
 
 import { sameRequest, StoredDraft, type Stored } from "@/lib/storedDraft";
 import QuoteCheck from "./QuoteCheck";
+import BlockedBanner from "./BlockedBanner";
+import PrintBrief from "./PrintBrief";
+import ReceiptResult, { type ReceiptState } from "./ReceiptResult";
+import ScopeChanges from "./ScopeChanges";
+import StepNav, { openStep } from "./StepNav";
+import VoiceNote from "./VoiceNote";
+import { checkReceipt, hasReceipt, withoutReceipt } from "@/lib/approval";
+import type { Baseline } from "@/lib/changes";
+import { proposalLines } from "@/lib/proposals";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
@@ -12,6 +21,7 @@ import {
   buildBrief,
   buildChecklist,
   expandReply,
+  formatBriefMarkdown,
   formatBriefText,
   formatWhatsApp,
   TBC,
@@ -27,7 +37,7 @@ import { SKIPPED_RULE } from "@/lib/skipped";
 import { localAnalysis } from "@/lib/local";
 import { replyHint, formatValue, FIELD_LABELS } from "@/lib/templates";
 import { validateInput } from "@/lib/validate";
-import { ClientReview, PromptComparison } from "./ClientReview";
+import { ClientReview } from "./ClientReview";
 import "./review.css";
 import BriefEditor from "./BriefEditor";
 import ChecksView from "./ChecksView";
@@ -82,6 +92,12 @@ export default function BriefReady() {
   const [reply, setReply] = useState("");
   const [sentQuestions, setSentQuestions] = useState<Question[]>([]);
   const [showMasked, setShowMasked] = useState(false);
+  const [baseline, setBaseline] = useState<Baseline | null>(null);
+  const [receipt, setReceipt] = useState<ReceiptState | null>(null);
+  // Goes up when the draft changes, so a slow receipt check can't bring an old one back.
+  const draft = useRef(0);
+  // Set when a reply moved the draft from an AI answer to local rules.
+  const [fellToLocal, setFellToLocal] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const restored = useRef(false);
@@ -132,6 +148,7 @@ export default function BriefReady() {
       setBrief(s.brief);
       setGeneratedBrief(s.generatedBrief);
       setChecklist(s.checklist);
+      setBaseline(s.baseline ?? null);
       setPhase("done");
     } catch {
       try { sessionStorage.removeItem(STORE_KEY); } catch {}
@@ -140,13 +157,13 @@ export default function BriefReady() {
 
   useEffect(() => {
     if (phase !== "done" || !result || !origin) return;
-    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist };
+    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline };
     try {
       sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
     } catch {
       // storage full or disabled: edits still live in memory
     }
-  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist]);
+  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline]);
 
   useEffect(() => {
     if (phase !== "loading") return;
@@ -171,6 +188,11 @@ export default function BriefReady() {
         ...editedPrev.filter((p) => !nextChecklist.some((c) => c.id === p.id)),
       ];
     }
+    draft.current++;
+    // A saved version belongs to one project. Only a new project clears it.
+    if (!keepEdits && !sameRequest(analyzedText, src)) setBaseline(null);
+    if (!keepEdits) setReceipt(null);
+    setFellToLocal(false);
     setPreserve(null);
     setSentQuestions(res.questions.slice(0, TOP_QUESTIONS));
     setReply("");
@@ -199,6 +221,14 @@ export default function BriefReady() {
     try {
       try { sessionStorage.removeItem(STORE_KEY); } catch {}
     } catch {}
+  }
+
+  // A receipt's date and code aren't part of the request.
+  function requestText(src: string) {
+    if (!hasReceipt(src)) return src;
+    const without = withoutReceipt(src);
+    setText(without);
+    return without;
   }
 
   async function analyze(src: string, opts: { keepEdits?: boolean } = {}) {
@@ -286,7 +316,23 @@ export default function BriefReady() {
     applyResult(res, s.text, { kind: "sample", origin: prop.origin, model: prop.model }, false);
   }
 
-  function addReply() {
+  // A reply with a receipt is checked before it can confirm anything.
+  async function submitReply() {
+    if (!reply.trim() || receipt?.kind === "checking") return;
+    if (!hasReceipt(reply)) {
+      setReceipt(null);
+      return addReply(reply);
+    }
+    setReceipt({ kind: "checking" });
+    const from = draft.current;
+    const checked = await checkReceipt(reply);
+    if (from !== draft.current) return setReceipt(null);
+    if (!checked.ok && checked.reason === "changed") return setReceipt({ kind: "changed", reply });
+    addReply(withoutReceipt(reply));
+    setReceipt(checked.ok ? { kind: "valid", receipt: checked.receipt } : { kind: "unchecked", reason: checked.reason });
+  }
+
+  function addReply(reply: string) {
     if (!reply.trim()) return;
     const asked = sentQuestions.length > 0 ? sentQuestions : (result?.questions.slice(0, TOP_QUESTIONS) ?? []);
     const r = expandReply(reply, asked);
@@ -296,8 +342,20 @@ export default function BriefReady() {
       : `${analyzedText || text}\n\nClient's reply ${r.startsWith("(") ? r : `: ${r}`}`;
     setText(appended);
     setReply("");
-    if (origin?.kind !== "live") return runLocal(appended, true);
+    if (origin?.kind !== "live") {
+      runLocal(appended, true);
+      setFellToLocal(origin?.kind === "sample" || origin?.kind === "saved");
+      return;
+    }
     void analyze(appended, { keepEdits: true });
+  }
+
+  // The print sheet replaces the page, so "Save as PDF" gives a clean document.
+  function printBrief() {
+    const title = document.title;
+    document.title = "Project brief";
+    window.addEventListener("afterprint", () => { document.title = title; }, { once: true });
+    window.print();
   }
 
   function downloadBrief() {
@@ -324,6 +382,10 @@ export default function BriefReady() {
 
   const overLimit = text.length > MAX_INPUT_CHARS;
   const topQuestions = result ? result.questions.slice(0, TOP_QUESTIONS) : [];
+  const unclear = result ? result.items.filter(i => i.status === "Unclear").length : 0;
+  const proposed = proposalLines(brief, checklist).length;
+  const recheckWithAI = <button type="button" className="btn btn-secondary btn-small" disabled={phase === "loading" || wait > 0}
+    onClick={() => void analyze(text, { keepEdits })}>{wait ? "Recheck with AI " + waitText(wait) : "Recheck with AI"}</button>;
 
   return (
     <main className="page">
@@ -345,7 +407,7 @@ export default function BriefReady() {
           className="intake-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void analyze(text, { keepEdits });
+            void analyze(requestText(text), { keepEdits });
           }}
         >
           <label htmlFor="request" className="field-label">
@@ -375,6 +437,11 @@ export default function BriefReady() {
             aria-describedby="request-meta privacy-note"
             spellCheck={false}
           />
+          <VoiceNote id="request-voice" disabled={phase === "loading"} onText={(t) => {
+            setText((old) => (old.trim() ? `${old.trimEnd()}\n${t}` : t));
+            if (phase === "error") { setError(null); setPhase("idle"); }
+            inputRef.current?.focus();
+          }} />
           <div className="intake-meta" id="request-meta">
             <span className={overLimit ? "count over" : "count"}>
               {text.length.toLocaleString("en-IN")} / {MAX_INPUT_CHARS.toLocaleString("en-IN")} characters
@@ -411,12 +478,13 @@ export default function BriefReady() {
             <button type="submit" className="btn btn-primary" disabled={phase === "loading" || wait > 0}>
               {phase === "loading" ? "Checking…" : wait ? "Try again " + waitText(wait) : "Check with AI"}
             </button>
-            <button type="button" className="btn btn-secondary" disabled={phase === "loading"} onClick={() => runLocal(text, keepEdits)}>Check locally</button>
+            <button type="button" className="btn btn-secondary" disabled={phase === "loading"} onClick={() => runLocal(requestText(text), keepEdits)}>Check locally</button>
             {text && phase !== "loading" ? (
               <button
                 type="button"
                 className="btn btn-quiet"
                 onClick={() => {
+                  draft.current++;
                   setText("");
                   setReply("");
                   setAnalyzedText("");
@@ -426,6 +494,9 @@ export default function BriefReady() {
                   setChecklist([]);
                   setSentQuestions([]);
                   setOrigin(null);
+                  setBaseline(null);
+                  setReceipt(null);
+                  setFellToLocal(false);
                   setResult(null);
                   setError(null);
                   setPhase("idle");
@@ -476,7 +547,7 @@ export default function BriefReady() {
           ) : null}
           <p className="privacy" id="privacy-note">
             Local checks stay in this tab and recognise common terms. Choosing AI analysis sends your original to our server,
-            which masks some identifiers before calling AI. If Groq is busy or unavailable, Cloudflare may receive the same masked text. Masking can miss details. Remove sensitive information first.
+            which masks some identifiers before calling AI. A voice note is sent unmasked to Groq only to be written down. If Groq is busy or unavailable, Cloudflare may receive the same masked text. Masking can miss details. Remove sensitive information first.
             Drafts stay in tab storage until cleared or closed.
           </p>
         </form>
@@ -514,8 +585,21 @@ export default function BriefReady() {
               : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."
               : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
           </p>
+          {origin.kind === "local" && !stale && <div className={`recheck${fellToLocal ? " unread" : ""}`}>
+            {fellToLocal && <p role="status"><strong>This recheck used local rules, not AI.</strong> The example&apos;s answer was saved earlier and doesn&apos;t cover the new reply. Local rules can miss unusual wording.</p>}
+            {recheckWithAI}
+          </div>}
+          {receipt && <ReceiptResult state={receipt} onAddAnyway={(r) => { setReceipt(null); addReply(withoutReceipt(r)); }} />}
 
-          <QuoteCheck key={analyzedText} items={result.items} />
+          {result.requestType === "project" && <>
+            <QuoteCheck key={analyzedText} items={result.items} missing={result.missingFields.length} proposed={proposed} stale={stale} />
+            <BlockedBanner key={analyzedText + clientName + origin.kind} result={result} text={analyzedText} live={origin.kind === "live" && !stale} onShow={() => openStep("step-checks")} />
+            <StepNav steps={[
+              { id: "step-decisions", label: "Decisions", count: unclear },
+              { id: "step-edit", label: "Edit", count: proposed },
+              ...(stale ? [] : [{ id: "step-ask", label: "Ask", count: result.questions.length }, { id: "step-share", label: "Share" }, { id: "step-changes", label: "Changes" }]),
+            ]} />
+          </>}
 
           {result.requestType === "no-clear-deliverable" ? (
             <section className="no-deliverable" role="status">
@@ -527,12 +611,6 @@ export default function BriefReady() {
             </section>
           ) : null}
 
-          {result.requestType === "project" && <section className="step brief-glance">
-            <h2>Brief at a glance</h2>
-            {brief.filter(b=>b.edited || b.itemIds.length).map(b=>
-              <p key={b.key}><strong>{b.label}{b.edited ? " (proposed)" : ""}</strong> · {b.value}</p>)}
-            <p>{result.items.filter(i=>i.status === "Unclear").length} unclear · {result.missingFields.length} missing</p>
-          </section>}
           <div className="workspace">
             <aside className="source-pane" aria-labelledby="source-title">
               <div className="source-sticky">
@@ -563,7 +641,7 @@ export default function BriefReady() {
             </aside>
 
             <div className="work-pane">
-              <ReviewStep title="1 · Review decisions">
+              <ReviewStep id="step-decisions" title="1 · Review decisions">
                 <ReviewList
                   items={result.items}
                   missing={result.missingFields}
@@ -573,7 +651,7 @@ export default function BriefReady() {
                 />
               </ReviewStep>
 
-              <details className="step checks-step">
+              <details id="step-checks" className="step checks-step">
                 <summary>
                   <span className="summary-title">Before and after checks</span>
                   <span className="summary-note">{changes(result)} {changes(result) === 1 ? "proposal" : "proposals"} changed, added or removed</span>
@@ -582,7 +660,7 @@ export default function BriefReady() {
               </details>
               {result.requestType === "project" ? (
                 <>
-                  <ReviewStep title="2 · Edit the brief">
+                  <ReviewStep id="step-edit" title="2 · Edit the brief">
                     <p className="group-note">
                       Filled from Confirmed items only. Everything else reads “{TBC}”. Your changes are marked and
                       copied as Proposed, never as the client&apos;s words.
@@ -606,31 +684,8 @@ export default function BriefReady() {
                   </ReviewStep>
 
                   {!stale && (<>
-                  <ReviewStep title="3 · Ask the client">
+                  <ReviewStep id="step-ask" title="3 · Ask the client">
                     <QuestionsPanel key={analyzedText + clientName + origin.kind} questions={result.questions} onChosenChange={setSentQuestions} />
-                    <ClientReview key={analyzedText + clientName} items={result.items} brief={brief} checklist={checklist} />
-                    {origin.kind === "live" && <details><summary>Optional AI comparison</summary><PromptComparison key={analyzedText + clientName} result={result} text={analyzedText} /></details>}
-                  </ReviewStep>
-
-                  <ReviewStep title="4 · Copy or add a reply">
-                    <p className="group-note">Both copies and the download include the original, unmasked request. Review it before sharing.</p>
-                    <div className="row-actions">
-                      <CopyButton
-                        variant="primary"
-                        label="Copy brief and checklist"
-                        getText={() => formatBriefText(brief, checklist, analyzedText)}
-                      />
-                      <button type="button" className="btn btn-secondary" onClick={downloadBrief}>
-                        Download brief
-                      </button>
-                      <CopyButton
-                        label="Copy everything"
-                        getText={() =>
-                          `${formatBriefText(brief, checklist, analyzedText)}\n\nQUESTIONS FOR THE CLIENT\n${formatWhatsApp(sentQuestions.length ? sentQuestions : topQuestions)}`
-                        }
-                      />
-                    </div>
-
                     <div className="reply">
                       <label htmlFor="reply" className="field-label">
                         Got an answer? Add the client&apos;s reply and check again
@@ -643,12 +698,44 @@ export default function BriefReady() {
                         placeholder={replyHint(sentQuestions.length ? sentQuestions : topQuestions)}
                       />
                       <div className="row-actions">
-                        <button type="button" className="btn btn-secondary" onClick={addReply} disabled={!reply.trim() || phase !== "done"}>
-                          Add reply and check again
+                        <button type="button" className="btn btn-secondary" onClick={() => void submitReply()} disabled={!reply.trim() || phase !== "done" || receipt?.kind === "checking"}>
+                          {receipt?.kind === "checking" ? "Checking the receipt…" : "Add reply and check again"}
                         </button>
-                        <span className="group-note">Edits are kept. Recheck {origin.kind === "live" ? "with AI" : "locally using common phrases"}.</span>
+                        <span className="group-note">Edits are kept. {origin.kind === "live" ? "Rechecks with AI." : origin.kind === "local" ? "Rechecks locally using common phrases."
+                          : "This example's answer is saved, so the recheck uses local rules. You can recheck with AI after that."} An approval receipt in the reply is checked first.</span>
                       </div>
                     </div>
+                  </ReviewStep>
+
+                  <ReviewStep id="step-share" title="4 · Share and approve">
+                    <ClientReview key={analyzedText + clientName} items={result.items} brief={brief} checklist={checklist} version={baseline?.version ?? 1} />
+                    <h3>Take the brief with you</h3>
+                    <p className="group-note">Every copy, download and PDF includes the original, unmasked request. Review it before sharing.</p>
+                    <div className="row-actions">
+                      <CopyButton
+                        variant="primary"
+                        label="Copy brief and checklist"
+                        getText={() => formatBriefText(brief, checklist, analyzedText)}
+                      />
+                      <CopyButton label="Copy as Markdown" getText={() => formatBriefMarkdown(brief, checklist, analyzedText)} />
+                      <button type="button" className="btn btn-secondary" onClick={printBrief}>
+                        Export PDF
+                      </button>
+                      <button type="button" className="btn btn-secondary" onClick={downloadBrief}>
+                        Download brief
+                      </button>
+                      <CopyButton
+                        label="Copy everything"
+                        getText={() =>
+                          `${formatBriefText(brief, checklist, analyzedText)}\n\nQUESTIONS FOR THE CLIENT\n${formatWhatsApp(sentQuestions.length ? sentQuestions : topQuestions)}`
+                        }
+                      />
+                    </div>
+                    <p className="group-note">Export PDF opens your print window. Choose “Save as PDF” there.</p>
+                  </ReviewStep>
+
+                  <ReviewStep id="step-changes" title="5 · Track scope changes">
+                    <ScopeChanges items={result.items} proposed={proposed} baseline={baseline} onBaseline={setBaseline} />
                   </ReviewStep>
                   </>)}
                 </>
@@ -659,6 +746,8 @@ export default function BriefReady() {
           </div>
         </div>
       ) : null}
+
+      {phase === "done" && result && result.requestType === "project" && <PrintBrief brief={brief} checklist={checklist} items={result.items} original={analyzedText} />}
 
       <footer className="foot">
         <p>

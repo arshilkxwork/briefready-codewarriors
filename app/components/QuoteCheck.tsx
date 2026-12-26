@@ -1,19 +1,22 @@
 "use client";
 import { useState } from "react";
 import type { ReviewItem } from "@/lib/contracts";
-import { budgetLimit, comparePrice } from "@/lib/quote";
+import { budgetLimit, comparePrice, quoteVerdict } from "@/lib/quote";
 import { formatValue } from "@/lib/templates";
 
-export default function QuoteCheck({ items }: { items: ReviewItem[] }) {
+export default function QuoteCheck({ items, missing, proposed, stale }: { items: ReviewItem[]; missing: number; proposed: number; stale: boolean }) {
   const [price, setPrice] = useState("");
   const limit = budgetLimit(items);
   const budget = items.find(i => i.field === "budget");
   const open = items.find(i => i.status === "Unclear" && (i.field === "feature" || i.field === "deliverable"));
-  if (!limit && !open) return null;
-  return <section className="step quote-check" aria-label="Before quoting">
+  const verdict = quoteVerdict({ limit, limitText: budget ? formatValue(budget) : "", price, proposed, missing, stale,
+    unclear: items.filter(i => i.status === "Unclear").length });
+  return <section className={`step quote-check verdict-${verdict.level}`} aria-label="Before quoting">
+    <h2>Safe to quote?</h2>
+    <p className="verdict" aria-live="polite"><strong>{verdict.word}</strong> <span>{verdict.detail}</span></p>
+    {missing > 0 && limit && <p className="verdict-missing">{missing} {missing === 1 ? "detail is" : "details are"} still missing from the message.</p>}
     {limit && budget && <>
-      <h2>Check your quote</h2>
-      <label htmlFor="quote-price">Client limit · {formatValue(budget)}</label>
+      <label htmlFor="quote-price">Your price · Client limit {formatValue(budget)}</label>
       <div className="row-actions">
         <input id="quote-price" inputMode="decimal" autoComplete="off" value={price} maxLength={30}
           placeholder="Your price" onChange={e => setPrice(e.target.value)} />
