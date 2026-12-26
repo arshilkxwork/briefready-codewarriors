@@ -484,13 +484,36 @@ const voice = (name, buffer) => page.locator("#request-voice").setInputFiles({ n
 await check("Voice note · transcript goes in the box, can be edited, then checked", async () => {
   await fresh();
   await voice("note.wav", wav());
+  await page.getByLabel("Spoken language").selectOption("hi");
+  same(await page.locator("#request").inputValue(), "");
+  await button("I have permission, transcribe").click();
   await page.locator(".voice-done").waitFor();
+  same(await page.locator("#request").inputValue(), "");
+  await page.locator(".voice-cue").last().click();
+  await button("Use reviewed transcript").click();
   same(await page.locator("#request").inputValue(), "Website chahiye with login. Maybe blog later.");
   await page.waitForFunction(() => document.querySelector(".voice audio")?.duration > 0.9);
   await shot("10-voice-note");
   await page.locator("#request").fill("Website chahiye with login. Maybe blog later. 5 pages.");
   await button("Check locally").click();
+  await button("Replay spoken evidence").first().click();
   return same(await shown(), "confirmed 5 pages; confirmed login; confirmed website; unclear blog");
+});
+await check("Voice note · cancel keeps the recording local, corrections reach the draft", async () => {
+  await fresh();
+  let uploads = 0;
+  const count = req => { if (req.url().endsWith("/api/transcribe")) uploads++; };
+  page.on("request",count);
+  await voice("note.wav",wav());
+  await button("Discard recording").click();
+  same(uploads,0);
+  await voice("note.wav",wav());
+  await button("I have permission, transcribe").click();
+  await page.getByLabel("Review transcript").fill("Website with no login.");
+  await button("Use reviewed transcript").click();
+  same(await page.locator("#request").inputValue(),"Website with no login.");
+  same(uploads,1);
+  page.off("request",count);
 });
 await check("Voice note · wrong, empty and oversized files, and no network", async () => {
   await fresh();
@@ -503,6 +526,7 @@ await check("Voice note · wrong, empty and oversized files, and no network", as
   }
   await context.setOffline(true);
   await voice("note.wav", wav());
+  await button("I have permission, transcribe").click();
   await error.filter({ hasText: "Couldn't reach" }).waitFor();
   await context.setOffline(false);
   same(await page.locator("#request").inputValue(), "");

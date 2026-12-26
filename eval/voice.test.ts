@@ -93,3 +93,20 @@ it("drops words Whisper makes up over silence, and flags the ones it wasn't sure
   expect(readTranscript({ text: "Need a site." })).toEqual({ text: "Need a site.", unsure: false });
   expect(readTranscript({}).text).toBe("");
 });
+
+it("passes an explicit Hindi hint and returns timestamps only for audible speech", async () => {
+  groq.mockResolvedValue(Response.json({segments:[
+    {text:"वेबसाइट चाहिए।",start:0,end:1.2},
+    {text:"Thank you.",start:1.2,end:2,no_speech_prob:0.95,avg_logprob:-1},
+    {text:"No login.",start:2,end:3},
+  ]}));
+  const res = await send(OGG,{"x-speech-language":"hi"});
+  expect(groq.mock.calls[0][1].body.get("language")).toBe("hi");
+  expect(await res.json()).toMatchObject({text:"वेबसाइट चाहिए। No login.",cues:[
+    {text:"वेबसाइट चाहिए।",start:0,end:1.2},{text:"No login.",start:2,end:3},
+  ]});
+});
+it("keeps text but never offers invalid or incomplete time links",()=>{
+  expect(readTranscript({segments:[{text:"OK",start:0,end:1},{text:"No login",start:3,end:2}]}))
+    .toEqual({text:"OK No login",unsure:false});
+});

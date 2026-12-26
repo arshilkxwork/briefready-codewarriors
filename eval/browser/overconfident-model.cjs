@@ -13,7 +13,7 @@ globalThis.fetch = async (url, options) => {
   if (String(url).endsWith("/audio/transcriptions")) {
     const file = options.body.get("file");
     if (!(file instanceof File) || file.size < 100 || options.body.get("model") !== "whisper-large-v3-turbo") return Response.json({ error: {} }, { status: 400 });
-    return Response.json({ text: "Website chahiye with login. Maybe blog later.", segments: [{ text: " Website chahiye with login.", no_speech_prob: 0.01, avg_logprob: -0.2 }, { text: " Maybe blog later.", no_speech_prob: 0.01, avg_logprob: -0.2 }] });
+    return Response.json({ text: "Website chahiye with login. Maybe blog later.", segments: [{ text: " Website chahiye with login.", start:0, end:0.5, no_speech_prob: 0.01, avg_logprob: -0.2 }, { text: " Maybe blog later.", start:0.5, end:1, no_speech_prob: 0.01, avg_logprob: -0.2 }] });
   }
   const messages = JSON.parse(options.body).messages;
   const text = messages[messages.length - 1].content;

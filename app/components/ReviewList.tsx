@@ -1,5 +1,6 @@
 "use client";
 
+import type { Playback } from "./VoiceNote";
 import type { Field, ReviewItem } from "@/lib/contracts";
 import { FIELD_LABELS } from "@/lib/templates";
 import { fieldLabel, itemTitle, speakerText, statusLabel } from "./labels";
@@ -16,10 +17,12 @@ const MISSING_HINT: Partial<Record<Field, string>> = {
 
 function ItemRow({
   item,
+  replay,
   selected,
   onSelect,
 }: {
   item: ReviewItem;
+  replay?: () => void;
   selected: boolean;
   onSelect: (id: string) => void;
 }) {
@@ -36,6 +39,7 @@ function ItemRow({
         <span className="visually-hidden">Client&apos;s words: </span>“{item.quote}”
         {who ? <span className="item-speaker"> ({who})</span> : null}
       </p>
+      {replay && <button type="button" className="link-btn" onClick={replay}>Replay spoken evidence</button>}
       {item.history.length > 0 ? (
         <ul className="item-history">
           {item.history.map((h) => (
@@ -55,17 +59,28 @@ function ItemRow({
 
 export default function ReviewList({
   items,
+  playback, source,
   missing,
   selected,
   isProject,
   onSelect,
 }: {
   items: ReviewItem[];
+  playback: Playback | null; source: string;
   missing: Field[];
   isProject: boolean;
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
+  function replayFor(item: ReviewItem) {
+    if (!playback || !item.quote) return;
+    const start = source.lastIndexOf(playback.transcript);
+    if (start < 0 || item.sourceStart < start || item.sourceEnd > start + playback.transcript.length) return;
+    const matches = playback.cues.filter(c => c.text.includes(item.quote));
+    // Corrected or ambiguous words can only be attributed to the whole recording.
+    const at = matches.length === 1 ? matches[0].start : 0;
+    return () => playback.play(at);
+  }
   const confirmed = items.filter((i) => i.status === "Confirmed");
   const unclear = items.filter((i) => i.status === "Unclear");
 
@@ -81,7 +96,7 @@ export default function ReviewList({
         ) : (
           <ul className="items">
             {confirmed.map((i) => (
-              <ItemRow key={i.id} item={i} selected={selected === i.id} onSelect={onSelect} />
+              <ItemRow key={i.id} item={i} replay={replayFor(i)} selected={selected === i.id} onSelect={onSelect} />
             ))}
           </ul>
         )}
@@ -97,7 +112,7 @@ export default function ReviewList({
         ) : (
           <ul className="items">
             {unclear.map((i) => (
-              <ItemRow key={i.id} item={i} selected={selected === i.id} onSelect={onSelect} />
+              <ItemRow key={i.id} item={i} replay={replayFor(i)} selected={selected === i.id} onSelect={onSelect} />
             ))}
           </ul>
         )}
