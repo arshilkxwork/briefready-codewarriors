@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { FollowUp } from "@/lib/storedDraft";
 import type { ReviewItem } from "@/lib/contracts";
 import { changeCount, changeOrderText, compareScope, laterMessage, nextVersion, saveVersion, scopeLine, unmatched, type Baseline, type ScopeDiff } from "@/lib/changes";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
@@ -13,11 +14,22 @@ import VoiceNote from "./VoiceNote";
 const MAX_LATER = MAX_INPUT_CHARS - 500;
 type Compared = { diff: ScopeDiff; by: "ai" | "local"; message: string; clientName: string | null; note: string; rest: string[] };
 
-export default function ScopeChanges({ items, proposed, baseline, onBaseline }: {
-  items: ReviewItem[]; proposed: number; baseline: Baseline | null; onBaseline: (next: Baseline | null) => void;
+export default function ScopeChanges({ items, proposed, baseline, onBaseline, followUp, onFollowUp }: {
+  items: ReviewItem[]; proposed: number; baseline: Baseline | null; onBaseline: (next: Baseline | null, message?: string) => void;
+  followUp: FollowUp; onFollowUp: (change: FollowUp) => void;
 }) {
-  const [message, setMessage] = useState("");
-  const [seen, setSeen] = useState<Compared | null>(null);
+  const {message, comparison} = followUp;
+  // Recompute the diff from the stored analysis. This restores object identity
+  // for changed/dropped items and never repeats a provider call on reload.
+  const seen = useMemo<Compared | null>(() => {
+    if (!baseline || !comparison) return null;
+    const later = laterMessage(baseline, message);
+    const {result, note} = comparison;
+    return {diff: compareScope(baseline, result, later.text, later.start),
+      by: result.source.kind === "local" ? "local" : "ai", message, note, clientName: later.clientName,
+      rest: unmatched(result, later.text, later.start)};
+  }, [baseline, comparison, message]);
+  const setMessage = (message: string) => onFollowUp({message});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const running = useRef<AbortController | null>(null);
@@ -37,14 +49,14 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline }: 
 
   async function compare(how: "ai" | "local") {
     if (!baseline || running.current) return;
-    setSeen(null);
+    onFollowUp({message});
     if (!message.trim()) return setProblem("Paste the client's later message first.");
     if (message.trim().length > MAX_LATER) return setProblem(`That message is over ${MAX_LATER.toLocaleString("en-IN")} characters. Paste the part that changes the work.`);
     setProblem("");
     const later = laterMessage(baseline, message);
-    const show = (result: ReturnType<typeof localAnalysis>, by: Compared["by"], note = "") =>
-      setSeen({ diff: compareScope(baseline, result, later.text, later.start), by, message, clientName: later.clientName, note, rest: unmatched(result, later.text, later.start) });
-    if (how === "local") return show(localAnalysis(later.text, later.clientName), "local");
+    const show = (result: ReturnType<typeof localAnalysis>, note = "") =>
+      onFollowUp({message, comparison:{result, note}});
+    if (how === "local") return show(localAnalysis(later.text, later.clientName));
     const controller = new AbortController();
     running.current = controller;
     setBusy(true);
@@ -55,10 +67,10 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline }: 
       });
       const data = await readAnalysis(res);
       if (controller.signal.aborted) return;
-      if ("error" in data) show(localAnalysis(later.text, later.clientName), "local", `AI unavailable, so local rules compared this. ${data.error.message}`);
-      else show(data, "ai");
+      if ("error" in data) show(localAnalysis(later.text, later.clientName), `AI unavailable, so local rules compared this. ${data.error.message}`);
+      else show(data);
     } catch {
-      if (!controller.signal.aborted) show(localAnalysis(later.text, later.clientName), "local", "Couldn't reach BriefReady's server, so local rules compared this.");
+      if (!controller.signal.aborted) show(localAnalysis(later.text, later.clientName), "Couldn't reach BriefReady's server, so local rules compared this.");
     } finally {
       running.current = null;
       setBusy(false);
@@ -67,7 +79,7 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline }: 
 
   const diff = seen?.diff;
   const n = diff ? changeCount(diff) : 0;
-  const outdated = !!seen && seen.message !== message;
+
   const group = (title: string, kind: string, rows: { text: string; quote?: string; note?: string | null }[]) => rows.length > 0 && <section className={`change-group change-${kind}`}>
     <h3>{title} <span className="count">{rows.length}</span></h3>
     <ul>{rows.map((r, i) => <li key={i}><strong>{r.text}</strong>{r.quote && <q>{r.quote}</q>}{r.note && <span className="group-note">{r.note}</span>}</li>)}</ul>
@@ -77,9 +89,9 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline }: 
     <details className="saved-version">
       <summary>Version {baseline.version} saved {new Date(baseline.savedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {baseline.items.length} agreed {baseline.items.length === 1 ? "item" : "items"}</summary>
       <ul>{baseline.items.map((i, k) => <li key={k}>{scopeLine(i)}</li>)}</ul>
-      <button type="button" className="link-btn" onClick={() => { running.current?.abort(); setSeen(null); onBaseline(null); }}>Forget version {baseline.version}</button>
+      <button type="button" className="link-btn" onClick={() => { running.current?.abort(); onBaseline(null); }}>Forget version {baseline.version}</button>
     </details>
-    <VoiceNote id="later-voice" disabled={busy} onText={(t) => setMessage((m) => (m.trim() ? `${m.trimEnd()}\n${t}` : t))} />
+    <VoiceNote id="later-voice" disabled={busy} onText={(t) => setMessage(message.trim() ? `${message.trimEnd()}\n${t}` : t)} />
     <label htmlFor="later" className="field-label">Client&apos;s later message</label>
     <textarea id="later" rows={4} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)}
       placeholder={"For example: Please also add a gallery, drop the login, and make it 7 pages."} />
@@ -88,8 +100,8 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline }: 
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void compare("local")}>Find changes locally</button>
     </div>
     <p role="status" className={problem ? "voice-error" : undefined}>{problem || (busy ? "Reading the message and checking every quote…"
-      : diff ? (outdated ? "The message changed. Compare it again." : n ? `${n} ${n === 1 ? "change" : "changes"} to version ${baseline.version}.` : `No decided change to version ${baseline.version}.`) : "")}</p>
-    {seen && diff && !outdated && <div className="change-list">
+      : diff ? (n ? `${n} ${n === 1 ? "change" : "changes"} to version ${baseline.version}.` : `No decided change to version ${baseline.version}.`) : "")}</p>
+    {seen && diff && <div className="change-list">
       <p className="group-note">{seen.note || (seen.by === "ai" ? "Read by AI, then checked against the client's words." : "Read by local rules. They can miss unusual wording, so read the message too.")}
         {seen.clientName && ` Client in this chat: ${seen.clientName}.`}</p>
       {group("Added", "added", diff.added.map((a) => ({ text: scopeLine(a.item), quote: a.item.quote, note: a.near && `Looks close to “${a.near}” in version ${baseline.version}. Check it isn't the same thing.` })))}
@@ -100,7 +112,7 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline }: 
       {diff.same.length > 0 && <p className="group-note">Already in version {baseline.version}: {diff.same.map(scopeLine).join(", ")}</p>}
       {(n > 0 || diff.open.length > 0) && <div className="row-actions">
         <CopyButton variant="primary" label="Copy change-order message" getText={() => changeOrderText(baseline, diff)} />
-        {n > 0 && <button type="button" className="btn btn-secondary" onClick={() => { onBaseline(nextVersion(baseline, diff)); setSeen(null); setMessage(""); }}>
+        {n > 0 && <button type="button" className="btn btn-secondary" onClick={() => { onBaseline(nextVersion(baseline, diff), message); }}>
           Client agreed: save version {baseline.version + 1}</button>}
       </div>}
     </div>}
