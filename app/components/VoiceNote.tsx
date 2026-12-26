@@ -2,69 +2,127 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AUDIO_ACCEPT, checkAudio } from "@/lib/audio";
+import type { Cue } from "@/lib/transcribe";
 
-type State = { kind: "idle" } | { kind: "busy" } | { kind: "error"; message: string } | { kind: "done"; unsure: boolean };
+type Note = { file: File; url: string };
+type Transcript = { text: string; cues: Cue[]; unsure: boolean };
+const clock = (s:number) => Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0");
 
-// Turns a client's voice note into text the freelancer checks before using it.
-export default function VoiceNote({ id, disabled, onText }: { id: string; disabled?: boolean; onText: (text: string) => void }) {
-  const [state, setState] = useState<State>({ kind: "idle" });
-  const [url, setUrl] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+export type Playback = { transcript: string; cues: Cue[]; play: (start:number)=>void };
+export default function VoiceNote({ id, disabled, onText, onPlayback }: { onPlayback?: (p: Playback | null)=>void; id: string; disabled?: boolean; onText: (text: string) => void }) {
+  const [note,setNote] = useState<Note | null>(null);
+  const [review,setReview] = useState<Transcript | null>(null);
+  const [added,setAdded] = useState(false);
+  const [language,setLanguage] = useState("auto");
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  const [over,setOver] = useState(false);
+  const audio = useRef<HTMLAudioElement>(null);
   const running = useRef<AbortController | null>(null);
+  const selection = useRef(0);
+  useEffect(() => () => { if (note) URL.revokeObjectURL(note.url); }, [note]);
+  useEffect(() => () => { selection.current++; running.current?.abort(); }, []);
 
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
-  useEffect(() => () => running.current?.abort(), []);
+  function discard() {
+    selection.current++;
+    running.current?.abort();
+    running.current = null;
+    setNote(null);
+    onPlayback?.(null);
+    setReview(null);
+    setAdded(false);
+    setBusy(false);
+    setError("");
+  }
 
-  async function use(file: File | undefined) {
-    if (!file || running.current || disabled) return;
-    const controller = new AbortController();
-    running.current = controller;
-    setState({ kind: "busy" });
-    setUrl(null);
+  async function choose(file?: File) {
+    if (!file || disabled || running.current) return;
+    discard();
+    const current = selection.current;
     try {
-      const checked = checkAudio(file.size, new Uint8Array(await file.slice(0, 16).arrayBuffer()));
-      if (!checked.ok) return setState({ kind: "error", message: checked.message });
-      setUrl(URL.createObjectURL(file));
-      const res = await fetch("/api/transcribe", {
-        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file,
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(55_000)]),
-      });
-      const data = await res.json().catch(() => null);
-      if (controller.signal.aborted) return;
-      if (!res.ok || typeof data?.text !== "string" || !data.text.trim()) {
-        const message = typeof data?.error?.message === "string" ? data.error.message
-          : res.status === 429 ? "Too many recordings in the last minute. Wait a minute and try again."
-          : "The recording couldn't be turned into text. You can still type or paste what the client said.";
-        return setState({ kind: "error", message });
-      }
-      onText(data.text.trim());
-      setState({ kind: "done", unsure: data.unsure === true });
+      const checked = checkAudio(file.size, new Uint8Array(await file.slice(0,16).arrayBuffer()));
+      if (selection.current !== current) return;
+      if (!checked.ok) return setError(checked.message);
+      setNote({file, url:URL.createObjectURL(file)});
     } catch {
-      if (!controller.signal.aborted) setState({ kind: "error", message: "Couldn't reach BriefReady's server. Check your connection, or type what the client said." });
-    } finally {
-      running.current = null;
-      if (input.current) input.current.value = "";
+      if (selection.current === current) setError("Could not read the recording. Choose it again.");
     }
   }
 
-  const busy = state.kind === "busy";
-  return <div className={`voice${over ? " is-over" : ""}`}
-    onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
-    onDragLeave={() => setOver(false)}
-    onDrop={(e) => { e.preventDefault(); setOver(false); void use(e.dataTransfer.files[0]); }}>
-    <input ref={input} id={id} type="file" className="visually-hidden" accept={AUDIO_ACCEPT} disabled={busy || disabled}
-      aria-describedby={`${id}-note`} onChange={(e) => void use(e.target.files?.[0])} />
+  async function transcribe() {
+    if (!note || disabled || running.current) return;
+    const controller = new AbortController();
+    running.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/transcribe", {
+        method:"POST", headers:{"Content-Type":"application/octet-stream","X-Speech-Language":language},
+        body:note.file, signal:AbortSignal.any([controller.signal,AbortSignal.timeout(55_000)]),
+      });
+      const data = await res.json().catch(()=>null);
+      if (controller.signal.aborted) return;
+      if (!res.ok || typeof data?.text !== "string" || !data.text.trim()) {
+        return setError(typeof data?.error?.message === "string" ? data.error.message :
+          res.status === 429 ? "Too many recordings. Wait a minute and try again." : "Transcription failed. Type or paste the request instead.");
+      }
+      const cues = Array.isArray(data.cues) ? data.cues.filter((c:Cue) =>
+        typeof c?.text === "string" && Number.isFinite(c.start) && c.start >= 0 && c.end > c.start) : [];
+      setReview({text:data.text.trim(), cues, unsure:data.unsure === true});
+    } catch {
+      if (!controller.signal.aborted) setError("Couldn't reach BriefReady's server. You can still type or paste what the client said.");
+    } finally {
+      if (running.current === controller) { running.current = null; setBusy(false); }
+    }
+  }
+
+  function play(start:number) {
+    const player = audio.current;
+    if (!player) return;
+    player.currentTime = start;
+    void player.play().catch(()=>setError("Use the audio controls to replay this recording."));
+  }
+
+  return <div className={over ? "voice is-over" : "voice"}
+    onDragOver={e=>{ if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
+    onDragLeave={()=>setOver(false)}
+    onDrop={e=>{e.preventDefault();setOver(false);void choose(e.dataTransfer.files[0]);}}>
+    <input id={id} type="file" className="visually-hidden" accept={AUDIO_ACCEPT} disabled={busy || disabled}
+      aria-describedby={id+"-note"} onChange={e=>{void choose(e.target.files?.[0]); e.target.value="";}}/>
     <div className="voice-row">
-      <label htmlFor={id} className="btn btn-secondary" aria-disabled={busy || disabled}>{busy ? "Writing it down…" : "Add a voice note"}</label>
-      {busy && <button type="button" className="btn btn-quiet" onClick={() => { running.current?.abort(); setState({ kind: "idle" }); }}>Stop</button>}
-      <span className="group-note" id={`${id}-note`}>Hindi, English or Hinglish. Drop a WhatsApp .ogg, .mp3, .m4a or .wav here, up to 4 MB. The recording goes to Groq as it is: names can&apos;t be masked in audio.</span>
+      <label htmlFor={id} className="btn btn-secondary" aria-disabled={busy || disabled}>Add a voice note</label>
+      <span className="group-note" id={id+"-note"}>Hindi, English or Hinglish. Drop a WhatsApp .ogg, .mp3, .m4a or .wav here, up to 4 MB.</span>
     </div>
-    <p role="status" className={state.kind === "error" ? "voice-error" : state.kind === "done" ? "voice-done" : undefined}>
-      {state.kind === "error" ? state.message : state.kind === "done"
-        ? (state.unsure ? "Parts of this recording were hard to hear. " : "") + "Transcript added to the message. Listen again and fix names, numbers and dates before you check it."
-        : ""}
-    </p>
-    {url && !busy && <audio controls src={url} aria-label="The voice note you added" />}
+    {note && <>
+      <audio ref={audio} controls src={note.url} aria-label="The voice note you added"/>
+      {!review && <div className="voice-row">
+        <p>Only continue with the speaker&apos;s permission. Groq receives the entire recording, including names.</p>
+        <label>Spoken language <select value={language} disabled={busy} onChange={e=>setLanguage(e.target.value)}>
+          <option value="auto">Auto-detect</option><option value="hi">Hindi or Hinglish</option><option value="en">English</option>
+        </select></label>
+        <button type="button" className="btn btn-secondary" onClick={()=>void transcribe()} disabled={busy || disabled}>
+          {busy ? "Transcribing…" : "I have permission, transcribe"}</button>
+      </div>}
+      {review && <>
+        <p className="voice-done" role="status">{review.unsure && "Parts were hard to hear. "}
+          {added ? "Reviewed transcript added." : "Replay and check exclusions, amounts, currency and dates before adding this text."}</p>
+        {review.cues.length > 0 && <div aria-label="Original spoken evidence" className="voice-evidence">
+          {review.cues.map((c,i)=><button key={i} type="button" className="link-btn voice-cue" onClick={()=>play(c.start)}>
+            Play {clock(c.start)} · {c.text}</button>)}
+        </div>}
+        {!added && <>
+          <label>Review transcript<textarea rows={4} value={review.text}
+            onChange={e=>setReview({...review,text:e.target.value})}/></label>
+          <button className="btn btn-primary" type="button" disabled={disabled || !review.text.trim()}
+            onClick={()=>{
+              onPlayback?.({transcript:review.text.trim(), cues:review.cues, play});
+              onText(review.text.trim());
+              setAdded(true);
+            }}>Use reviewed transcript</button>
+        </>}
+      </>}
+      <button className="btn btn-quiet" type="button" onClick={discard}>{busy ? "Stop" : "Discard recording"}</button>
+    </>}
+    {error && <p role="alert" className="voice-error">{error}</p>}
   </div>;
 }

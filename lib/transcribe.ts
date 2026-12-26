@@ -8,30 +8,38 @@ const TIMEOUT_MS = 40_000;
 const TYPES: Record<AudioKind, string> = { ogg: "audio/ogg", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav" };
 
 export type SpeechCode = "not_configured" | "rate_limited" | "timeout" | "no_speech" | "bad_audio" | "provider_error";
+export type Cue = { text: string; start: number; end: number };
 export type SpeechResult =
-  | { ok: true; text: string; model: string; unsure: boolean }
+  | { ok: true; text: string; model: string; unsure: boolean; cues?: Cue[] }
   | { ok: false; code: SpeechCode; message: string; retryAfterSeconds: number | null };
 
 const fail = (code: SpeechCode, message: string, retryAfterSeconds: number | null = null): SpeechResult => ({ ok: false, code, message, retryAfterSeconds });
 const TYPE_INSTEAD = "You can still type or paste what the client said.";
 
-type Segment = { text?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown };
+type Segment = { start?: unknown; end?: unknown; text?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown };
 const num = (n: unknown, otherwise: number) => (typeof n === "number" ? n : otherwise);
 
 // Whisper writes "Thank you." over silence. It also says when it heard no speech.
-export function readTranscript(data: { text?: unknown; segments?: unknown }): { text: string; unsure: boolean } {
+export function readTranscript(data: { text?: unknown; segments?: unknown }): { text: string; unsure: boolean; cues?: Cue[] } {
   const segments = (Array.isArray(data?.segments) ? data.segments : []) as Segment[];
   const silent = (s: Segment) => num(s?.no_speech_prob, 0) > 0.6 && num(s?.avg_logprob, 0) < -0.5;
   const heard = segments.filter((s) => !silent(s));
+  const cues: Cue[] = [];
+  for (const s of heard) {
+    const start = num(s?.start, -1), end = num(s?.end, -1);
+    if (typeof s?.text !== "string" || !s.text.trim() || start < 0 || end <= start || !Number.isFinite(end)) continue;
+    cues.push({text: s.text.trim().replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ""), start, end});
+  }
   const text = segments.length ? heard.map((s) => (typeof s?.text === "string" ? s.text.trim() : "")).filter(Boolean).join(" ")
     : typeof data?.text === "string" ? data.text : "";
   return {
     text: text.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "").trim(),
+    ...(cues.length && cues.map(c=>c.text).join(" ") === text ? {cues} : {}),
     unsure: heard.some((s) => num(s?.avg_logprob, 0) < -0.7),
   };
 }
 
-export async function transcribe(audio: Blob, kind: AudioKind): Promise<SpeechResult> {
+export async function transcribe(audio: Blob, kind: AudioKind, language?: "hi" | "en"): Promise<SpeechResult> {
   const key = process.env.GROQ_API_KEY?.trim();
   if (!key) return fail("not_configured", `Voice notes aren't set up on this server. ${TYPE_INSTEAD}`);
   const form = new FormData();
@@ -40,6 +48,7 @@ export async function transcribe(audio: Blob, kind: AudioKind): Promise<SpeechRe
   form.set("model", SPEECH_MODEL);
   form.set("response_format", "verbose_json");
   form.set("temperature", "0");
+  if (language) form.set("language", language);
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   try {
     const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
@@ -49,8 +58,8 @@ export async function transcribe(audio: Blob, kind: AudioKind): Promise<SpeechRe
     if (response.status === 429) return fail("rate_limited", `The speech service is at its limit. ${TYPE_INSTEAD}`, retrySeconds(response.headers.get("retry-after")));
     if (response.status === 400 || response.status === 413 || response.status === 422) return fail("bad_audio", `The speech service couldn't read that recording. ${TYPE_INSTEAD}`);
     if (!response.ok) return fail("provider_error", `The speech service returned an error (${response.status}). ${TYPE_INSTEAD}`);
-    const { text, unsure } = readTranscript(await response.json());
-    return text ? { ok: true, text, model: SPEECH_MODEL, unsure } : fail("no_speech", "No speech was heard in that recording.");
+    const { text, unsure, cues } = readTranscript(await response.json());
+    return text ? { ok: true, text, model: SPEECH_MODEL, unsure, cues } : fail("no_speech", "No speech was heard in that recording.");
   } catch {
     return signal.aborted ? fail("timeout", `The recording took too long to read. ${TYPE_INSTEAD}`)
       : fail("provider_error", `Couldn't reach the speech service. ${TYPE_INSTEAD}`);
