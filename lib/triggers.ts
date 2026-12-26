@@ -4,6 +4,9 @@
 export type Trigger = { re: RegExp; label: string; before?: boolean };
 
 export const TENTATIVE_PATTERNS: Trigger[] = [
+  { re: /\b(?:needs?|requires?)\s+(?:(?:the|our|my)\s+)?(?:[\w'’-]+\s+){0,2}(?:approval|sign[ -]?off)\b/i, label: "approval required" },
+  { re: /\b(?:deciding|undecided|haven['’]?t decided|have not decided)\s+(?:on\s+)?(?:whether|if)\b/i, label: "decision pending" },
+  { re: /\bonly\s+(?:after|once|when)\s+(?:[\w'’-]+\s+){0,4}(?:approv(?:e|es|ed|al)|signs?\s+off|sign-off)\b/i, label: "conditional approval" },
   { re: /\b(?:not|never|cannot|(?:is|are|was|were|has|have|had|did|does|do|wo|would|ca|could|should|must|need|sha|ai)n['’]?t)\s+(?:(?:yet|been|really|actually|formally|officially|fully)\s+){0,3}(?:approv(?:e|ed)|sign(?:ed)?\s+off)\b|\b(?:awaiting|pending|waiting\s+for|subject\s+to)\s+(?:\w+(?:['’]s)?\s+){0,4}approval\b|\bno\s+approval(?:\s+yet)?\b/i, label: "approval pending" },
   { re: /\b(?:don['’]?t|do\s+not)\s+(?:touch|change|break)\b/i, label: "don't touch" },
   { re: /\bmaybe\b/i, label: "maybe" },
