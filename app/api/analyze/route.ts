@@ -1,5 +1,6 @@
 import type { AnalyzeError, AnalyzeResponse } from "@/lib/contracts";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
+import { sameOrigin } from "@/lib/http";
 import { unmaskString } from "@/lib/mask";
 import { FIELD_LABELS } from "@/lib/templates";
 import { callModel } from "@/lib/model";
@@ -42,19 +43,6 @@ function fail(
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
   if (retryAfterSeconds) headers["Retry-After"] = String(retryAfterSeconds);
   return Response.json(body, { status: status ?? STATUS[code] ?? 500, headers });
-}
-
-// Only this site's own pages may call the API from a browser. Requests with
-// no Origin header (curl, server-to-server) are still rate limited.
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
-  const host = request.headers.get("x-forwarded-host")?.split(",", 1)[0].trim() ?? request.headers.get("host");
-  try {
-    return new URL(origin).host === host?.toLowerCase();
-  } catch {
-    return false;
-  }
 }
 
 // Request text is never logged or stored.

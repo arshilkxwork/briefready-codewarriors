@@ -29,3 +29,16 @@ export async function readAnalysis(res: Response): Promise<AnalyzeResponse | Ana
     retryAfterSeconds: null,
   } };
 }
+
+// Only this site's own pages may call the API from a browser. Requests with
+// no Origin header (curl, server-to-server) are still rate limited.
+export function sameOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  const host = request.headers.get("x-forwarded-host")?.split(",", 1)[0].trim() ?? request.headers.get("host");
+  try {
+    return new URL(origin).host === host?.toLowerCase();
+  } catch {
+    return false;
+  }
+}

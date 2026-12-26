@@ -1,0 +1,134 @@
+// Signed review links and approval receipts, the part that runs in the browser.
+//
+// A link carries the chosen lines in its fragment, which browsers never send to
+// a server. Only a SHA-256 hash of those lines goes to /api/approval, which signs
+// it with the version, an ID and an expiry time. Changing a single letter in the
+// link changes the hash, so the signature no longer fits.
+//
+// This proves the text and the time. It doesn't prove who opened the link.
+
+import { cleanLines, reviewPath } from "./share";
+
+export type LinkFacts = { id: string; version: number; issued: number; expires: number; sig: string };
+export type SignedReview = LinkFacts & { lines: string[] };
+export type Receipt = { id: string; version: number; at: number; sig: string };
+export const EXPIRY_DAYS = [3, 7, 14, 30] as const;
+export const CHOICES = ["Approve", "Change", "Not sure"] as const;
+
+const HEX64 = /^[0-9a-f]{64}$/;
+const ID = /^[0-9a-f]{12}$/;
+const whole = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+
+export async function sha256(text: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text.normalize("NFC")));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+// Chat apps can collapse spaces, so a run of spaces counts as one.
+export const linesHash = (lines: string[]) => sha256(JSON.stringify(cleanLines(lines).map((l) => l.replace(/\s+/g, " "))));
+
+export function signedPath(review: SignedReview): string | null {
+  const lines = cleanLines(review.lines);
+  if (!reviewPath(lines)) return null;
+  const { id, version, issued, expires, sig } = review;
+  return "/review#v2=" + encodeURIComponent(JSON.stringify([id, version, issued, expires, sig, lines]));
+}
+
+export function readSigned(hash: string): SignedReview | null {
+  if (!hash.startsWith("#v2=") || hash.length > 6400) return null;
+  try {
+    const data: unknown = JSON.parse(decodeURIComponent(hash.slice(4)));
+    if (!Array.isArray(data) || data.length !== 6) return null;
+    const [id, version, issued, expires, sig, lines] = data;
+    if (!ID.test(id) || !HEX64.test(sig) || !whole(version) || !whole(issued) || !whole(expires)) return null;
+    if (!Array.isArray(lines) || !lines.every((l) => typeof l === "string") || !reviewPath(lines)) return null;
+    return { id, version, issued, expires, sig, lines: cleanLines(lines) };
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------ receipts
+
+const RECEIPT_RE = /^[ \t]*Receipt code: br1\.([0-9a-f]{12})\.(\d{1,6})\.(\d{13})\.([0-9a-f]{64})[ \t]*$/im;
+const TITLE_LINES = /^[ \t]*Approval receipt[ \t]+·.*$/gim;
+const RECEIPT_LINES = /^[ \t]*(?:Receipt code: .*|Approval receipt[ \t]+· .*)(?:\r?\n|$)/gim;
+
+// The line people read, above the code that proves it.
+export const receiptTitle = (r: Receipt) => `Approval receipt · version ${r.version} · ${stamp(r.at)}`;
+export const receiptCode = (r: Receipt) => `Receipt code: br1.${r.id}.${r.version}.${r.at}.${r.sig}`;
+
+// Dates read the same for both sides, whatever their time zone.
+export function stamp(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+}
+
+// The reply as the client's chat app may have changed it: spaces and blank lines don't count.
+export function replyBody(reply: string): string {
+  const from = reply.indexOf("My scope review");
+  if (from < 0) return "";
+  return withoutReceipt(reply.slice(from)).split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+}
+// The lines the client was shown, read back out of their reply.
+export function replyLines(reply: string): string[] {
+  const lines: string[] = [];
+  for (const l of replyBody(reply).split("\n").slice(1)) {
+    const m = /^(\d+)\. (?:Approve|Change|Not sure) · (.+)$/.exec(l);
+    if (!m || Number(m[1]) !== lines.length + 1) break;
+    lines.push(m[2]);
+  }
+  return lines;
+}
+export function readReceipt(reply: string): Receipt | null {
+  const m = RECEIPT_RE.exec(reply);
+  return m ? { id: m[1], version: Number(m[2]), at: Number(m[3]), sig: m[4] } : null;
+}
+export const hasReceipt = (reply: string) => /^[ \t]*Receipt code:/im.test(reply);
+// A receipt's date and code aren't requirements, so they never reach the checker.
+export const withoutReceipt = (reply: string) => reply.replace(RECEIPT_LINES, "").trimEnd();
+
+// --------------------------------------------------------------- calls
+
+export type Failure = "expired" | "changed" | "not_configured" | "rate_limited" | "offline";
+type Reply<T> = ({ ok: true } & T) | { ok: false; reason: Failure };
+
+async function call<T>(body: object): Promise<Reply<T>> {
+  try {
+    const res = await fetch("/api/approval", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000),
+    });
+    const data = await res.json();
+    if (res.ok && data?.ok === true) return data;
+    const reason = data?.reason;
+    return { ok: false, reason: res.status === 429 ? "rate_limited" : ["expired", "changed", "not_configured"].includes(reason) ? reason : "offline" };
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+}
+
+export async function signLines(lines: string[], version: number, days: number): Promise<Reply<{ link: LinkFacts }>> {
+  // crypto.subtle is missing on plain http pages.
+  const hash = await linesHash(lines).catch(() => null);
+  return hash ? call({ action: "sign", hash, version, days }) : { ok: false, reason: "offline" };
+}
+const facts = ({ id, version, issued, expires, sig }: LinkFacts) => ({ id, version, issued, expires, sig });
+
+export async function checkLink(review: SignedReview): Promise<Reply<object>> {
+  const hash = await linesHash(review.lines).catch(() => null);
+  return hash ? call({ action: "check", hash, ...facts(review) }) : { ok: false, reason: "offline" };
+}
+export async function getReceipt(review: SignedReview, reply: string): Promise<Reply<{ receipt: Receipt }>> {
+  const [hash, answers] = await Promise.all([linesHash(review.lines), sha256(replyBody(reply))]).catch(() => []);
+  return hash && answers ? call({ action: "receipt", hash, answers, ...facts(review) }) : { ok: false, reason: "offline" };
+}
+export async function checkReceipt(reply: string): Promise<Reply<{ receipt: Receipt }>> {
+  const receipt = readReceipt(reply);
+  const lines = replyLines(reply);
+  if (!receipt || !lines.length) return { ok: false, reason: "changed" };
+  // Only the code is signed, so the date and version people read have to agree with it.
+  const titles = (reply.match(TITLE_LINES) ?? []).map((t) => t.replace(/\s+/g, " ").trim());
+  if (titles.some((t) => t !== receiptTitle(receipt))) return { ok: false, reason: "changed" };
+  const [hash, answers] = await Promise.all([linesHash(lines), sha256(replyBody(reply))]).catch(() => []);
+  if (!hash || !answers) return { ok: false, reason: "offline" };
+  const res = await call<object>({ action: "check-receipt", hash, answers, ...receipt });
+  return res.ok ? { ok: true, receipt } : res;
+}

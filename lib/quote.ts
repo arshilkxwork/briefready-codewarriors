@@ -23,15 +23,34 @@ export function budgetLimit(items: ReviewItem[]) {
   return parsed && {...parsed, edge:b.qualifier};
 }
 
-export function comparePrice(limit: NonNullable<ReturnType<typeof budgetLimit>>, text:string) {
+type Limit = NonNullable<ReturnType<typeof budgetLimit>>;
+
+export function checkPrice(limit: Limit, text: string): { fits: boolean | null; price: string; message: string } {
   const price = amount(text);
-  if (!price) return "Enter one positive amount, such as 50000 or 50k.";
-  if (limit.currency && price.currency && price.currency !== limit.currency) return "Use the client’s currency. No conversion is applied.";
+  if (!price) return { fits: null, price: "", message: "Enter one positive amount, such as 50000 or 50k." };
+  if (limit.currency && price.currency && price.currency !== limit.currency) return { fits: null, price: "", message: "Use the client’s currency. No conversion is applied." };
   const d = price.cents - limit.cents;
   const fits = limit.edge === "below" ? d < 0 : limit.edge === "at_most" ? d <= 0 : limit.edge === "above" ? d > 0 : d >= 0;
   const label = (limit.currency || price.currency) + (price.cents/100).toLocaleString("en-IN",{maximumFractionDigits:2});
   const strict = !d && !fits ? " The boundary itself is excluded." : "";
-  return label + (fits ? " fits this limit." : " breaks this limit.") + strict + (!limit.currency && price.currency ? " Confirm the currency with the client." : "");
+  return { fits, price: label, message: label + (fits ? " fits this limit." : " breaks this limit.") + strict + (!limit.currency && price.currency ? " Confirm the currency with the client." : "") };
+}
+export const comparePrice = (limit: Limit, text: string) => checkPrice(limit, text).message;
+
+export type Verdict = { level: "stop" | "ask" | "go"; word: string; detail: string };
+const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+// "Safe" needs a price that fits and nothing left for the client to decide.
+export function quoteVerdict(at: { limit: Limit | null; limitText: string; price: string; unclear: number; proposed: number; missing: number; stale: boolean }): Verdict {
+  if (at.stale) return { level: "ask", word: "Not yet", detail: "The request changed. Check it again first." };
+  const checked = at.limit && at.price.trim() ? checkPrice(at.limit, at.price) : null;
+  if (checked?.fits === false) return { level: "stop", word: "Blocked", detail: `${checked.price} breaks the client’s limit (${at.limitText})` };
+  const waiting = [at.unclear && count(at.unclear, "unclear item"), at.proposed && count(at.proposed, "unapproved proposal")].filter(Boolean).join(" and ");
+  if (waiting) return { level: "ask", word: "Ask first", detail: `${checked?.fits ? `${checked.price} fits, but ` : ""}${waiting} could change the work` };
+  if (checked?.fits) return { level: "go", word: "Safe", detail: `${checked.price} fits (${at.limitText}) and 0 unapproved items` };
+  if (at.limit) return { level: "ask", word: "Enter your price", detail: `to check it against the client’s limit (${at.limitText})` };
+  if (at.missing) return { level: "ask", word: "Ask first", detail: `Nothing is unclear, but ${count(at.missing, "detail is", "details are")} missing and there is no price limit to check` };
+  return { level: "go", word: "Nothing unclear", detail: "0 unapproved items. No single confirmed price limit to check against" };
 }
 
 // For the plain-prompt comparison: a value the client never wrote, such as

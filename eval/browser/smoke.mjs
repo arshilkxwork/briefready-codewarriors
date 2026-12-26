@@ -25,6 +25,8 @@ await check("reading the API", "/api/analyze", {}, 405);
 await check("empty message", "/api/analyze", post('{"text":"   "}'), 400, '"empty"');
 await check("broken JSON", "/api/analyze", post("{not json"), 400, '"bad_request"');
 await check("message over the limit", "/api/analyze", post(JSON.stringify({ text: "a".repeat(10_001) })), 413, '"too_long"');
+await check("signing with a broken request", "/api/approval", post("{}"), 400);
+await check("voice note that isn't audio", "/api/transcribe", { method: "POST", headers: { "Content-Type": "audio/ogg" }, body: "not audio, just text" }, 400, '"bad_audio"');
 if (!live) {
   await check("text is not a string", "/api/analyze", post('{"text":42}'), 400);
   await check("wrong content type", "/api/analyze", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "hi" }, 415);

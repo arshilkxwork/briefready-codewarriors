@@ -1,10 +1,14 @@
 // Uses the built site in a real browser, the way a freelancer and a client would.
 // Needs playwright-core, Google Chrome and a server started with overconfident-model.cjs.
-//   node eval/browser/run.mjs http://localhost:3000 [folder for screenshots]
+//   node eval/browser/run.mjs http://localhost:3000 [folder for screenshots] [wording | approvals | screens]
+// Without the last word every check runs. The three groups can also run at the same time.
 import { chromium, devices } from "playwright-core";
 
 const base = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
 const shots = process.argv[3];
+const only = process.argv[4];
+if (only && !["wording", "approvals", "screens"].includes(only)) throw new Error(`No group called ${only}`);
+let group = "wording";
 const browser = await chromium.launch({ channel: "chrome" });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
 const page = await context.newPage();
@@ -17,8 +21,13 @@ const watch = (p) => {
 watch(page);
 
 let failed = 0;
+let visitor = 0;
 async function check(name, run) {
+  visitor++;
+  if (only && group !== "both" && group !== only) return;
   try {
+    // Each check is a new visitor, so the limit of five AI checks a minute doesn't stop the test itself.
+    await context.setExtraHTTPHeaders({ "x-real-ip": `10.9.0.${visitor}` });
     const seen = await run();
     console.log(`PASS  ${name}${seen ? `\n        ${seen}` : ""}`);
   } catch (error) {
@@ -141,6 +150,7 @@ await check("Not a request, and HTML in the message", async () => {
   return page.getByRole("heading", { name: "This doesn't look like a project request" }).innerText();
 });
 
+group = "approvals";
 await check("Quote Check · strict limit, invalid price, client decision and export", async () => {
   await fresh();
   const message = "Need a website. Budget under ₹50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.";
@@ -161,9 +171,12 @@ await check("Quote Check · strict limit, invalid price, client decision and exp
   const accepted = same(await status.innerText(), "₹49,999 fits this limit.");
   await shot("demo-04-price");
   await page.getByText("Create a client review link").click();
+  same(await page.locator(".verdict").innerText().then((t) => t.split("\n")[0].trim()), "Ask first");
   const choice = page.getByLabel("To confirm · Features · login").first();
   await choice.check();
   await choice.evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
+  await button("Create signed link").click();
+  await page.getByText(/^Signed link for version 1/).waitFor();
   await shot("demo-05-select");
   const [client] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Open client view" }).click()]);
   watch(client);
@@ -229,6 +242,7 @@ await check("Check with AI · a refused feature is never confirmed as wanted", a
 await check("Client approves only the WhatsApp button, and only that is confirmed", async () => {
   await page.getByText("Create a client review link").click();
   await page.getByLabel("To confirm · Features · WhatsApp button").first().check();
+  await button("Create signed link").click();
   const [client] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Open client view" }).click()]);
   watch(client);
   await client.getByLabel("Approve").check();
@@ -247,6 +261,251 @@ await check("Client approves only the WhatsApp button, and only that is confirme
 await check("Download brief", async () => {
   const [file] = await Promise.all([page.waitForEvent("download"), button("Download brief").click()]);
   return same(file.suggestedFilename(), "project-brief.txt");
+});
+// ------------------------------------------------ signed approvals
+
+const step = (id) => page.locator(`#${id}`);
+const seal = (p) => p.locator(".seal").innerText();
+async function signedReview(lines) {
+  for (const line of lines) await page.getByLabel(line, { exact: true }).first().check();
+  await button("Create signed link").click();
+  const link = page.getByRole("link", { name: "Open client view" });
+  await link.waitFor();
+  const [client] = await Promise.all([context.waitForEvent("page"), link.click()]);
+  watch(client);
+  client.setDefaultTimeout(10_000);
+  await client.locator(".seal .chip").first().waitFor();
+  return client;
+}
+let receiptReply = "", signedUrl = "";
+await check("Signed approval · link, chips, expiry and a dated receipt", async () => {
+  await locally(`${N}Budget under 50k. Maybe a blog later. Maybe login later.`);
+  const client = await signedReview(["Project · website", "To confirm · Features · blog", "To confirm · Features · login"]);
+  signedUrl = client.url();
+  const top = await seal(client);
+  if (!/^Signed\s+Expires \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(top)) throw new Error(top);
+  same((await client.locator("legend .chip").allInnerTexts()).join(", "), "Confirmed, To confirm, To confirm");
+  const pick = (n, choice) => client.locator("fieldset").nth(n).getByLabel(choice, { exact: true }).check();
+  await pick(0, "Approve"); await pick(1, "Approve"); await pick(2, "Not sure");
+  // On a slow connection the answers can't change under a receipt that is still being made.
+  await client.route("**/api/approval", async (route) => { await new Promise((r) => setTimeout(r, 700)); await route.continue(); });
+  await button("Create my approval receipt", client).click();
+  same(await client.locator("fieldset:disabled").count(), 3);
+  same(await client.locator("textarea").isDisabled(), true);
+  await client.locator(".receipt").waitFor();
+  same(await client.locator("fieldset:disabled").count(), 0);
+  await client.unroute("**/api/approval");
+  await client.locator(".receipt").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await shot("6-receipt", client);
+  await button("Copy my reply", client).click();
+  receiptReply = await client.evaluate(() => navigator.clipboard.readText());
+  // Changing an answer has to take the receipt away.
+  await pick(2, "Approve");
+  same(await client.locator(".receipt").count(), 0);
+  await client.close();
+  return receiptReply.split("\n").slice(-2)[0];
+});
+await check("Signed approval · an edited reply isn't added", async () => {
+  await page.bringToFront();
+  await page.locator("#reply").fill(receiptReply.replace(/· \d{4}-/, "· 2020-"));
+  await button("Add reply and check again").click();
+  await page.locator(".receipt-bad").waitFor();
+  await page.locator("#reply").fill(receiptReply.replace("3. Not sure", "3. Approve"));
+  await button("Add reply and check again").click();
+  const note = await page.locator(".receipt-bad").innerText();
+  await shot("7-edited-reply");
+  if ((await page.locator("#request").inputValue()).includes("My scope review")) throw new Error("the edited reply was added");
+  return note.split("\n")[0];
+});
+await check("Signed approval · the real reply is added and its receipt matches", async () => {
+  await page.locator("#reply").fill(receiptReply);
+  await button("Add reply and check again").click();
+  const note = await page.locator(".receipt-ok").innerText();
+  if (/Receipt code|Approval receipt/.test(await page.locator("#request").inputValue())) throw new Error("the receipt went into the request");
+  same(await shown(), "confirmed blog; confirmed website; confirmed, upper limit under 50k; unclear login");
+  return note.split(" Keep")[0];
+});
+await check("Signed link · an edited copy won't open, an unsigned one is marked", async () => {
+  const client = await context.newPage();
+  watch(client);
+  await client.goto(signedUrl.replace("website", "website%20and%20app"));
+  await client.getByRole("heading", { name: "This link was changed" }).waitFor();
+  await client.goto(`${base}/not-a-page`);
+  await client.goto(`${base}/review#v1=${encodeURIComponent('["Project · website"]')}`);
+  same(await client.locator(".seal .chip").innerText(), "Unsigned");
+  same(await button("Create my approval receipt", client).count(), 0);
+  await client.goto(`${base}/not-a-page`);
+  await client.goto(`${base}/review#v2=broken`);
+  await client.getByRole("heading", { name: "This link is incomplete" }).waitFor();
+  await client.close();
+});
+await check("Signed link · expired, and the server can't be reached", async () => {
+  const client = await context.newPage();
+  watch(client);
+  await client.route("**/api/approval", (route) => route.fulfill({ status: 410, json: { ok: false, reason: "expired" } }));
+  await client.goto(signedUrl);
+  await client.locator(".chip-expired").waitFor();
+  same(await client.locator("fieldset:disabled").count(), 3);
+  await shot("8-expired", client);
+  await client.unroute("**/api/approval");
+  await client.route("**/api/approval", (route) => route.abort());
+  await client.reload();
+  await client.getByText("Not checked", { exact: true }).waitFor();
+  await client.unroute("**/api/approval");
+  await button("Check again", client).click();
+  await client.getByText("Signed", { exact: true }).waitFor();
+  await client.close();
+});
+await check("Signing not available · the link still works and says it's unsigned", async () => {
+  await page.route("**/api/approval", (route) => route.fulfill({ status: 503, json: { ok: false, reason: "not_configured" } }));
+  await locally(N);
+  await page.getByLabel("Project · website", { exact: true }).first().check();
+  await button("Create signed link").click();
+  const note = await page.locator(".link-unsigned").innerText();
+  if (!(await page.getByRole("link", { name: "Open client view" }).getAttribute("href")).includes("#v1=")) throw new Error("expected a v1 link");
+  await page.unroute("**/api/approval");
+  return note.split("\n")[0];
+});
+
+// ------------------------------------------------ scope changes
+
+group = "screens";
+const changes = async () => (await page.locator(".change-group li strong").allInnerTexts()).join("; ");
+await check("Scope changes · version 1, a later message, and the change order", async () => {
+  await locally(`${N}5 pages with login. Budget under 50k. Maybe a chat button later.`);
+  await step("step-changes").getByRole("button", { name: "Save as version 1" }).click();
+  await button("Find changes locally").click();
+  await page.getByText("Paste the client's later message first.").waitFor();
+  await page.locator("#later").fill("Please also add a gallery. Drop the login. Make it 7 pages now. Maybe a cart.");
+  await button("Find changes locally").click();
+  await page.locator(".change-list").waitFor();
+  const seen = same(await changes(), "Features · gallery; Pages · 5 pages → Pages · 7 pages; Features · login; Features · cart; Features · chat button");
+  await step("step-changes").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await shot("9-scope-changes");
+  await button("Copy change-order message").click();
+  const message = await page.evaluate(() => navigator.clipboard.readText());
+  for (const part of ["Change request for version 1", 'ADDED\n1. Features · gallery (you wrote: "Please also add a gallery")', "DROPPED\n3. Features · login"]) if (!message.includes(part)) throw new Error(message);
+  await page.reload();
+  await page.locator(".saved-version").waitFor();
+  return seen;
+});
+await check("Scope changes · AI that confirms everything still leaves a maybe open", async () => {
+  await page.locator("#later").fill("Add dark mode. Maybe a blog later.");
+  await button("Find changes with AI").click();
+  await page.locator(".change-list").waitFor();
+  same(await page.locator(".change-added li strong").innerText(), "Features · dark mode");
+  if (!(await page.locator(".change-open").innerText()).includes("blog")) throw new Error("the maybe wasn't left open");
+  await button("Client agreed: save version 2").click();
+  return page.locator(".saved-version summary").innerText();
+});
+await check("Scope changes · no network falls back to local rules and says so", async () => {
+  await page.locator("#later").fill("Add a gallery.");
+  await context.setOffline(true);
+  await button("Find changes with AI").click();
+  const note = await page.locator(".change-list > .group-note").first().innerText();
+  await context.setOffline(false);
+  same(await page.locator(".change-added li strong").innerText(), "Features · gallery");
+  return note;
+});
+
+// ------------------------------------------------ voice notes
+
+// One second of a quiet tone, as a real .wav file.
+function wav() {
+  const rate = 8000, data = Buffer.alloc(rate * 2);
+  for (let i = 0; i < rate; i++) data.writeInt16LE(Math.round(3000 * Math.sin(i / 3)), i * 2);
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVEfmt ", 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write("data", 36); head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+}
+const voice = (name, buffer) => page.locator("#request-voice").setInputFiles({ name, mimeType: "audio/wav", buffer });
+await check("Voice note · transcript goes in the box, can be edited, then checked", async () => {
+  await fresh();
+  await voice("note.wav", wav());
+  await page.locator(".voice-done").waitFor();
+  same(await page.locator("#request").inputValue(), "Website chahiye with login. Maybe blog later.");
+  await page.waitForFunction(() => document.querySelector(".voice audio")?.duration > 0.9);
+  await shot("10-voice-note");
+  await page.locator("#request").fill("Website chahiye with login. Maybe blog later. 5 pages.");
+  await button("Check locally").click();
+  return same(await shown(), "confirmed 5 pages; confirmed login; confirmed website; unclear blog");
+});
+await check("Voice note · wrong, empty and oversized files, and no network", async () => {
+  await fresh();
+  const seen = [];
+  const error = page.locator(".intake .voice-error");
+  for (const [name, buffer, want] of [["photo.ogg", Buffer.from("\x89PNG not audio at all"), "isn't an audio file"], ["empty.ogg", Buffer.alloc(0), "empty"], ["long.wav", Buffer.concat([wav(), Buffer.alloc(4_000_000)]), "4 MB"]]) {
+    await voice(name, buffer);
+    await error.filter({ hasText: want }).waitFor();
+    seen.push(await error.innerText());
+  }
+  await context.setOffline(true);
+  await voice("note.wav", wav());
+  await error.filter({ hasText: "Couldn't reach" }).waitFor();
+  await context.setOffline(false);
+  same(await page.locator("#request").inputValue(), "");
+  return seen.join(" / ");
+});
+
+// ------------------------------------------------ page layout and exports
+
+await check("Step pills open and reach each step", async () => {
+  await locally(`${N}Maybe login later.`);
+  const pills = page.getByRole("navigation", { name: "Steps" }).getByRole("link");
+  const names = await pills.allInnerTexts();
+  for (const [i, id] of ["step-decisions", "step-edit", "step-ask", "step-share", "step-changes"].entries()) {
+    await step(id).evaluate((el) => { el.open = false; });
+    await pills.nth(i).click();
+    await page.waitForFunction((id) => { const el = document.getElementById(id), r = el.getBoundingClientRect(); return el.open && r.top >= 0 && r.top < innerHeight - 40; }, id);
+  }
+  return names.map((n) => n.replace(/\s+/g, " ")).join(" | ");
+});
+await check("What the checks blocked is shown at the top", async () => {
+  await fresh();
+  await page.locator("#request").fill(text);
+  await button("Check with AI").click();
+  await page.locator(".source-live").waitFor();
+  const line = await page.locator(".blocked-line > strong").innerText();
+  await button("Compare with a plain prompt").waitFor();
+  await button("See before and after").click();
+  await page.locator(".checks-table").waitFor();
+  await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
+  await shot("11-top-of-results");
+  return same(line, "BriefReady blocked 2 unconfirmed promises");
+});
+await check("Quote verdict · blocked, ask first, safe", async () => {
+  await locally(`${N}Budget under ₹50k.`);
+  const seen = [];
+  for (const price of ["", "50000", "49999"]) { await page.locator("#quote-price").fill(price); seen.push((await page.locator(".verdict").innerText()).replace(/\s+/g, " ")); }
+  await shot("12-safe");
+  return same(seen.join(" / "), "Enter your price to check it against the client’s limit (under ₹50k) / Blocked ₹50,000 breaks the client’s limit (under ₹50k) / Safe ₹49,999 fits (under ₹50k) and 0 unapproved items");
+});
+await check("Markdown copy and the print sheet", async () => {
+  await button("Copy as Markdown").click();
+  const md = await page.evaluate(() => navigator.clipboard.readText());
+  if (!md.startsWith("# Project brief (draft)") || !md.includes("- **Budget:** under ₹50k")) throw new Error(md);
+  await page.evaluate(() => { window.printed = 0; window.print = () => { window.printed++; }; });
+  await button("Export PDF").click();
+  same(await page.evaluate(() => window.printed), 1);
+  await page.emulateMedia({ media: "print" });
+  const visible = await page.evaluate(() => [...document.querySelector("main").children].filter((el) => getComputedStyle(el).display !== "none").map((el) => el.className).join());
+  if (shots) await page.pdf({ path: `${shots}/project-brief.pdf`, format: "A4" });
+  await page.emulateMedia({ media: null });
+  return same(visible, "print-sheet print-only");
+});
+await check("A reply to an example says it used local rules and offers AI", async () => {
+  await fresh();
+  await page.locator(".sample").first().click();
+  await page.locator(".results").waitFor();
+  await page.locator("#reply").fill("Please add a gallery.");
+  await button("Add reply and check again").click();
+  const note = await page.locator(".recheck p").innerText();
+  await shot("13-recheck-notice");
+  await button("Recheck with AI").click();
+  await page.locator(".source-live").waitFor();
+  same(await page.locator(".recheck").count(), 0);
+  return note;
 });
 await check("Broken review link", async () => {
   await page.goto(`${base}/review#v1=%7Bbroken`);
@@ -270,10 +529,18 @@ await check("Phone screen · nothing is cut off sideways", async () => {
   watch(p);
   await locally(`${N}Without login and blog, 5 pages.`, p);
   await shot("5-phone", p);
+  await p.getByRole("navigation", { name: "Steps" }).getByRole("link", { name: "Changes" }).click();
+  await button("Save as version 1", p).click();
+  await p.locator("#later").fill("Add a gallery and drop the pages to 3 pages.");
+  await button("Find changes locally", p).click();
+  await p.locator(".change-list").waitFor();
+  await p.waitForTimeout(600);
+  await shot("5b-phone-changes", p);
   const extra = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   await phone.close();
   if (extra > 0) throw new Error(`${extra}px too wide`);
 });
+group = "both";
 await check("No errors in the browser console", async () => { if (problems.length) throw new Error(problems.join(" | ")); });
 
 await browser.close();

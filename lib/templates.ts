@@ -406,3 +406,17 @@ export function formatBriefText(
   out.push("", "ORIGINAL REQUEST", original.trim());
   return out.join("\n");
 }
+
+// Client text can hold characters Markdown would turn into formatting or a tag.
+const md = (s: string) => s.replace(/[\\`*_[\]<>#|~]/g, "\\$&").replace(/^(\s*\d*)([-+.)])(?=\s)/gm, "$1\\$2");
+
+export function formatBriefMarkdown(brief: EditableBrief, checklist: EditableChecklist, original: string): string {
+  const out: string[] = ["# Project brief (draft)", ""];
+  for (const s of brief) out.push(`- **${s.label}:** ${md(s.value.trim() || TBC)}${s.edited ? " _(Proposed)_" : ""}`);
+  out.push("", "## Deliverables checklist", "");
+  const lines = checklist.filter((c) => c.text.trim() !== "");
+  if (lines.length === 0) out.push(`- ${TBC}`);
+  for (const c of lines) out.push(`- [ ] ${md(c.text.trim())}${c.edited ? " _(Proposed)_" : ""}`);
+  out.push("", "## Original request", "", ...original.trim().split(/\r?\n/).map((l) => (l.trim() ? `> ${md(l)}  ` : ">")));
+  return out.join("\n").trimEnd();
+}

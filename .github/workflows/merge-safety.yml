@@ -106,7 +106,7 @@ jobs:
       - run: npm install --no-save playwright-core@1.66.1
       - name: Start the app with a stand-in AI
         run: |
-          NODE_OPTIONS="--require $PWD/eval/browser/overconfident-model.cjs" GROQ_API_KEY=stand-in \
+          NODE_OPTIONS="--require $PWD/eval/browser/overconfident-model.cjs" GROQ_API_KEY=stand-in BRIEFREADY_SIGNING_SECRET=stand-in-secret-for-browser-tests-only \
             npx next start -p 3417 > "$RUNNER_TEMP/server.log" 2>&1 &
           curl --silent --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://localhost:3417
       - run: node eval/browser/smoke.mjs http://localhost:3417

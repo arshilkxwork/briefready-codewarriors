@@ -7,3 +7,19 @@
 .shared-review label { cursor: pointer; padding: .4rem 0; }
 .shared-review pre { white-space: pre-wrap; font: inherit; }
 .shared-review h1 { margin: .5rem 0 .6rem; }
+.shared-review .chip { display: inline-block; vertical-align: .08em; margin-right: .2rem; }
+.shared-review .chip-proposed { background: var(--missing-hl); color: var(--missing); }
+.shared-review .chip-expiry { background: var(--line-soft); }
+.shared-review .chip-expired { background: #fbd9d6; color: #7d1712; }
+.shared-review .chip + .chip { margin-left: .2rem; }
+.shared-review fieldset:disabled { opacity: .75; }
+.receipt { background: var(--paper); border: 2px solid var(--confirmed); border-radius: var(--radius-m); padding: 18px 20px; margin: 1.2rem 0; }
+.receipt h2 { margin: 0 0 .6rem; }
+.receipt dl { display: flex; flex-wrap: wrap; gap: .4rem 2rem; margin: 0 0 1rem; }
+.receipt dt { font-size: .85rem; color: var(--ink-soft); }
+.receipt dd { margin: 0; font-weight: 700; }
+.receipt li { padding: .25rem 0; }
+.receipt-note { white-space: pre-wrap; }
+.receipt-code { font-size: .78rem; color: var(--ink-soft); }
+.receipt-limits { font-size: .9rem; margin: 0; }
+.shared-review .row-actions + p { margin-top: .8rem; }

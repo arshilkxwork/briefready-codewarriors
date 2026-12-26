@@ -615,6 +615,18 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       }
     } else if (!limit && item.qualifier in limitLabels) {
       lower("unsupported-limit", "The proposed limit has no supporting words");
+      item.qualifier = "none";
+    }
+    // The label has to match the client's words, even on an Unclear item:
+    // never "at most" beside "At least 10 pages".
+    if (limit && item.qualifier in limitLabels && !sameDirection(item.qualifier, limit.kind)) {
+      reasons.push(`the AI read ${limitLabels[item.qualifier as keyof typeof limitLabels]}, the client wrote ${q(limit.word)}`);
+      item.qualifier = limit.kind;
+    }
+    const wrong = limit && limitIn(item.value);
+    if (limit && wrong && !sameDirection(wrong.kind, limit.kind)) {
+      item.value = item.value.replace(wrong.word, "").replace(/\s+/g, " ").trim() || item.value;
+      if (item.qualifier === "none") item.qualifier = limit.kind;
     }
     if (p.field === "deadline" && vNums.length &&
       /\b(?:days?|weeks?|months?|din|hafte)\b/i.test(evidence) &&
