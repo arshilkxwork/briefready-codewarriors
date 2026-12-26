@@ -6,13 +6,17 @@ export function reviewPath(lines: string[]) {
   return fragment.length <= 6000 ? "/review#v1=" + fragment : null;
 }
 
+// One item stays one line, so a link can't add answers to the copied reply.
+export function cleanLines(lines: string[]): string[] {
+  return lines.map(s => s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ").trim());
+}
+
 export function readReview(hash: string): string[] {
   if (!hash.startsWith("#v1=") || hash.length > 6004) return [];
   try {
     const lines = JSON.parse(decodeURIComponent(hash.slice(4)));
-    // One item stays one line, so a link can't add answers to the copied reply.
     return Array.isArray(lines) && lines.every(s => typeof s === "string")
-      && reviewPath(lines) ? lines.map(s => s.replace(/[\p{Cc}\p{Zl}\p{Zp}\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, " ").trim()) : [];
+      && reviewPath(lines) ? cleanLines(lines) : [];
   } catch {
     return [];
   }

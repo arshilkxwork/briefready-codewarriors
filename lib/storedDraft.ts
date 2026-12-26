@@ -12,7 +12,10 @@ const brief = z.array(z.object({
   key: z.enum(["deliverable","pages","features","notIncluded","platform","style","contentOwner","deadline","budget","definitionOfDone"]),
   label: text, value: text, itemIds: strings, edited: z.boolean(),
 }));
+const scope = z.array(z.object({ field, value: text, quote: text, qualifier: z.enum(QUALIFIERS), polarity: z.enum(["include","exclude"]) }));
 export const StoredDraft = z.object({
+  // Drafts saved before versions existed don't have this.
+  baseline: z.object({ version: z.int().positive(), savedAt: text, items: scope, open: scope }).nullish(),
   text, analyzedText: text, clientName: text.nullable(),
   origin: z.discriminatedUnion("kind", [
     z.object({kind:z.literal("local")}),

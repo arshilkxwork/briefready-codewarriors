@@ -83,10 +83,11 @@ export function ownAdvice(text: string, start: number): string | null {
 
 const EARLIER_WISH_RE = /\b(?:i|we)(?:\s+had|['’]d)\s+(?:\w+ly\s+|also\s+)?(?:said|asked|mentioned|requested|wanted|told|suggested|planned)\b/i;
 // What drops or changes the earlier wish: "skip it", "not needed now", "changed my mind".
-const LINK = String.raw`(?:(?:but|and|now|then|so|actually|please|sorry|lekin|par|ab|earlier|before|it|its|it['’]s|that|that['’]s|this|is|are|they|they['’]re|we|i|you|can|abhi|usko|isko|woh|wo)[\s,]+)*`;
-const DROPPED = String.raw`(?:(?:skip|drop|leave|cancel|remove|forget|scrap|ignore|change)\s+(?:it|that|this|them|these|those|both|all)\b|(?:skip|cancel|drop|hata|rehne|chhod|chod)\s+(?:karo|kar\s+do|do|dena)\b|(?:not|no\s+longer|don['’]?t|do\s+not)\s+(?:really\s+)?(?:needed|required|necessary|anymore|any\s+more|now|sure|(?:need|want)\s+(?:it|that|this|them|both))\b|no\s+longer\b|chang(?:ed|ing)\s+(?:my|our)\s+minds?\b|(?:nahi|nhi)\s+(?:chahiye|chaiye)\b)`;
-const DROPPED_RE = new RegExp(String.raw`(?:^|,|\b(?:but|lekin|par|however|and|earlier|before)\b)[\s,]*${LINK}${DROPPED}`, "i");
-const DROPPED_NEXT_RE = new RegExp(String.raw`^\W*${LINK}${DROPPED}`, "i");
+const LINK = String.raw`(?:(?:but|and|now|then|so|actually|please|sorry|lekin|par|ab|earlier|before|it|its|it['’]s|that|that['’]s|this|is|are|they|they['’]re|we['’]re|i['’]m|we|i|am|you|can|abhi|usko|isko|woh|wo)[\s,]+)*`;
+// "No longer need cart" and "not sure about chat" are about something else.
+const DROPPED = String.raw`(?:(?:skip|drop|leave|cancel|remove|forget|scrap|ignore|change)\s+(?:it|that|this|them|these|those|both|all)\b|(?:skip|cancel|drop|hata|rehne|chhod|chod)\s+(?:karo|kar\s+do|do|dena)\b|(?:not|no\s+longer|don['’]?t|do\s+not)\s+(?:really\s+)?(?:needed|required|necessary|anymore|any\s+more|now|sure\b(?!\s+(?:about|on|of)\s+(?!(?:it|that|this|them|these|those|both|all)\b))|(?:need|want)\s+(?:it|that|this|them|both))\b|no\s+longer\b(?!\s+(?:need|want|require)s?\s+(?!(?:it|that|this|them|these|those|both|all|any|to)\b)[\p{L}\p{N}])|chang(?:ed|ing)\s+(?:my|our)\s+minds?\b|(?:nahi|nhi)\s+(?:chahiye|chaiye)\b)`;
+const DROPPED_RE = new RegExp(String.raw`(?:^|,|\b(?:but|lekin|par|however|and|earlier|before)\b)[\s,]*${LINK}${DROPPED}`, "iu");
+const DROPPED_NEXT_RE = new RegExp(String.raw`^\W*${LINK}${DROPPED}`, "iu");
 const REPLACED_RE = /\binstead\b(?!\s+of\b)|\b(?:but|lekin)\s+(?:now|ab)\b(?![^.?!\n]*\b(?:also|too|as\s+well)\b)/i;
 // For a number, "but now" only counts when a new number follows: "50k but now 70k".
 const NEW_NUMBER_RE = /\binstead\b(?!\s+of\b)|\b(?:but|lekin)\s+(?:now|ab)\b[^.?!\n\d]{0,20}\d/i;
@@ -98,7 +99,7 @@ const DROPPED_BEFORE_RE = new RegExp(`${DROP_WORDS}$`, "i");
 function droppedByName(item: string, rest: string): RegExpExecArray | null {
   const words = item.replace(/[^\p{L}\p{N}\s]/gu, "").trim().replace(/\s+/g, String.raw`\s+`);
   if (!words) return null;
-  const refused = new RegExp(String.raw`(?:${DROP_WORDS}|\b(?:no|not)\s+(?:the\s+|a\s+)?)${words}\b(?=\s*(?:[.,;!?\n]|$|(?:now|any\s*more|please|and|but|for\s+now)\b))`, "iu");
+  const refused = new RegExp(String.raw`(?:${DROP_WORDS}|\b(?:no|not)\s+(?:(?:really\s+)?sure\s+(?:about|on|of)\s+)?(?:the\s+|a\s+)?)${words}\b(?=\s*(?:[.,;!?\n]|$|(?:now|any\s*more|please|and|but|for\s+now)\b))`, "iu");
   const unneeded = new RegExp(String.raw`\b${words}\s+(?:(?:is|are|ab)\s+)?(?:(?:not|no\s+longer)\s+(?:needed|required|necessary)|(?:nahi|nhi)\s+(?:chahiye|chaiye))\b`, "iu");
   return refused.exec(rest) ?? unneeded.exec(rest);
 }

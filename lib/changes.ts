@@ -1,0 +1,186 @@
+// Compares a saved version of the brief with a later client message.
+// The message goes through the same checker as a first request, so a change is
+// listed as decided only when the client's own words decide it.
+
+import { withoutReceipt } from "./approval";
+import { normalizeValue } from "./checker";
+import type { AnalyzeResponse, Field, ReviewItem } from "./contracts";
+import { scopeCoverage } from "./coverage";
+import { FIELD_LABELS, formatValue } from "./templates";
+import { defaultClient, parseThread } from "./threads";
+
+export type ScopeItem = Pick<ReviewItem, "field" | "value" | "quote" | "qualifier" | "polarity">;
+export type Baseline = { version: number; savedAt: string; items: ScopeItem[]; open: ScopeItem[] };
+
+export type Added = { item: ScopeItem; near: string | null };
+export type Changed = { before: ScopeItem; after: ScopeItem };
+export type Dropped = { before: ScopeItem; quote: string };
+export type Open = { item: ScopeItem; why: string; from: "new message" | "saved version" };
+export type ScopeDiff = { added: Added[]; changed: Changed[]; dropped: Dropped[]; open: Open[]; same: ScopeItem[] };
+
+const SINGLE: Field[] = ["pages", "deadline", "budget", "contentOwner", "definitionOfDone"];
+// The same thing can be read as a feature once and a deliverable the next time.
+const THINGS: Field[] = ["deliverable", "feature", "platform"];
+
+// For our own suggestion the client's words are the "ok", not the suggestion.
+const pick = ({ field, value, quote, qualifier, polarity, history }: ReviewItem): ScopeItem => ({
+  field, value, qualifier, polarity, quote: history.find((h) => h.reason === "accepted")?.quote ?? quote,
+});
+
+export function scopeText(item: ScopeItem): string {
+  return formatValue(item as ReviewItem);
+}
+export function scopeLine(item: ScopeItem): string {
+  return `${item.polarity === "exclude" ? "Not included" : FIELD_LABELS[item.field]} · ${scopeText(item)}`;
+}
+
+// Null until the client has confirmed what is being built: there is nothing to compare with.
+export function saveVersion(items: ReviewItem[], version = 1, now = new Date()): Baseline | null {
+  const confirmed = items.filter((i) => i.status === "Confirmed");
+  if (!confirmed.some((i) => i.field === "deliverable" && i.polarity === "include")) return null;
+  return { version, savedAt: now.toISOString(), items: confirmed.map(pick), open: items.filter((i) => i.status === "Unclear").map(pick) };
+}
+
+// "Add a blog" alone has no project in it. One line of context tells the
+// checker what the message is about; anything found in that line is ignored.
+export function laterMessage(baseline: Baseline, message: string): { text: string; start: number; clientName: string | null } {
+  const project = baseline.items.find((i) => i.field === "deliverable" && i.polarity === "include");
+  const thread = parseThread(message);
+  const clientName = thread.isThread ? defaultClient(thread.speakers) : null;
+  const need = `Need ${/^(?:\d|an?\b|the\b)/i.test(project?.value ?? "") ? "" : "a "}${(project?.value ?? "website").replace(/\s+/g, " ")}.`;
+  const prefix = clientName ? `${clientName}: ${need}\n` : `${need}\n\n`;
+  return { text: prefix + withoutReceipt(message).trim(), start: prefix.length, clientName };
+}
+
+const words = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? [])
+  .map((w) => w.replace(/(?:ing|s)$/, "")).filter((w) => !["online", "page", "app", "with", "and", "the", "for"].includes(w)));
+const near = (a: string, b: string) => { const other = words(b); return [...words(a)].some((w) => other.has(w)); };
+const key = (i: ScopeItem) => normalizeValue(i.field, i.value);
+const LIMITS = ["below", "at_most", "above", "at_least", "approximate"];
+const exact = (i: ScopeItem) => key(i) + (LIMITS.includes(i.qualifier) ? i.qualifier : "");
+const comparable = (a: Field, b: Field) => a === b || (THINGS.includes(a) && THINGS.includes(b));
+
+export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: string, start: number): ScopeDiff {
+  const diff: ScopeDiff = { added: [], changed: [], dropped: [], open: [], same: [] };
+  const settled = new Set<ScopeItem>();
+  const add = (list: { item: ScopeItem }[], item: ScopeItem) => list.some((x) => key(x.item) === key(item) && comparable(x.item.field, item.field));
+
+  for (const found of result.items) {
+    const item = pick(found);
+    // One word proves little, so show the client's whole sentence.
+    if (found.sourceStart >= start && item.quote === found.quote) {
+      const whole = sentence(text, found, start);
+      if (whole.length <= 200 && whole.includes(item.quote)) item.quote = whole;
+    }
+    if (found.sourceStart < start) {
+      // The new message argues with the project itself: "No website, just an app".
+      const known = baseline.items.find((b) => b.field === found.field && key(b) === key(item));
+      if (known && known.field === "deliverable" && (found.status !== "Confirmed" || found.polarity === "exclude")) {
+        diff.open.push({ item: known, why: "the new message may replace or drop this", from: "new message" });
+      }
+      continue;
+    }
+    const match = baseline.items.find((b) => comparable(b.field, item.field) && key(b) === key(item));
+    if (found.status === "Unclear") {
+      diff.open.push({ item, why: found.reason.replace(/^Unclear:\s*/, ""), from: "new message" });
+      continue;
+    }
+    for (const o of baseline.open) if (comparable(o.field, item.field) && (key(o) === key(item) || SINGLE.includes(item.field))) settled.add(o);
+
+    if (item.polarity === "exclude") {
+      // "Drop the pages to 3" isn't a refusal of three pages.
+      if (SINGLE.includes(item.field)) {
+        // "Not 5 pages, 8 pages": the 8 already says it.
+        if (match && result.items.some((i) => i.field === item.field && i.polarity === "include" && i.status === "Confirmed")) continue;
+        diff.open.push({ item: { ...item, polarity: "include", qualifier: "none" }, why: `check what this changes: “${item.quote}”`, from: "new message" });
+        continue;
+      }
+      if (match?.polarity === "include") {
+        // Several quotes can drop the same thing once.
+        if (!diff.dropped.some((d) => d.before === match)) diff.dropped.push({ before: match, quote: item.quote });
+      } else if (match) diff.same.push(item);
+      else {
+        const like = baseline.items.find((b) => b.polarity === "include" && comparable(b.field, item.field) && near(b.value, item.value));
+        if (like) diff.open.push({ item, why: `is this the same as “${scopeText(like)}” in version ${baseline.version}?`, from: "new message" });
+        else if (!add(diff.added, item)) diff.added.push({ item, near: null });
+      }
+      continue;
+    }
+    if (SINGLE.includes(item.field)) {
+      const before = baseline.items.filter((b) => b.field === item.field && b.polarity === "include");
+      if (before.some((b) => exact(b) === exact(item))) diff.same.push(item);
+      // Two saved budgets (design and development) can't be matched to one new number.
+      else if (before.length > 1) diff.open.push({ item, why: `version ${baseline.version} has more than one ${FIELD_LABELS[item.field].toLowerCase()}`, from: "new message" });
+      else if (before.length === 1) diff.changed.push({ before: before[0], after: item });
+      else diff.added.push({ item, near: null });
+      continue;
+    }
+    if (match?.polarity === "exclude") diff.changed.push({ before: match, after: item });
+    else if (match) diff.same.push(item);
+    else if (item.field === "deliverable" && /\binstead\b/i.test(sentence(text, found, start))) {
+      diff.open.push({ item, why: "it may replace the project in the saved version", from: "new message" });
+    } else if (!add(diff.added, item)) {
+      const like = baseline.items.find((b) => b.polarity === "include" && comparable(b.field, item.field) && near(b.value, item.value));
+      diff.added.push({ item, near: like ? scopeText(like) : null });
+    }
+  }
+  for (const o of baseline.open) {
+    const again = diff.open.some((x) => comparable(x.item.field, o.field) && key(x.item) === key(o));
+    if (!settled.has(o) && !again) diff.open.push({ item: o, why: `not settled in version ${baseline.version}`, from: "saved version" });
+  }
+  return diff;
+}
+
+function sentence(text: string, item: ReviewItem, start: number): string {
+  const message = parseThread(text).messages.find((m) => m.start <= item.sourceStart && item.sourceStart < m.end);
+  const from = Math.max(start, message?.start ?? 0, ...[..."\n.!?"].map((c) => text.lastIndexOf(c, item.sourceStart - 1) + 1));
+  const to = text.slice(item.sourceEnd).search(/[.!?\n]/);
+  return text.slice(from, to < 0 ? undefined : item.sourceEnd + to).trim();
+}
+
+// Words that only say what to do with an item, so on their own they can't hide a request.
+const ACTIONS = new Set("add added also and actually but change drop include instead it just keep make need now ok okay please remove skip so the then to too want we with karo kar do hata hatao aur bhi abhi ab".split(" "));
+
+// Words in the new message that no item covers, so a missed request can be spotted.
+export function unmatched(result: AnalyzeResponse, text: string, start: number): string[] {
+  return scopeCoverage(text, result.items).gaps.filter((g) => g.start >= start).map((g) => text.slice(g.start, g.end).replace(/\s+/g, " "))
+    .filter((g) => (g.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).some((w) => !ACTIONS.has(w)));
+}
+
+export function changeCount(diff: ScopeDiff): number {
+  return diff.added.length + diff.changed.length + diff.dropped.length;
+}
+
+// What the freelancer pastes back. It asks; it never says the change is agreed.
+export function changeOrderText(baseline: Baseline, diff: ScopeDiff): string {
+  const out = [`Change request for version ${baseline.version} of the brief`, ""];
+  let n = 0;
+  const section = (title: string, lines: string[]) => {
+    if (lines.length) out.push(title, ...lines.map((l) => `${++n}. ${l}`), "");
+  };
+  const said = (quote: string) => `(you wrote: "${quote.replace(/\s+/g, " ").trim()}")`;
+  section("ADDED", diff.added.map((a) => `${scopeLine(a.item)} ${said(a.item.quote)}`));
+  section("CHANGED", diff.changed.map((c) => `${scopeLine(c.before)} becomes ${scopeLine(c.after)} ${said(c.after.quote)}`));
+  section("DROPPED", diff.dropped.map((d) => `${scopeLine(d.before)} ${said(d.quote)}`));
+  section("STILL OPEN", diff.open.map((o) => `${scopeLine(o.item)}${o.from === "new message" ? ` ${said(o.item.quote)}` : ""}`));
+  out.push(changeCount(diff)
+    ? "These changes aren't part of the agreed scope yet. Please confirm the numbered lines, and I'll tell you if the price or date changes."
+    : "Nothing has changed in the agreed scope. Please settle the open lines above.");
+  return out.join("\n");
+}
+
+// After the client agrees, the changes become the next version.
+export function nextVersion(baseline: Baseline, diff: ScopeDiff, now = new Date()): Baseline {
+  const gone = new Set([...diff.dropped.map((d) => d.before), ...diff.changed.map((c) => c.before)]);
+  return {
+    version: baseline.version + 1,
+    savedAt: now.toISOString(),
+    items: [
+      ...baseline.items.filter((i) => !gone.has(i)),
+      ...diff.dropped.map((d) => ({ ...d.before, polarity: "exclude" as const, qualifier: "excluded" as const, quote: d.quote })),
+      ...diff.changed.map((c) => c.after),
+      ...diff.added.map((a) => a.item),
+    ],
+    open: diff.open.map((o) => o.item),
+  };
+}
