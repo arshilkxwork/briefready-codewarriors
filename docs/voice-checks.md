@@ -34,9 +34,9 @@ Silence returned "Thank you." and, with the Hindi setting, "झाल झाल"
 These clips are synthetic too. Recordings of real people are still untested.
 
 
-## Final usability fix
+## How the client corrects a transcript
 
-The transcript review now offers a text-only copy action with a request to check quantities, currencies, dates and exclusions. Send it privately with the speaker's permission. Paste the client's corrections into the editable transcript before choosing **Use reviewed transcript**. The copy operation does not upload audio or send a message automatically. Remote editing of audio and identity verification are not provided; live speech quality has not been remeasured on this branch.
+The review has a link to the client's own page. They change the words there and copy a reply, and pasting it back replaces the transcript and lists every correction. The text is in the part of the link after `#`, which browsers don't send to a server. The recording isn't in the link. A link holds about 1,100 English or 350 Hindi words; for anything longer, the review offers the plain text to send. Send either one only to the client.
 
 ## The sample recording in the app
 

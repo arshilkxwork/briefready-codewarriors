@@ -1,20 +1,16 @@
 # How to challenge BriefReady
 
-## Captured run on 27 December
+## Latest run
 
-[79 browser checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52010495057) on a production build of the combined changes at 080a9db. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request. The [narrated demo](BriefReady-demo.mp4) is a recording of the Round 2 version on the live site, with live AI responses and its waiting time cut.
+[111 Chrome checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52128684623) on a production build. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request.
 
-The public signing endpoint initially returned HTTP 503. After the production configuration was repaired, sign, check, receipt and check-receipt each returned 200. See [the speech trial](voice-checks.md) for the three synthetic recordings, including the two material errors.
-
-## Final judge-case retest
-
-[Reproducible checks and exact local output](judge-regressions.md). Run the current browser suite rather than treating historical captures as current. The public deployment was unchanged by these branch tests; after merging run the public smoke and verify the linked preview without a sign-in.
+[The speech trial](voice-checks.md) covers three synthetic recordings, including two serious errors. [Earlier judge-case tests](judge-regressions.md) are kept as a record. The [narrated demo](BriefReady-demo.mp4) shows the Round 2 version.
 
 ## Round 3 checks by hand
 
 | Do this | Expect |
 |---|---|
-| Send a private link and enter an incorrect recipient code | No review fields are shown. The correct code opens the signed items |
+| Lock a link with a recipient code and enter a wrong code | No items are shown. The right code opens them |
 | Refresh after comparing a change, save it, then check Share and Print | The comparison survives. Both outputs reflect agreed work |
 | Decline upload by discarding a recording | No speech request leaves the browser |
 | Create a signed link, open it and change one word in its address | “This link was changed” |
@@ -25,7 +21,10 @@ The public signing endpoint initially returned HTTP 503. After the production co
 | Enter ₹49,999 against under ₹50k with missing page count or delivery date | Price fits numerically, but Ask first, not Safe |
 | Enter ₹499 against a USD 500 ceiling | Currency mismatch; no conversion |
 | Save a five-page baseline, compare “We want 2 more pages”, save and paste the same message again | Seven pages, then an open question rather than nine |
-| After permitted transcription, copy the transcript for the client to review, edit it and use it | Clipboard contains the review request; only corrected text is inserted |
+| Transcribe the sample recording, open the client's page, change “Five” to “Six”, copy the reply and paste it into the transcript | “Five” is now “Six” is listed, and only the corrected text goes into the request |
+| Use a transcript, check it, then refresh | The recording, the text and the replay buttons are still there |
+| Paste an approved reply at /receipt, then change one word | It matches, then it doesn't |
+| Add a price and time to a change and copy the message | One message asks the client to agree to the work and its price |
 
 ## Two-minute walkthrough
 

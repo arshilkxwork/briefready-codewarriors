@@ -1,6 +1,5 @@
-Combined code 080a9db. GitHub Actions run 52010495057, job 160811468192.
-PASS lines only, timestamps and non-ASCII characters removed.
-Stand-in text and speech responses. 12 HTTP checks, 79 Chrome checks.
+GitHub Actions run 52128684623, job 161190144464, on commit 473b340.
+PASS lines only, without timestamps. Stand-in text and speech responses. 12 HTTP checks and the rest in Chrome.
 
 PASS  home page: HTTP 200, has "See what they actually agreed to"
 PASS  client review page: HTTP 200, has "BriefReady"
@@ -14,82 +13,114 @@ PASS  voice note that isn't audio: HTTP 400, has ""bad_audio""
 PASS  text is not a string: HTTP 400
 PASS  wrong content type: HTTP 415
 PASS  call from another site: HTTP 403
-PASS  Check locally  temporary exclusion
-PASS  Check locally  optional export and chat
-PASS  Check locally  approval pending
-PASS  Check locally  keep blog
-PASS  Check locally  staff exception
-PASS  Check locally  conditional checkout
-PASS  Check locally  page components
-PASS  Check locally  cost components
-PASS  Check locally  skip mat karna
-PASS  Check locally  don't skip
-PASS  Check locally  request under a heading
-PASS  Check locally  list after without
-PASS  Check locally  request after no
-PASS  Check locally  mat skip karo
-PASS  Check locally  mat avoid karo
-PASS  Check locally  avoid one, keep the next
-PASS  Check locally  skip one, keep the next
-PASS  Check locally  bhi nahi
-PASS  Check locally  keep one, bhi nahi the next
-PASS  Check locally  chat spelling
-PASS  Check locally  an old app isn't promised
-PASS  Check locally  an old price isn't the budget
-PASS  Check locally  my own advice isn't the client's
-PASS  Check locally  fix it means the new app
-PASS  Check locally  a new request after the old one
-PASS  Check locally  our own advice isn't the client's
-PASS  Check locally  the client's answer to advice
-PASS  Check locally  my earlier words are mine
-PASS  Check locally  a dropped earlier wish
-PASS  Check locally  an earlier wish with another thing refused
-PASS  Check locally  an earlier budget with a new wish
-PASS  Check locally  a rupee budget after the old project
-PASS  Check locally  skip nahi
-PASS  Check locally  skip nhi
-PASS  Check locally  skip na
-PASS  Check locally  skip nahi, then skip karo
-PASS  Check locally  skip karo na
-PASS  Check locally  skip nahi chahiye
-PASS  Check locally  bilkul nahi
-PASS  Check locally  add karo after avoid
-PASS  Check locally  mat bhoolna
-PASS  Check locally  brother's opinion
-PASS  Check locally  no wait
-PASS  Check locally  shop hours and a deadline
+PASS  Check locally · temporary exclusion
+PASS  Check locally · optional export and chat
+PASS  Check locally · approval pending
+PASS  Check locally · keep blog
+PASS  Check locally · staff exception
+PASS  Check locally · conditional checkout
+PASS  Check locally · page components
+PASS  Check locally · cost components
+PASS  Check locally · skip mat karna
+PASS  Check locally · don't skip
+PASS  Check locally · request under a heading
+PASS  Check locally · list after without
+PASS  Check locally · request after no
+PASS  Check locally · mat skip karo
+PASS  Check locally · mat avoid karo
+PASS  Check locally · avoid one, keep the next
+PASS  Check locally · skip one, keep the next
+PASS  Check locally · bhi nahi
+PASS  Check locally · keep one, bhi nahi the next
+PASS  Check locally · chat spelling
+PASS  Check locally · an old app isn't promised
+PASS  Check locally · an old price isn't the budget
+PASS  Check locally · my own advice isn't the client's
+PASS  Check locally · fix it means the new app
+PASS  Check locally · a new request after the old one
+PASS  Check locally · our own advice isn't the client's
+PASS  Check locally · the client's answer to advice
+PASS  Check locally · my earlier words are mine
+PASS  Check locally · a dropped earlier wish
+PASS  Check locally · an earlier wish with another thing refused
+PASS  Check locally · an earlier budget with a new wish
+PASS  Check locally · a rupee budget after the old project
+PASS  Check locally · skip nahi
+PASS  Check locally · skip nhi
+PASS  Check locally · skip na
+PASS  Check locally · skip nahi, then skip karo
+PASS  Check locally · skip karo na
+PASS  Check locally · skip nahi chahiye
+PASS  Check locally · bilkul nahi
+PASS  Check locally · add karo after avoid
+PASS  Check locally · mat bhoolna
+PASS  Check locally · brother's opinion
+PASS  Check locally · no wait
+PASS  Check locally · shop hours and a deadline
 PASS  Masking preview hides the whole address and keeps the login
 PASS  Reload keeps the draft, and Clear removes it for good
 PASS  Empty message
 PASS  Message over the limit
 PASS  Not a request, and HTML in the message
-PASS  Quote Check  strict limit, invalid price, client decision and export
-PASS  Check with AI  a model that confirms everything is corrected
-PASS  Check with AI  skip nahi keeps the login, skip karo doesn't keep dark mode
-PASS  Check with AI  fix it isn't a requirement
-PASS  Check with AI  a refused feature is never confirmed as wanted
+PASS  Quote Check · strict limit, invalid price, client decision and export
+PASS  Check with AI · a model that confirms everything is corrected
+PASS  Check with AI · skip nahi keeps the login, skip karo doesn't keep dark mode
+PASS  Check with AI · fix it isn't a requirement
+PASS  Same message twice · the AI answer stays and nothing is sent again
+PASS  Same reply twice · it is added once
+PASS  Check with AI · a refused feature is never confirmed as wanted
 PASS  Client approves only the WhatsApp button, and only that is confirmed
 PASS  Download brief
-PASS  Signed approval  link, chips, expiry and a dated receipt
-PASS  Signed approval  an edited reply isn't added
-PASS  Signed approval  the real reply is added and its receipt matches
-PASS  Signed link  an edited copy won't open, an unsigned one is marked
-PASS  Signed link  expired, and the server can't be reached
-PASS  Private review  a forwarded link needs the separate code and returns a matching receipt
-PASS  Signing not available  the link still works and says it's unsigned
-PASS  Scope changes  version 1, a later message, and the change order
-PASS  Scope changes  AI that confirms everything still leaves a maybe open
-PASS  Scope changes  no network falls back to local rules and says so
+PASS  Signed approval · link, chips, expiry and a dated receipt
+PASS  Signed approval · an edited reply isn't added
+PASS  Signed approval · an extra receipt code isn't accepted
+PASS  Signed approval · the real reply is added, text above it is shown and left out
+PASS  Signed approval · the record stays with the brief and can be checked on its own page
+PASS  Signed approval · a corrected answer replaces the first, on either of two links
+PASS  Signed link · an edited copy won't open, an unsigned one is marked
+PASS  Signed link · expired, and the server can't be reached
+PASS  Client review · a refresh keeps the answers, the note and the receipt
+PASS  Private review · a forwarded link needs the separate code and returns a matching receipt
+PASS  Signing not available · the link still works and says it's unsigned
+PASS  First screen · the main button is on screen on laptops and phones
+PASS  Scope changes · version 1, a later message, and the change order
+PASS  Scope changes · AI that confirms everything still leaves a maybe open
+PASS  Scope changes · an extra price is checked, sent with the change order and kept
+PASS  Scope changes · local rules can take over from a slow AI
+PASS  Scope changes · a slow AI gives way to local rules, then gets a longer try
+PASS  Scope changes · no network falls back to local rules and says so
 PASS  Agreed changes survive refresh, update the share lines and print the same brief
-PASS  Voice note  transcript goes in the box, can be edited, then checked
-PASS  Voice note  cancel keeps the recording local, corrections reach the draft
-PASS  Voice note  wrong, empty and oversized files, and no network
+PASS  Scope changes · relative total, replay and explicit exception
+PASS  Voice note · transcript goes in the box, can be edited, then checked
+PASS  Voice note · a later note is compared, and each change plays its own moment
+PASS  Voice note · cancel keeps the recording local, corrections reach the draft
+PASS  Voice note · the client corrects the transcript on their own page
+PASS  Voice note · a cut transcript link opens nothing
+PASS  Voice note · a refresh keeps the recording, the transcript and its replay buttons
+PASS  Voice note · a later note survives a refresh and an edited request, but not a new project
+PASS  Voice note · a recording too big to keep says so
+PASS  Voice note · the sample recording plays and is transcribed without a file
+PASS  Voice note · silence isn't turned into words
+PASS  Voice note · wrong, empty and oversized files, and no network
+PASS  A request the rules missed is named beside the verdict
 PASS  Step pills open and reach each step
+PASS  A refresh keeps the typed request, the price and an unsent reply, and Clear removes them
+PASS  Turning a phone sideways keeps the open step and what was typed in it
+PASS  Results open short, with one next action and work in progress left open
 PASS  What the checks blocked is shown at the top
-PASS  Quote verdict  blocked, ask first, safe
+PASS  The banner never boasts about something the client asked for
+PASS  The banner agrees with the verdict when something is unclear
+PASS  A Hindi request keeps the website, gallery, budget and “no login”
+PASS  Create signed link is visible before a line is ticked
+PASS  Share · ticks and the link survive a refresh, and a new project starts clean
+PASS  Quote verdict · missing details prevent a Safe verdict
+PASS  Quote verdict · explicit USD rejects a rupee quote
+PASS  Quote verdict · a plain budget gets a price check that asks and never blocks
+PASS  Quote verdict · blocked, ask first, safe
 PASS  Markdown copy and the print sheet
 PASS  A reply to an example says it used local rules and offers AI
 PASS  Broken review link
-PASS  No network  Check with AI falls back to a local draft
-PASS  Phone screen  nothing is cut off sideways
+PASS  No network · Check with AI falls back to a local draft
+PASS  Slow AI · a local draft appears, and trying again waits longer
+PASS  Phone screen · nothing is cut off sideways
 PASS  No errors in the browser console
