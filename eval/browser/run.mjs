@@ -11,6 +11,9 @@ if (only && !["wording", "approvals", "screens"].includes(only)) throw new Error
 let group = "wording";
 const browser = await chromium.launch({ channel: "chrome" });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+// Zod and others catch the error when something is blocked, so only this event shows it.
+await context.addInitScript(() => document.addEventListener("securitypolicyviolation", (e) =>
+  console.error(`the security policy blocked ${e.blockedURI} (${e.violatedDirective})`)));
 const page = await context.newPage();
 page.setDefaultTimeout(10_000);
 const problems = [];
@@ -166,7 +169,7 @@ await check("Quote Check · strict limit, invalid price, client decision and exp
   await shot("demo-02-results");
   const price = page.locator("#quote-price");
   const status = page.locator(".quote-check [role=status]");
-  await button("Try the boundary").click();
+  await button("Try exactly ₹50,000").click();
   await price.evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
   const rejected = same(await status.innerText(), "₹50,000 breaks this limit. The boundary itself is excluded.");
   await shot("demo-03-boundary");
@@ -473,6 +476,19 @@ await check("Signing not available · the link still works and says it's unsigne
 // ------------------------------------------------ scope changes
 
 group = "screens";
+await check("First screen · the main button is on screen on laptops and phones", async () => {
+  const seen = [];
+  for (const [width, height] of [[1366, 650], [1280, 720], [412, 730], [390, 664]]) {
+    const p = await browser.newPage({ viewport: { width, height } });
+    watch(p);
+    await p.goto(base);
+    const box = await button("Check with AI", p).boundingBox();
+    seen.push(`${width}x${height}: ${Math.round(box.y + box.height)}`);
+    await p.close();
+    if (box.y + box.height > height) throw new Error(seen.join(", "));
+  }
+  return seen.join(", ");
+});
 const changes = async () => (await page.locator(".change-group li strong").allInnerTexts()).join("; ");
 await check("Scope changes · version 1, a later message, and the change order", async () => {
   await locally(`${N}5 pages with login. Budget under 50k. Maybe a chat button later.`);
@@ -851,7 +867,7 @@ await check("Quote verdict · explicit USD rejects a rupee quote", async () => {
 await check("Quote verdict · a plain budget gets a price check that asks and never blocks", async () => {
   await locally(`${N}Budget 40k + GST.`);
   same((await page.locator("label[for=quote-price]").innerText()).trim(), "Your price before GST · Client budget 40k + GST");
-  await button("Try the client’s figure").click();
+  await button("Try 40,000").click();
   same(await page.locator("#quote-price").inputValue(), "40000");
   await page.locator("#quote-price").fill("45000");
   await shot("quote-plain-budget");
