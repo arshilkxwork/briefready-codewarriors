@@ -41,5 +41,22 @@
       "Confirmed | feature | testimonials | include | none"
     ],
     "reason": "Adjacent explicit page correction now proposes the final number and verifies the earlier quote; the previous count is not confirmed."
+  },
+  {
+    "text": "Need a website. I had asked for a blog but now I want a gallery instead of the blog.",
+    "now": [
+      "Confirmed | deliverable | website | include | none",
+      "Confirmed | feature | gallery | include | none"
+    ],
+    "reason": "The client plainly swaps the blog for a gallery. The gallery stands and keeps the blog as its history."
+  },
+  {
+    "text": "We need an app built by March with login.",
+    "now": [
+      "Confirmed | deliverable | app | include | none",
+      "Confirmed | deadline | March | include | none",
+      "Confirmed | feature | login | include | none"
+    ],
+    "reason": "\"By March\" is a due date that local checks used to miss."
   }
 ]

@@ -2,6 +2,7 @@
 // already has, follower counts, course fees, the date of a call.
 
 import type { Field } from "./contracts";
+import { OCCASION } from "./triggers";
 
 type Aside = { text: string; reason: string };
 
@@ -45,6 +46,14 @@ const END_USER_RE = /\b(?:customers?|users?|guests?|patients?|students?|buyers?|
 export function isPaymentSchedule(pre: string, value: string, post: string): boolean {
   if (!/^payments?$/i.test(value.trim()) || PAY_FEATURE_RE.test(post) || END_USER_RE.test(pre + post)) return false;
   return PAY_PART_RE.test(pre) || PAY_WHEN_RE.test(post);
+}
+
+// "A website for our Diwali sale" says what the site is for. "Before the Diwali sale" is a due date.
+const OCCASION_RE = new RegExp(`^${OCCASION}$`, "i");
+const OCCASION_FOR_RE = /^(?:['’]s)?\s+(?:sales?|offers?|discounts?|collections?|festivals?|season|gifts?|gifting|hampers?|campaigns?|specials?|themes?|themed|part(?:y|ies)|events?|greetings?|wishes|cards?|posters?|banners?|flyers?|invit\w+|celebrations?|decorations?|sweets|website|site|app|landing\s+page|page|menu|posts?|logo)\b/i;
+export function namesOccasion(pre: string, value: string, post: string): boolean {
+  return OCCASION_RE.test(value.trim()) && OCCASION_FOR_RE.test(post)
+    && !/\b(?:by|before|until|till|in\s+time\s+for|ready\s+for)\s+(?:(?:the|our|my|this)\s+)?$/i.test(pre);
 }
 
 // "My boss will decide the budget next week" dates the decision, not the work.

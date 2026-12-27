@@ -5,11 +5,12 @@ import { currencyIn } from "./currency";
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
 import { limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit } from "./precision";
-import { describesSomethingElse, isPaymentSchedule } from "./aside";
+import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./aside";
 import { isServiceTerm, mislabelledService } from "./costly";
 import { listRuling } from "./lists";
 import { ownAdvice, pastProject, revisedLater } from "./past";
 import { clientWording } from "./sameWords";
+import { swapsIn } from "./swaps";
 import { hinglish, soundsAlike } from "./hindi";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
@@ -380,6 +381,9 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     const namedEnd = quote.toLowerCase().includes(value.toLowerCase()) ? range.start + named + value.length : range.end;
     if (p.field === "feature" && isPaymentSchedule(original.slice(range.start - clause.pre.length, range.start + named), value, original.slice(namedEnd, range.end) + clause.post)) {
       return drop(`${q(quote)} says when the client pays, not what to build.`, true);
+    }
+    if (p.field === "deadline" && namesOccasion(original.slice(range.start - clause.pre.length, range.start + named), original.slice(range.start + named, namedEnd), original.slice(namedEnd, range.end) + clause.post)) {
+      return drop(`${q(quote)} names an occasion, not when the work is due.`, true);
     }
 
     const speaker: Speaker = thread.isThread ? speakerRole(thread, msg?.name, clientName) : "client";
@@ -878,6 +882,11 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     item.reason = `Unclear: the client changed this afterwards (${q(order)})`;
   }
 
+  items = applySwaps(items, working, original, (at) => {
+    const m = thread.isThread ? messageAt(thread, at) : null;
+    return !m || m.name === clientName;
+  });
+
   // No clear deliverable: nothing may be Confirmed. A page count also counts
   // as a deliverable ("3 pages chahiye" is a request for a site with pages).
   const hasDeliverable = items.some(
@@ -900,6 +909,54 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
   const final = items.sort((a, b) => a.order - b.order).map((w) => w.item);
   for (const it of final) assertNotRaised(it);
   return { items: final, dropped, requestType };
+}
+
+// "Swap the login for Google sign-in": the new item stands and keeps the old one as
+// its history. Without a clear replacement the old item becomes a question.
+function applySwaps(items: Working[], working: Working[], text: string, byClient: (at: number) => boolean): Working[] {
+  const things = (w: Working) => (w.item.field === "feature" || w.item.field === "platform") && w.item.polarity === "include";
+  const gone = new Set<Working>();
+  for (const swap of swapsIn(text)) {
+    // The AI can quote the whole sentence for both, so the old item is never its own replacement.
+    const near = items.filter((w) => things(w) && w.item.sourceStart < swap.into.end && w.item.sourceEnd > swap.into.start);
+    const into = near.find((w) => isNamed(w.item, swap.into.text)) ?? near.find((w) => !swap.out.some((o) => isNamed(w.item, o.text)));
+    if (into?.item.status !== "Confirmed" && !byClient(swap.start)) continue;
+    const again = (name: string) => working.some((w) => things(w) && w.item.sourceStart >= swap.end && isNamed(w.item, name));
+    const names = swap.out.filter((o) => !(into && isNamed(into.item, o.text)) && !again(o.text));
+    const old = items.filter((w) => w !== into && ["feature", "platform"].includes(w.item.field) && w.item.sourceStart < swap.end
+      && names.some((o) => isNamed(w.item, o.text)));
+    const ask = (w: Working, reason: string) => {
+      if (w.item.status !== "Confirmed") return;
+      w.item.status = "Unclear";
+      w.item.rulesApplied.push("swap");
+      w.item.reason = `Unclear: ${reason}`;
+    };
+    if (swap.says === "refused") {
+      if (into) ask(into, `the client says not to make this change (${q(swap.text)})`);
+      continue;
+    }
+    // "Change login to blue" says how login should look.
+    if (!into && /^(?:chang|switch(?:ing)?$)/.test(swap.verb)) continue;
+    const detail = /^(?:chang|switch(?:ing)?$)/.test(swap.verb) && into?.item.field !== "platform";
+    if (!into || into.item.status !== "Confirmed" || swap.says === "unsure" || detail) {
+      for (const w of old) {
+        if (w.item.polarity === "exclude") { w.item.polarity = "include"; w.item.qualifier = "none"; }
+        ask(w, `${q(swap.text)} may replace this`);
+      }
+      if (into && names.length) ask(into, `${q(swap.text)} may not be decided yet`);
+      continue;
+    }
+    if (!names.length) continue;
+    for (const w of old) gone.add(w);
+    for (const o of names) into.item.history.push({ value: o.text, quote: o.text, sourceStart: o.start, sourceEnd: o.end, reason: "superseded" });
+    into.item.rulesApplied.push("correction-verified");
+    into.item.reason = `Confirmed: takes the place of ${names.map((o) => q(o.text)).join(" and ")} (${q(swap.text)})`;
+  }
+  return items.filter((w) => !gone.has(w));
+}
+function isNamed(item: ReviewItem, name: string): boolean {
+  const [value, said] = [item.value, name].map((v) => normalizeValue(item.field, v).replace(/\blog[ -]in\b/g, "login"));
+  return said === value || said.endsWith(` ${value}`);
 }
 
 function droppedLater(text: string, from: number, value: string): string | null {
