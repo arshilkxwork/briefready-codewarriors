@@ -6,6 +6,7 @@ import { withoutReceipt } from "./approval";
 import { normalizeValue } from "./checker";
 import type { AnalyzeResponse, Field, ReviewItem } from "./contracts";
 import { scopeCoverage } from "./coverage";
+import { swapsIn } from "./swaps";
 import { FIELD_LABELS, formatValue } from "./templates";
 import { defaultClient, parseThread } from "./threads";
 
@@ -97,6 +98,7 @@ export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: 
   if (/\b(?:deadline|delivery date)\b[^.!?\n]{0,50}\b(?:moved|move|push|pushed|extend|extended)\b[^.!?\n]{0,45}\b(?:days?|weeks?|months?)\b/i.test(message)) {
     diff.open.push({item:{field:"deadline",value:"new delivery date",quote:message.slice(0,200),qualifier:"none",polarity:"include"},why:"Confirm the new calendar date; the message only gives a relative change.",from:"new message"});
   }
+  const swaps = swapsIn(text).filter((s) => s.start >= start && s.says !== "refused");
   for (const found of result.items) {
     const item = pick(found);
     // One word proves little, so show the client's whole sentence.
@@ -113,6 +115,11 @@ export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: 
       continue;
     }
     if (item.field === "pages" && relativePart) continue;
+    // "Swap the website for an app" changes the whole project, so it is always a question.
+    if (item.field === "deliverable" && found.status === "Confirmed" && swaps.some((s) => found.sourceStart < s.end && found.sourceEnd > s.start)) {
+      diff.open.push({ item, why: "it may replace the project in the saved version", from: "new message" });
+      continue;
+    }
     if (item.field === "deadline" && diff.open.some(o => o.item.field === "deadline" && o.item.value === "new delivery date")) continue;
     const match = baseline.items.find((b) => comparable(b.field, item.field) && key(b) === key(item));
     if (found.status === "Unclear") {
@@ -149,6 +156,18 @@ export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: 
       else diff.added.push({ item, near: null });
       continue;
     }
+    // "Swap the login for Google sign-in": the checker kept login as this item's history.
+    const given = found.history.filter((h) => h.reason === "superseded" && h.sourceStart >= start && THINGS.includes(item.field) && item.field !== "deliverable");
+    const wanted = baseline.items.filter((b) => b !== match && b.polarity === "include" && b.field !== "deliverable" && comparable(b.field, item.field));
+    const old = wanted.filter((b) => given.some((h) => normalizeValue(b.field, h.value) === key(b)) && !diff.dropped.some((d) => d.before === b));
+    if (!old.length) for (const b of wanted.filter((w) => given.some((h) => near(w.value, h.value)))) {
+      diff.open.push({ item: { ...b, quote: item.quote }, why: `“${item.quote}” may replace this`, from: "new message" });
+    }
+    if (old.length) {
+      const [first, ...rest] = match ? [null, ...old] : old;
+      for (const before of rest) if (before) diff.dropped.push({ before, quote: item.quote });
+      if (first) { diff.changed.push({ before: first, after: item }); continue; }
+    }
     if (match?.polarity === "exclude") diff.changed.push({ before: match, after: item });
     else if (match) diff.same.push(item);
     else if (item.field === "deliverable" && /\binstead\b/i.test(sentence(text, found, start))) {
@@ -173,7 +192,7 @@ function sentence(text: string, item: ReviewItem, start: number): string {
 }
 
 // Words that only say what to do with an item, so on their own they can't hide a request.
-const ACTIONS = new Set("add added also and actually but change drop include instead it just keep make need now ok okay please remove skip so the then to too want we with karo kar do hata hatao aur bhi abhi ab".split(" "));
+const ACTIONS = new Set("add added also and actually but change swap replace switch from of jagah ki ke drop include instead it just keep make need now ok okay please remove skip so the then to too want we with karo kar do hata hatao aur bhi abhi ab".split(" "));
 
 // Words in the new message that no item covers, so a missed request can be spotted.
 export function unmatched(result: AnalyzeResponse, text: string, start: number): string[] {

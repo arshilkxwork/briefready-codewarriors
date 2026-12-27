@@ -460,6 +460,8 @@ export function hasDigit(text: string): boolean {
   return /\d/.test(text);
 }
 
+// Days a client names instead of giving a date.
+export const OCCASION = String.raw`(?:Diwali|Deepavali|Holi|Christmas|New\s+Year(?:['’]?s)?(?:\s+(?:Day|Eve))?|Republic\s+Day|Independence\s+Day|Gandhi\s+Jayanti|(?:Makar\s+)?Sankranti|Pongal|Lohri|Baisakhi|Eid|Raksha\s+Bandhan|Rakhi|Janmashtami|Ganesh\s+Chaturthi|Navratri|Durga\s+Puja|Dussehra|Dhanteras|Onam|Easter|Valentine['’]?s\s+Day|(?:Women|Mother|Father|Teacher|Children)['’]?s\s+Day)`;
 // Date-like words that make a deadline concrete even without digits.
-export const CONCRETE_DATE_RE =
-  /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|today|next\s+week|next\s+month|end\s+of\s+(?:the\s+)?(?:week|month)|kal|parso|diwali|holi|christmas|new\s+year)\b/i;
+export const CONCRETE_DATE_RE = new RegExp(String.raw`\b${OCCASION}\b|` +
+  /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|today|next\s+week|next\s+month|end\s+of\s+(?:the\s+|this\s+)?(?:week|month|year)|kal|parso)\b/.source, "i");
