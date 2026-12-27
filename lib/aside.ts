@@ -8,7 +8,8 @@ type Aside = { text: string; reason: string };
 
 const OTHER_COUNT_RE = /^\s*\+?\s*(?:se\s+(?:zyada|jyada)\s+)?(followers|subscribers|students|customers|clients|users|members|products?|items?|orders?|people|photos?|images?|videos?|reels|visitors|downloads)\b/i;
 const OWN_PRICE_RE = /\b(?:fees?|membership|renewal|delivery|shipping|(?:we|hum)\s+sell|start(?:s|ing)?\s+(?:at|from)|orders?\s+(?:under|above|over|below)|(?:course|class|product)s?\s+(?:costs?|price)|products?\s+ki\s+price)\b/i;
-const OTHER_DATE_RE = /\baaj\s*kal\b|\b(?:call|closed|open)\b|\b(?:bhej\s*(?:dung[ai]|denge)|(?:i|we)(?:['’]?ll|\s+(?:will|can))\s+(?:send|share|visit|provide))\b/i;
+// "I am free on 5 March" and "we can meet on 5 March" are about a talk.
+const OTHER_DATE_RE = /\baaj\s*kal\b|\b(?:i|we)(?:['’]?(?:m|re|ll\s+be)|\s+(?:am|are|will\s+be))\s+(?:only\s+|also\s+|not\s+)?(?:free|available|busy|away|travell?ing|out\s+of\s+(?:town|station|office)|on\s+(?:leave|holiday|vacation))\b|\b(?:meet|talk|speak)\s+(?:(?:me|us|you|up|again|in\s+person)\s+)?(?:on|at|by|before|after)\b|\b(?:call|closed|open)\b|\b(?:bhej\s*(?:dung[ai]|denge)|(?:i|we)(?:['’]?ll|\s+(?:will|can))\s+(?:send|share|visit|provide))\b/i;
 // Words that describe the job, not a price or a call: "call booking", "open 24/7",
 // "delivery tracking", "a website for my gym membership".
 const JOB_CALL_RE = /\b(?:call\s+(?:booking|button|cent(?:er|re)|tracking|scheduling|recording|log|feature|option|management|reminder)s?|(?:click|tap)[\s-]+to[\s-]+call|open\s+(?:24|source\b))/gi;
@@ -66,12 +67,14 @@ const OTHER_SPAN_RE = /^\s*(?:ago|long|old|trial|a\s+week|free|(?:of\s+)?support
 const NOT_DUE_RE = /^\s*ke\s+baad\b/i;
 
 const OWNED_BEFORE_RE = /\b(?:(?:i|we)\s+(?:already\s+)?(?:have|own)\s+(?:an?\s+|our\s+(?:own\s+)?)?|(?:mere|hamare|humare)\s+pa+s\s+(?:(?:ek|already)\s+)*)$/i;
-const OWNED_AFTER_RE = /^\s+(?:(?:is|are)\s+(?:already\s+)?(?:ready|live|done)|we\s+(?:already\s+)?have|already\s+(?:hai|bana|bani)|toh?\s+(?:already\s+)?hai|hai\s+(?:mere|hamare|humare)\s+pa+s|(?:ban|bana)\s+(?:chuk[ai]|gay[ai]|hua|hui)|ready\s+hai|done)\b/i;
+const OWNED_AFTER_RE = /^\s+(?:(?:is|are)\s+(?:already\s+)?(?:ready|live|done)|we\s+(?:already\s+)?have|already(?:\s+(?:hai|bana|bani)|\s*$)|toh?\s+(?:already\s+)?hai|hai\s+(?:mere|hamare|humare)\s+pa+s|(?:ban|bana)\s+(?:chuk[ai]|gay[ai]|hua|hui)|ready\s+hai|done)\b/i;
 // "Logo ready." says it exists. "Need the logo ready by Friday" is a request.
 const READY_RE = /^\s+(?:is\s+)?(?:already\s+)?ready\s*$/i;
 // "Swiggy handles our orders": another service does this today.
 const DONE_ELSEWHERE_RE = /\b(?:Swiggy|Zomato|Dunzo|Blinkit|Zepto|Amazon|Flipkart|Meesho|Practo|BookMyShow|Dineout|EazyDiner|Instagram|WhatsApp)\s+(?:already\s+)?(?:handles?|takes?|manages?|does)\s+(?:all\s+)?(?:our|my|the)\s+(?:online\s+)?$/i;
 const YOURS_RE = /\b(?:your|aapk[ia]|tumhar[ia])\s+$/i;
+// "The gym across the road has a member app": theirs, not the one to build.
+const THEIRS_RE = /(?:^|[.!?\n]\s*)(?:(?:the|a|an|another|one|my|our)\s+(?!(?:plan|project|work|job|brief|scope|idea|requirement|package|site|website|app)\b)(?:[\w'’-]+\s+){1,6}?|(?:they|he|she|competitors?|others?|(?:most|many|some|all|other)\s+(?:[\w'’-]+\s+){1,3}?)\s*)(?:already\s+)?(?:has|have|had|uses?|runs?|launched|built|made|got)\s+(?:an?|their\s+own|its\s+own|his\s+own|her\s+own)\s+(?:[\w-]+\s+){0,2}$/i;
 const EVERYONE_RE = /\b(?:everyone|everybody|every\s+(?:business|shop|company|brand))\s+(?:needs|has|is\s+making|wants)\b/i;
 
 export function describesSomethingElse(
@@ -110,7 +113,8 @@ export function describesSomethingElse(
   if (field === "deliverable" && otherDeliverable && !/\b(?:redesign|redo|revamp|update|upgrade|improve|fix|change)\b/i.test(context)) {
     return hit(OWNED_BEFORE_RE.exec(pre) ?? OWNED_AFTER_RE.exec(post), "says it already exists")
       ?? (/\b(?:need|want)\b/i.test(pre) ? null : hit(YOURS_RE.exec(pre), "is yours, not the client's request"))
-      ?? hit(EVERYONE_RE.exec(context), "describes other people");
+      ?? hit(EVERYONE_RE.exec(context), "describes other people")
+      ?? (ASKS_RE.test(pre) ? null : hit(THEIRS_RE.exec(pre), "belongs to someone else"));
   }
   return null;
 }

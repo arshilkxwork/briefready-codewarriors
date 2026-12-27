@@ -126,3 +126,24 @@ describe("the message to send, and the next version", () => {
     expect(diff("Please also add a gallery. Drop the login. Make it 7 pages now.", v2)).toMatchObject({ added: [], changed: [], dropped: [] });
   });
 });
+
+describe("more ways to replace or narrow agreed work", () => {
+  const saved = saveVersion(localAnalysis("Need a website with login, checkout and a gallery. 5 pages.").items)!;
+  const said = (message: string) => {
+    const later = laterMessage(saved, message);
+    const d = compareScope(saved, localAnalysis(later.text), later.text, later.start);
+    return [...d.changed.map((c) => `${c.before.value} > ${c.after.value}`), ...d.added.map((a) => `+ ${a.item.value}`), ...d.dropped.map((x) => `- ${x.before.value}`), ...d.open.map((o) => `? ${o.item.value.toLowerCase()}`)];
+  };
+  it.each([
+    ["Use a contact form in place of checkout.", ["checkout > contact form"]], ["In place of checkout, use a contact form.", ["checkout > contact form"]],
+    ["Rather than checkout, add a contact form.", ["checkout > contact form"]], ["A blog in lieu of the gallery please.", ["gallery > blog"]],
+    ["Make the page count 8 instead.", ["5 > 8"]], ["Page count should now be 8.", ["5 > 8"]], ["Change the number of pages to 7.", ["5 > 7"]], ["The page count stays 5.", []],
+    ["Keep login only for staff.", ["? login"]], ["Restrict login to staff.", ["? login"]], ["Only staff should have login.", ["? login"]], ["Login sirf staff ke liye rakho.", ["? login"]],
+    ["Keep the login.", []], ["Just keep login and gallery.", []], ["Only add a blog.", ["+ blog"]], ["Maybe a blog in place of the gallery.", ["? blog", "? gallery"]],
+  ])("%s", (message, expected) => {
+    expect(said(message)).toEqual(expected);
+  });
+  it("doesn't drop the gallery when the client refuses to swap it", () => {
+    for (const words of ["instead of", "in place of", "rather than"]) expect(said(`Don't use a blog ${words} the gallery.`)).toEqual(["+ blog", "? gallery"]);
+  });
+});

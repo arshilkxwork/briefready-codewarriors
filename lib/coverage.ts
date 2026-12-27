@@ -1,6 +1,6 @@
 import type { ReviewItem } from "./contracts";
 import { hasHindi, hinglish, readHindi } from "./hindi";
-import { parseThread } from "./threads";
+import { parseThread, withoutNotices } from "./threads";
 
 // A long quote can contain several unrelated requirements. Count only
 // source words also represented in the value, plus verified qualifiers.
@@ -11,7 +11,8 @@ const limit = /^(?:under|over|max|maximum|min|minimum|within|at|least|most|below
 type Coverage = { matched: number; total: number; gaps: { start: number; end: number }[] };
 
 // The AI may name "वेब साइट" website, so Hindi script is compared in its Hinglish reading.
-export function scopeCoverage(source: string, found: ReviewItem[]): Coverage {
+export function scopeCoverage(text: string, found: ReviewItem[]): Coverage {
+  const source = withoutNotices(text);
   if (!hasHindi(source)) return cover(source, found);
   const read = readHindi(source);
   const move = <T extends { value: string; quote: string; sourceStart: number; sourceEnd: number }>(x: T): T => {
@@ -47,7 +48,7 @@ function cover(text: string, items: ReviewItem[], skip: (start: number, end: num
       const inside = item.sourceStart <= start && end <= item.sourceEnd;
       if (inside && item.rulesApplied.includes("relative-page-total") && item.field==="pages") return true;
       if (item.field === "budget" && /^(budget|बजट|inr|rs|rupees)$/.test(token) &&
-          (inside || (end <= item.sourceStart && /^\s*[:=₹$]?\s*(?:(?:under|below|max|maximum|over|at most|around|up to|inr|rs)\s*){0,2}₹?\s*$/i.test(before)))) return true;
+          (inside || (end <= item.sourceStart && before.length < 60 && /^\s*[:=₹$]?\s*(?:(?:under|below|max|maximum|over|at most|around|up to|inr|rs)\s*){0,2}₹?\s*$/i.test(before)))) return true;
       if (inside && item.polarity === "exclude" && item.status === "Confirmed"
         && /^(?:no|not|don|t|dont|without|skip|bina|nahi|nhi|mat|want|चाहिए)$/.test(token)) return true;
       if (item.field === "pages" && inside && /^(?:पेज|one|two|three|four|five|six|seven|eight|nine|ten|twelve)$/.test(token)

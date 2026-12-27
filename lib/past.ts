@@ -92,7 +92,7 @@ const REPLACED_RE = /\binstead\b(?!\s+of\b)|\b(?:but|lekin)\s+(?:now|ab)\b(?![^.
 // For a number, "but now" only counts when a new number follows: "50k but now 70k".
 const NEW_NUMBER_RE = /\binstead\b(?!\s+of\b)|\b(?:but|lekin)\s+(?:now|ab)\b[^.?!\n\d]{0,20}\d/i;
 const NEW_AMOUNT_RE = /\b(?:but|now|actually|make\s+it|lekin|ab)\s+(?:(?:now|it|is|it['’]s|budget|only|to|make)\s+)*(?:(?:₹|rs\.?|inr)\s*\d[\d,.]*|\d[\d,.]*\s*(?:k|lakhs?|hazaar|thousand)\b|\d[\d,]*(?=\s*(?:[.,;!?\n]|$)))/i;
-const DROP_WORDS = String.raw`(?<!(?:don['’]?t|not|never)\s+)\b(?:skip|drop|leave|cancel|remove|forget|scrap|ignore|instead\s+of|(?:don['’]?t|do\s+not|no\s+longer)\s+(?:need|want))\s+(?:the\s+|a\s+)?`;
+const DROP_WORDS = String.raw`(?<!(?:don['’]?t|not|never)\s+)\b(?:skip|drop|leave|cancel|remove|forget|scrap|ignore|instead\s+of|in\s+(?:place|lieu)\s+of|rather\s+than|(?:don['’]?t|do\s+not|no\s+longer)\s+(?:need|want))\s+(?:the\s+|a\s+)?`;
 const DROPPED_BEFORE_RE = new RegExp(`${DROP_WORDS}$`, "i");
 
 // "Forget the blog", "no blog", but not "no blog comments".
@@ -104,7 +104,7 @@ function droppedByName(item: string, rest: string): RegExpExecArray | null {
   return refused.exec(rest) ?? unneeded.exec(rest);
 }
 // An adjacent replacement of the page count, not "make that 9 products".
-const NEW_PAGES_RE = /^\s*(?:pages?)?\s*[,.;-]?\s*((?:(?:actually|please|now|but)\s+)*make\s+(?:it|that)\s+(\d+)\s*(?:pages?\b)?)(?=\s*(?:[.,;!?\n]|$))/i;
+const NEW_PAGES_RE = /^\s*(?:pages?\s*)?(?:[,.;-]\s*)?((?:(?:actually|please|now|but)\s+)*make\s+(?:it|that)\s+(\d+)(?:\s*pages?\b)?)(?=\s*(?:[.,;!?\n]|$))/i;
 export function pageCorrectionAfter(rest: string) {
   const hit = NEW_PAGES_RE.exec(rest);
   if (!hit) return null;

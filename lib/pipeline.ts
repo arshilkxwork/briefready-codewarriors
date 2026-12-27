@@ -9,7 +9,7 @@ import { escapeRegExp, mask, toOriginalRange, unmaskString, type Masked } from "
 import { missingFields } from "./missing";
 import type { Proposal } from "./schema";
 import { buildQuestions } from "./templates";
-import { BUILDER_NAMES, defaultClient, parseThread, type ParsedThread } from "./threads";
+import { BUILDER_NAMES, defaultClient, parseThread, withoutNotices, type ParsedThread } from "./threads";
 
 export type Prepared = {
   original: string;
@@ -18,8 +18,10 @@ export type Prepared = {
   clientName: string | null;
 };
 
-export function prepare(original: string, requestedClient?: string | null): Prepared {
-  const thread = parseThread(original);
+export function prepare(text: string, requestedClient?: string | null): Prepared {
+  // The chat is split first: a notice still stands between a question and a later "ok".
+  const original = withoutNotices(text), thread = parseThread(text);
+  if (original !== text) for (const m of thread.messages) m.text = original.slice(m.start, m.end);
   const clientName = thread.isThread
     ? requestedClient && thread.speakers.includes(requestedClient)
       ? requestedClient

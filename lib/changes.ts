@@ -6,6 +6,7 @@ import { withoutReceipt } from "./approval";
 import { normalizeValue, replacementIn } from "./checker";
 import type { AnalyzeResponse, Field, ReviewItem } from "./contracts";
 import { scopeCoverage } from "./coverage";
+import { hinglish } from "./hindi";
 import { swapsIn } from "./swaps";
 import { FIELD_LABELS, formatValue } from "./templates";
 import { defaultClient, parseThread } from "./threads";
@@ -61,6 +62,8 @@ const near = (a: string, b: string) => { const other = words(b); return [...word
 const key = (i: ScopeItem) => normalizeValue(i.field, i.value);
 const LIMITS = ["below", "at_most", "above", "at_least", "approximate"];
 const exact = (i: ScopeItem) => key(i) + (LIMITS.includes(i.qualifier) ? i.qualifier : "");
+// "Keep login only for staff" keeps the login and still changes the work.
+const NARROWED_RE = /\b(?:only|just|solely|exclusively)\s+(?:for|to|by|in|on|after|when|if)\b|\bfor\s+(?:[\w-]+\s+){1,4}only\b|\b(?:restrict|limit|confine)(?:ed|ing)?\b[^.!?\n]*\b(?:to|for)\b|\bonly\s+(?:the\s+|our\s+)?[\w-]+\s+(?:can|should|may|must|will|ko|ke\s+liye)\b|\b(?:sirf|bas|only)\s+(?:[\w-]+\s+){1,3}(?:ke\s+liye|ko|ke\s+paas)\b|\bnot\s+(?:for|to)\s+(?:the\s+|our\s+)?[\w-]+/i;
 const comparable = (a: Field, b: Field) => a === b || (THINGS.includes(a) && THINGS.includes(b));
 
 // The same bounded parser also explains the derived total after acceptance.
@@ -117,6 +120,8 @@ export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: 
       continue;
     }
     if (item.field === "pages" && relativePart) continue;
+    // "Add 2 more pages" is already listed as a page count to confirm.
+    if (relativePart?.[0].toLowerCase().includes(item.value.toLowerCase())) continue;
     // "Swap the website for an app" changes the whole project, so it is always a question.
     if (item.field === "deliverable" && found.status === "Confirmed" && swaps.some((s) => found.sourceStart < s.end && found.sourceEnd > s.start)) {
       diff.open.push({ item, why: "it may replace the project in the saved version", from: "new message" });
@@ -171,6 +176,7 @@ export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: 
       if (first) { diff.changed.push({ before: first, after: item }); continue; }
     }
     if (match?.polarity === "exclude") diff.changed.push({ before: match, after: item });
+    else if (match && NARROWED_RE.test(hinglish(item.quote))) diff.open.push({ item, why: `“${item.quote}” may limit who or what this is for. Confirm what changes`, from: "new message" });
     else if (match) diff.same.push(item);
     else if (item.field === "deliverable" && /\binstead\b/i.test(sentence(text, found, start))) {
       diff.open.push({ item, why: "it may replace the project in the saved version", from: "new message" });

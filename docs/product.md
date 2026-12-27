@@ -11,8 +11,8 @@ Freelancers and small studios use BriefReady before quoting a job and when a cli
 | Collect | Paste a request, email or chat. Choose the client in a thread. Try an example, or replay a labelled archived answer. Empty, long and unreadable messages get a clear explanation. |
 | Listen | Add an Ogg/Opus, WAV, MP3 or M4A recording up to 4 MB, or try the sample. Choose the language, confirm permission, cancel, replay and correct. Send the client a link to correct the transcript on their own page (/transcript), then paste their reply back. Every corrected word is listed, and a later correction replaces the earlier text. |
 | Analyze | Use local rules or server analysis. Mask likely identifiers before provider text requests, validate structured proposals and show the response source. Handle provider failure, retry delays and offline fallback after initial load. |
-| Review | See Confirmed, Unclear and Missing decisions, their exact quotes, speaker, correction history and reasons. Inspect masked text, possible missed words, a list of requests the AI may have skipped, and rejected or lowered proposals. Compare a separate plain prompt when live AI is available. |
-| Price | Check a price against strict or inclusive limits. Try a boundary. See Blocked, Ask first or Safe. Missing details, unresolved proposals and an unspecified currency prevent Safe. No currency conversion or automatic fee setting. |
+| Review | See Confirmed, Unclear and Missing decisions, their exact quotes, speaker, correction history and reasons. Inspect masked text, possible missed words, a list of requests that nothing in the brief covers (each becomes an Unclear item with its own question), and rejected or lowered proposals. Compare a separate plain prompt when live AI is available. |
+| Price | Check a price against strict or inclusive limits. Try a boundary. See Blocked, Ask first, Check first or Safe. Missing details, unresolved proposals, an unspecified currency and words left out of the brief prevent Safe. No currency conversion or automatic fee setting. |
 | Edit | Review project, pages, features, exclusions, platform, style, content ownership, deadline, budget and completion criteria. Edit or undo fields, change checklist lines and keep unapproved edits labelled Proposed. |
 | Ask | Choose and copy questions with reply hints, open WhatsApp, paste client answers and recheck. Review client choices of Approve, Change or Not sure, including free text. |
 | Share | Select the lines to share and sign them for 3, 7, 14 or 30 days. Lock the link with a recipient code if needed. Open the client's page before sending it. Pasted replies are checked against their receipt, approvals are kept with the brief, and either side can check a receipt at /receipt or print it. |
@@ -40,7 +40,7 @@ No application database is required. The server receives unmasked text before ma
 
 ## Evidence and release checks
 
-- More than 2,500 unit tests, 111 Chrome checks and 12 HTTP checks pass on GitHub. [Runs](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain) · [every passing check](evidence/browser.txt). A stand-in supplies the AI answers and transcripts.
+- More than 2,800 unit tests, 111 Chrome checks and 12 HTTP checks pass on GitHub. [Runs](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain) · [every passing check](evidence/browser.txt). A stand-in supplies the AI answers and transcripts.
 - Each push compares the results for more than 2,500 messages with main. Intended differences are recorded in eval/accepted-changes.json.
 - Earlier rounds of testing: [judge-case regressions](judge-regressions.md).
 - Production signing on 27 December first returned HTTP 503. After configuration and redeployment, sign, check, receipt and check-receipt each returned HTTP 200.

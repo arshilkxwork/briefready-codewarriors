@@ -2,18 +2,20 @@
 import type { ReviewItem } from "@/lib/contracts";
 import { budgetLimit, comparePrice, quoteVerdict, statedBudget } from "@/lib/quote";
 import { costlyTerms, paymentTerms } from "@/lib/costly";
-import { formatValue } from "@/lib/templates";
+import { formatValue, NOT_COVERED } from "@/lib/templates";
 
 const SHOWN = 5;
 
-export default function QuoteCheck({ items, text, clientName, missed, byAI, onEdit, missing, proposed, stale, price, onPrice }: { items: ReviewItem[]; text: string; clientName?: string | null; missed: string[]; byAI: boolean; onEdit: () => void; missing: number; proposed: number; stale: boolean; price: string; onPrice: (price: string) => void }) {
+export default function QuoteCheck({ items, text, clientName, left, byAI, onEdit, missing, proposed, stale, price, onPrice }: { items: ReviewItem[]; text: string; clientName?: string | null; left: { requests: string[]; words: string[] }; byAI: boolean; onEdit: () => void; missing: number; proposed: number; stale: boolean; price: string; onPrice: (price: string) => void }) {
   const firm = budgetLimit(items);
   const limit = firm ?? statedBudget(items);
   const budget = items.find(i => i.field === "budget");
   const open = items.find(i => i.status === "Unclear" && (i.field === "feature" || i.field === "deliverable") && !i.rulesApplied.includes("background"));
   const costly = costlyTerms(text);
   const terms = paymentTerms(text, clientName);
-  const verdict = quoteVerdict({ limit, limitText: budget ? formatValue(budget) : "", price, proposed, missing, stale,
+  const missed = [...items.filter(i => i.status === "Unclear" && i.rulesApplied.includes(NOT_COVERED)).map(i => ({ words: i.quote, asked: true })),
+    ...[...left.requests, ...left.words].map(words => ({ words, asked: false }))];
+  const verdict = quoteVerdict({ limit, limitText: budget ? formatValue(budget) : "", price, proposed, missing, stale, missed: left.requests, leftOut: left.words,
     unclear: items.filter(i => i.status === "Unclear").length,
     openEnded: costly.filter(c => c.kind === "open-ended").map(c => c.quote) });
   return <section className={`step quote-check verdict-${verdict.level}`} aria-label="Before quoting">
@@ -23,8 +25,8 @@ export default function QuoteCheck({ items, text, clientName, missed, byAI, onEd
     {missing > 0 && limit && <p className="verdict-missing">{missing} {missing === 1 ? "detail is" : "details are"} still missing from the message.</p>}
     {missed.length > 0 && <div className="maybe-missed">
       <p><strong>{byAI ? "The AI may have missed" : "The brief may be missing"} {missed.length === 1 ? "this" : "these"}</strong></p>
-      <ul>{missed.slice(0, SHOWN).map(m => <li key={m}>“{m.length > 90 ? m.slice(0, 89) + "…" : m}”</li>)}</ul>
-      <p>{missed.length > SHOWN && `And ${missed.length - SHOWN} more. `}Not in the brief. Ask the client, or <button type="button" className="link-btn" onClick={onEdit}>add {missed.length === 1 ? "it" : "them"} under Edit</button>.</p>
+      <ul>{missed.slice(0, SHOWN).map(m => <li key={m.words}>“{m.words.length > 90 ? m.words.slice(0, 89) + "…" : m.words}” · {m.asked ? "added as a question" : "not in the brief"}</li>)}</ul>
+      <p>{missed.length > SHOWN && `And ${missed.length - SHOWN} more. `}Ask the client, or <button type="button" className="link-btn" onClick={onEdit}>change {missed.length === 1 ? "it" : "them"} under Edit</button>.</p>
     </div>}
     {limit && budget && <>
       <label htmlFor="quote-price">Your price{limit.tax && ` before ${limit.tax}`} · Client {firm ? "limit" : "budget"} {formatValue(budget)}</label>

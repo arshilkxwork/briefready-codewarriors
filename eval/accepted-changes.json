@@ -60,6 +60,24 @@
     "reason": "\"By March\" is a due date that local checks used to miss."
   },
   {
+    "text": "Not included · blog > Features · blog",
+    "now": [
+      "Confirmed | feature | blog | exclude | excluded",
+      "Unclear | feature | blog | include | tentative"
+    ],
+    "reason": "\"Not included\" rules the blog out. The second mention stays a question."
+  },
+  {
+    "text": "Website for my cafe with menu and table reservation. Maybe add hamper builder. No blog.\n\nClient's reply : My scope review\n1. Change · Features · menu, table reservation\n2. Approve · To confirm · Features · hamper builder\n3. Approve · Not included · blog",
+    "now": [
+      "Confirmed | deliverable | Website | include | none",
+      "Unclear | feature | menu | include | none",
+      "Unclear | feature | table reservation | include | none",
+      "Confirmed | feature | blog | exclude | excluded"
+    ],
+    "reason": "The client wrote \"No blog\" and then approved \"Not included · blog\"."
+  },
+  {
     "text": "Need a website. I had asked for a blog. Make it bilingual.",
     "now": [
       "Confirmed | deliverable | website | include | none",

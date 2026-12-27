@@ -1,12 +1,15 @@
 "use client";
 import type { AnalyzeResponse } from "@/lib/contracts";
 import { blockedPromises } from "@/lib/blocked";
+import { NOT_COVERED } from "@/lib/templates";
 import { PromptComparison } from "./ClientReview";
 
 // What the checks took away from the first answer: the reason to use this over a plain prompt.
 export default function BlockedBanner({ result, text, live, onShow }: { result: AnalyzeResponse; text: string; live: boolean; onShow: () => void }) {
-  const { blocked: names, check } = blockedPromises(result);
+  const { blocked: names, check: unplaced } = blockedPromises(result);
   const n = names.length;
+  // These already have a question of their own.
+  const check = unplaced.filter((d) => !result.items.some((i) => i.rulesApplied.includes(NOT_COVERED) && d.quote.trim() && i.quote.includes(d.quote.trim())));
   const open = result.items.filter((i) => i.status === "Unclear").map((i) => i.value);
   const short = (v: string) => `“${v.length > 40 ? v.slice(0,39) + "…" : v}”`;
   return <section className={`blocked${n ? "" : " blocked-none"}`} aria-label="What the checks changed">

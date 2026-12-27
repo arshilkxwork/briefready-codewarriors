@@ -31,16 +31,19 @@ export default function CopyButton({
   getText,
   label,
   variant = "secondary",
+  disabled = false,
 }: {
   getText: () => string;
   label: string;
   variant?: "primary" | "secondary";
+  disabled?: boolean;
 }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   return (
     <button
       type="button"
       className={`btn btn-${variant}`}
+      disabled={disabled}
       onClick={async () => {
         const ok = await writeClipboard(getText());
         setState(ok ? "copied" : "failed");

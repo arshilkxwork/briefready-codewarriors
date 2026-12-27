@@ -32,7 +32,7 @@
   <header><b>BriefReady</b><span>CodeWarriors India 2026 · Round 3 · Team ayanalamxnaruto</span></header>
   <h1>Would you quote 50k for a budget under 50k?</h1>
   <p class="lead">Clients send work as chats and voice notes. BriefReady turns them into a brief in which every item shows the client's own words, and anything they haven't agreed to stays a question.</p>
-  <img src="../review-screen.png" alt="The verdict is Blocked because 50,000 breaks the limit of under 50k. The app and the login are held back until the client agrees." style="width:128mm;margin:4mm auto">
+  <img src="../review-screen.png" alt="The verdict is Blocked because 50,000 breaks the limit of under 50k. The app and the login are held back until the client agrees." style="width:112mm;margin:3mm auto">
   <p>It is for freelancers and small studios who quote from informal messages. It opens without a sign-in, and the freelancer always decides the price.</p>
   <h2>See it work in one minute</h2>
   <ol style="margin:0;padding-left:5mm">
@@ -40,6 +40,7 @@
     <li>Open <b>Changes</b> and choose <b>Save as version 1</b>.</li>
     <li>Paste “Add a gallery. Drop the login. Make it 7 pages now. Maybe a cart.” and choose <b>Find changes with AI</b>.</li>
     <li>The gallery is added, the login dropped, the pages changed from 5 to 7, and the cart is still an open question.</li>
+    <li>Check “Need a website with login. We need stock to sync with our accounting system. Budget under 50k.” The stock sync matches no known feature, so it becomes a question and the price can't be called Safe.</li>
   </ol>
   <p style="margin-top:4mm"><a href="https://briefready-lyart-nine.vercel.app/">briefready-lyart-nine.vercel.app</a> &nbsp;·&nbsp; <a href="https://github.com/arshilkxwork/briefready-codewarriors">github.com/arshilkxwork/briefready-codewarriors</a></p>
   <footer><span>Ayan Alam (lead), Arshil Khan, Bhavya Nayal, Vaidik Garg</span><span>1 / 7</span></footer>
@@ -67,7 +68,7 @@
   <div class="side"><div>
     <ul>
       <li>Added, changed, dropped and undecided work, each beside the client's words.</li>
-      <li>An extra price and time for the changes. One message asks the client to agree to the work and its price together.</li>
+      <li>An extra price and time for the changes. One message asks the client to agree to the work and its price together. An amount in another currency can't be sent or saved.</li>
       <li>After agreement, the new version updates the brief, checklist, price check and share options.</li>
       <li>“Two more pages” is added to the saved count once, even if the message is pasted again.</li>
     </ul>
@@ -87,7 +88,7 @@
       <li>WhatsApp .ogg, .mp3, .m4a and .wav files up to 4 MB, and a sample recording for anyone without one.</li>
       <li>Nothing is uploaded until the user confirms the speaker's permission.</li>
       <li>The client opens their own page, corrects the words and sends back a reply. Pasting it replaces the transcript and lists every correction, such as “Fifteen” is now “Five”.</li>
-      <li>Each decision, and each later change, has a button that replays the moment it was said. It also says if the words were corrected.</li>
+      <li>Each decision, and each later change, has a button that replays the moment it was said. The change message shows that time too. Words the client only typed get no button.</li>
       <li>Recordings and transcripts survive a refresh.</li>
     </ul>
     <p class="limit"><b>Limit:</b> transcription can reverse a request. In our first test, a Hindi note lost its seven pages and its “no login”, and rupees became pounds. A person must accept the text before it enters the brief. We have only tested synthetic voices.</p>
@@ -106,8 +107,8 @@
     <tr><th style="width:27mm">Step</th><th>Working in the live product</th></tr>
     <tr><td><b>Start</b></td><td>Paste a message, email or WhatsApp chat and choose which person is the client. Try an example. Add a voice note or the sample recording.</td></tr>
     <tr><td><b>Check</b></td><td>Check with AI, or locally without a network. English, Hindi and Hinglish. Likely personal details are masked before the AI reads the text. If the AI is busy or down, a labelled local draft appears.</td></tr>
-    <tr><td><b>Decisions</b></td><td>Every item is Confirmed, Unclear or Missing, with the client's quote, the reason and who said it. Words that weren't read are underlined, and requests the AI may have skipped are listed before the price. Compare with a plain AI prompt.</td></tr>
-    <tr><td><b>Price</b></td><td>Test a price against the client's limit: Blocked, Ask first or Safe. Warnings for costly wording such as “unlimited revisions” or “including hosting”. Currencies aren't mixed.</td></tr>
+    <tr><td><b>Decisions</b></td><td>Every item is Confirmed, Unclear or Missing, with the client's quote, the reason and who said it. Words that weren't read are underlined. A request that nothing in the brief covers becomes a question, and is listed before the price. Compare with a plain AI prompt.</td></tr>
+    <tr><td><b>Price</b></td><td>Test a price against the client's limit: Blocked, Ask first, Check first or Safe. Safe needs a price that fits and nothing left out of the brief. Warnings for costly wording such as “unlimited revisions” or “including hosting”. Currencies aren't mixed, in the price or in a later change.</td></tr>
     <tr><td><b>Edit</b></td><td>Edit and undo every field of the brief and the checklist. Your own edits stay labelled Proposed until the client agrees.</td></tr>
     <tr><td><b>Ask</b></td><td>Choose the open questions, copy them with reply hints or open WhatsApp, then paste the client's reply and check again.</td></tr>
     <tr><td><b>Share</b></td><td>Signed links that expire, an optional recipient code, the client's answer page, dated receipts, kept approvals and a public receipt checker.</td></tr>
@@ -151,7 +152,7 @@
 <section>
   <header><b>BriefReady</b><span>Testing</span></header>
   <h1>What we tested and what we found</h1>
-  <div class="n"><div><b>2,500+</b>unit tests</div><div><b>111</b>checks in Chrome</div><div><b>2,500+</b>messages compared on every push</div></div>
+  <div class="n"><div><b>2,800+</b>unit tests</div><div><b>111</b>checks in Chrome</div><div><b>2,500+</b>messages compared on every push</div></div>
   <p>The Chrome checks go through each main journey, with refreshes, repeated clicks, no network, wrong files and edited links. They use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. GitHub runs all of this on every change before it can merge.</p>
   <h2>With live AI</h2>
   <p>We sent 24 new invented messages through the live site and through a plain prompt, with the same model. The answers and scoring were fixed first.</p>
@@ -167,13 +168,16 @@
     <li>A refresh lost typed text, shared links and voice notes. All of them now come back.</li>
     <li>Pasting the same change twice could add its pages twice. It now asks.</li>
     <li>“A gallery. Wait, no, blog” confirmed both. The gallery is now a question.</li>
+    <li>“We need real-time inventory synchronisation” could be left out while the price still said Safe. It is now a question, and the price says Ask first.</li>
+    <li>A ₹45,000 price accepted a $100 extra. The extra is now refused until it is in rupees.</li>
+    <li>“पाँच पेज, नहीं मेरा मतलब सात पेज” could end as 5–7 pages. It is now 7.</li>
     <li>Signing returned an error on the live site until its secret was set.</li>
   </ul>
   <h2>Known to be imperfect</h2>
   <ul>
     <li>No freelancer has used it on real client work. The timing study has 0 of its 5 volunteers, so we claim no time saved.</li>
     <li>All test messages and recordings are invented, and nobody independent has labelled them.</li>
-    <li>Local checks know common wording only. “Android only” and who supplies the text are underlined, not added to the brief.</li>
+    <li>Local checks know common wording only. Anything else is asked about or listed, so an ordinary remark can sometimes turn into a needless question.</li>
     <li>The free AI plan allows a limited number of checks each day. After that, local checks take over.</li>
   </ul>
   <footer><span>docs/validation.md · docs/plain-comparison.md · docs/checks.md</span><span>6 / 7</span></footer>
@@ -191,7 +195,7 @@
   </table>
   <h2>Other improvements since Round 2</h2>
   <ul>
-    <li>One verdict at the top: Blocked, Ask first or Safe, with the next step under it.</li>
+    <li>One verdict at the top: Blocked, Ask first, Check first or Safe, with the next step under it.</li>
     <li>Hindi script is read with the same rules as Hinglish.</li>
     <li>Warnings for unlimited revisions, included hosting and other open-ended work.</li>
     <li>Approvals and receipts print with the brief.</li>

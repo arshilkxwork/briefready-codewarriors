@@ -1,6 +1,7 @@
 // Brief, checklist and question templates. The brief and checklist use
 // Confirmed items only; every other field reads exactly "To be confirmed".
 
+import { hinglish } from "./hindi";
 import { BARE_ORDER_RE } from "./triggers";
 import { limitIn, limitLabels, withLimit } from "./precision";
 import type { Field, Question, ReviewItem } from "./contracts";
@@ -153,6 +154,16 @@ function quotedVague(item: ReviewItem): string {
   return m ? m[1] : item.quote;
 }
 
+export const NOT_COVERED = "not-covered";
+const NEGATIVE_RE = /\b(?:not|no|never|without|avoid|mat|nah(?:i|in|ee)|bina)\b|n['’]t\b/i;
+// For a request no known feature covers. "Don't add pop-ups" must not turn a yes into "add pop-ups".
+export function coverQuestion(value: string, quote: string, offered = false): { text: string; options: string[] } {
+  if (offered) return { text: `We talked about “${value}”. Should it be part of this project?`, options: ["Yes, include it now", "Later, not in this project", "No"] };
+  const said = quote.replace(/[.!।\s]+$/, "").replace(/\s+/g, " ").trim();
+  if (!NEGATIVE_RE.test(hinglish(said))) return { text: `You wrote “${said}”. Should it be part of this project?`, options: ["Yes, include it now", "Later, not in this project", "No"] };
+  return value === said ? { text: `You wrote “${said}”. Should I plan for exactly that?`, options: ["Yes"] } : { text: `Do you want ${value} included?`, options: ["Yes", "No"] };
+}
+
 function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Question, "id"> {
   const v = item.value;
   const base = { field: item.field, itemId: item.id, allowsFreeText: false };
@@ -217,6 +228,10 @@ function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Questio
         options: withNotSure([`Yes, use ${v}`, "No, something else", "No preference"]),
       };
     case "feature":
+      if (item.rulesApplied.includes(NOT_COVERED)) {
+        const { text, options } = coverQuestion(v, item.quote, item.speaker === "builder");
+        return { ...base, text, options: withNotSure(options) };
+      }
       if (item.qualifier === "tentative") {
         return {
           ...base,

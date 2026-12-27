@@ -1,4 +1,4 @@
-// "Swap the login for Google sign-in", "a blog instead of the gallery" and
+// "Swap the login for Google sign-in", "a blog instead of (in place of, rather than) the gallery" and
 // "login ki jagah OTP": one thing the client gives up, and what takes its place.
 
 type Span = { start: number; end: number; text: string };
@@ -9,8 +9,9 @@ export type Swap = { out: Span[]; into: Span; start: number; end: number; text: 
 const CUE = String.raw`(?:ok(?:ay)?|no|wait|now|then|just|also|actually|please|pls|sorry|hey|hi|let['’]?s|maybe|perhaps|kindly|(?:can|could|would|will|should|shall|may|might)\s{1,3}(?:you|we|i)|(?:we|i)(?:['’]d|\s{1,3}would)?\s{1,3}(?:want|like|need|prefer|may|might|could|decided|have\s{1,3}decided)(?:\s{1,3}to)?|(?:we|i)(?:['’](?:re|m)|\s{1,3}are|\s{1,3}am)\s{1,3}(?:thinking|considering)(?:\s{1,3}(?:of|about))?|don['’]?t|do\s{1,3}not|never|no\s{1,3}need\s{1,3}to)`;
 // "Users can change login to ..." describes the product, so the verb must open the request.
 const ORDER_RE = new RegExp(String.raw`((?:^|[.!?;:,\n–—]|\s(?:but|and|so)(?=\s))\s{0,3})((?:${CUE}[\s,]{1,3})*)(swap(?:ping)?|replac(?:e|ing)|switch(?:ing)?(?:\s{1,3}from)?|chang(?:e|ing)(?:\s{1,3}from)?)(\s{1,3}(?:out\s{1,3})?)([^.!?;:,\n]{2,60}?)(\s{1,3}(?:for|with|by|to)\s{1,3})([^.!?;:,\n]{2,80})`, "giu");
-const INSTEAD_RE = /([^.!?;:,\n]{2,120}?)(\s{1,3}instead\s{1,3}of\s{1,3})([^.!?;:,\n]{2,60})/giu;
-const INSTEAD_FIRST_RE = /((?:^|[.!?;:\n])\s{0,3}(?:(?:so|and|but|ok(?:ay)?|please|actually)[\s,]{1,3})*instead\s{1,3}of\s{1,3})([^.!?;:,\n]{2,60})(,\s{0,3}(?:(?:please|we|i|want|need|use|add|do|have|include|put|give|us|me|let['’]?s|go|with)\s{1,3})*)([^.!?;:,\n]{2,80})/giu;
+const INSTEAD_OF = String.raw`(?:instead\s{1,3}of|in\s{1,3}place\s{1,3}of|in\s{1,3}lieu\s{1,3}of|rather\s{1,3}than)`;
+const INSTEAD_RE = new RegExp(String.raw`([^.!?;:,\n]{2,120}?)(\s{1,3}${INSTEAD_OF}\s{1,3})([^.!?;:,\n]{2,60})`, "giu");
+const INSTEAD_FIRST_RE = new RegExp(String.raw`((?:^|[.!?;:\n])\s{0,3}(?:(?:so|and|but|ok(?:ay)?|please|actually)[\s,]{1,3})*${INSTEAD_OF}\s{1,3})([^.!?;:,\n]{2,60})(,\s{0,3}(?:(?:please|we|i|want|need|use|add|do|have|include|put|give|us|me|let['’]?s|go|with)\s{1,3})*)([^.!?;:,\n]{2,80})`, "giu");
 const JAGAH_RE = /([\p{L}\p{N}-]+(?:\s{1,3}[\p{L}\p{N}-]+)?)(\s{1,3}(?:(?:ki|ke)\s{1,3}(?:jag(?:ah|eh|ha)|badle)(?:\s{1,3}(?:pe|par|mein|me))?|(?:ko\s{1,3})?hata\s{0,3}(?:ke|kar))\s{1,3})([^.!?;:,\n]{2,60})/giu;
 
 const LEAD_WORDS_RE = /^(?:(?:the|our|my|this|that|an?|existing|current|old|new|simple|normal|regular|basic|proper|use|add|have|include|put|do|want|need|we|i|please|just|only|ek)\s+)+/i;

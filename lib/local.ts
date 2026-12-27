@@ -1,14 +1,15 @@
 // A small, deterministic candidate generator. It never calls the API.
 // The same checker, templates and source mapping run for both paths.
-import type { Field } from "./contracts";
+import type { Field, ReviewItem } from "./contracts";
 import { hasHindi, hinglish, readHindi } from "./hindi";
 import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
 import { limitIn } from "./precision";
+import { CURRENCY_CODES } from "./currency";
 import { listRuling } from "./lists";
 import { BACKGROUND_PATTERNS, couldGoEitherWay, dropOrder, exclusionAround, firstMatch, OCCASION, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
-import type { ReviewItem } from "./contracts";
+import { lastFix, numberFixes } from "./numberFix";
 import { pageCorrectionAfter } from "./past";
 import { isPaymentSchedule, namesOccasion } from "./aside";
 import { swapsIn } from "./swaps";
@@ -22,14 +23,17 @@ const NAMED_DATE = String.raw`\b(?:(?:end|middle|mid|start|beginning|(?:first|se
   + String.raw`|(?:mid|early|late)[\s-]+${MONTH}${YEAR}|(?<=\b(?:by|before|until|till)\s{1,3})${MONTH}(?!\s+\d{1,2}(?:st|nd|rd|th)?\b)${YEAR}`
   + String.raw`|${MONTH}(?:\s+ke\s+(?:end|shuru))?(?=\s+(?:tak|se\s+pehle)\b)|${OCCASION})\b`;
 
+// The budget pattern reads other currencies wherever it reads US dollars.
+const withCodes = (re: RegExp) => new RegExp(re.source.replaceAll("|USD|", `|USD|${CURRENCY_CODES}|`), re.flags);
+
 const fields: [Field, RegExp][] = [
   ["deliverable", /\b(?:landing page|(?:mobile |web |android |iOS )?app|website|site|online store|dashboard|(?:menu|business|visiting) cards?|banner|logo|poster|portfolio|brochure|web design|chatbot|flyer|\d+\s+(?:logos|posters|banners|flyers|brochures|dashboards|(?:mobile )?apps|websites|landing pages)|logos|posters|banners|flyers|brochures|websites|catalogue|e-?commerce store)\b/gi],
   ["feature", /\b(?:(?:Google|Facebook|Apple|social|phone|mobile|email|OTP|WhatsApp|Truecaller)[ -](?:sign[ -]?in|log[ -]?in)|sign[ -]?in with (?:Google|Facebook|Apple|OTP|phone|email)|(?:phone |mobile |email |SMS |WhatsApp )?OTP|menu(?! cards?\b)|table reservations?|reserve (?:a |the )?table|reservations?|today['’]s specials|screen reader (?:support|users)|wheelchair accessibility(?: details)?|COD|cash on delivery|\d+(?:\s*[-–]\s*\d+)?\s+products?|(?:contact|enquiry|inquiry|feedback) form|(?:Instagram|Facebook|Twitter) feed|results page|class schedule|wish ?list|testimonials|coupons?|(?:Razorpay|Stripe|PayPal|UPI|Paytm)(?: (?:integration|payments?|checkout))?|(?:inventory|order|user|stock|staff) management|(?:push|email|SMS|WhatsApp) (?:notifications?|reminders?|alerts?)|user (?:profiles?|accounts?)|order tracking|payment gateway|(?:online )?(?:booking|payments?|orders?|ordering)|(?:wallet|card|EMI|crypto) payments?|login|log in|blog(?: comments?)?|checkout|search|(?:light and dark|dark and light) (?:mode|theme)s?|(?:dark|light) (?:mode|theme)|cart|chat(?: button)?|newsletter|gallery|registration|sign[ -]?up|delivery tracking|reviews|(?:Google )?maps?|FAQ|analytics|authentication|admin panel|QR code|(?:WhatsApp|Telegram|call|share|download|contact|submit) button|(?:CSV|Excel|PDF|JSON) (?:export|import)|(?:export to|import from) (?:CSV|Excel|PDF|JSON)|(?:Hindi|English|multilingual|Tamil|Marathi|Urdu) support)\b/gi],
   ["feature", new RegExp(String.raw`\b(?:${LANGUAGES}|${PAGE_PER_ITEM})\b`, "gi")],
   ["platform", /\b(?:WordPress|Shopify|Webflow|React|Next\.js|Wix|Flutter|Figma)\b/gi],
-  ["pages", /\b(\d+(?:\s*(?:[-–]|to|se)\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|cha+r|pa+nch|chhe|saat|aath|nau|das)\s*[- ]?(?:(?:public|private)\s+)?pages?\b(?!\s+(?:for\s+(?:each|every)|per)\b)|\bpages\s*[:=]\s*(\d+)\b/gi],
+  ["pages", /\b(\d+(?:\s*(?:[-–]|to|se)\s*\d+)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|cha+r|pa+nch|chhe|saat|aath|nau|das)(?:\s*(?:[-–]|\bto\b|\bse\b)\s*(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|cha+r|pa+nch|chhe|saat|aath|nau|das))?)\s*[- ]?(?:(?:public|private)\s+)?pages?\b(?!\s+(?:for\s+(?:each|every)|per)\b)|\b(?:pages\s*[:=]|(?:page\s+count|number\s+of\s+pages|total\s+pages)\s*(?:[:=]|(?:(?:should|must|will|to|is|now|be|from\s+\d+\s+to)\s+){0,4}))\s*(\d+)\b/gi],
   ["deadline", new RegExp(NAMED_DATE + "|" + /\b(?:\d+\s*(?:weeks?|days?|months?|din|hafte)|\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b(?!\s*(?:-|–|to)?\s*\d*\s*(?:pages?|k|lakh)\b)|\d{4}-\d\d-\d\d|(?:next )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month)|tomorrow|today(?!['’]s\b)|kal|parso|quickly|ASAP|jaldi|soon|urgent)\b/.source, "gi")],
-  ["budget", /\bbetween\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r|rupees|INR|USD|EUR|GBP)\b|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*)\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)(?:\s+(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?))?\b|\b\d[\d,.]*\s*(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?<![\w.,+])\d{5,7}(?=\s+for\s+(?:(?:an? |the )?(?:website|app)|\d+ pages?)\b)|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi],
+  ["budget", withCodes(/\bbetween\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r|rupees|INR|USD|EUR|GBP)\b|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*)\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)(?:\s+(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?))?\b|\b\d[\d,.]*\s*(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?<![\w.,+])\d{5,7}(?=\s+for\s+(?:(?:an? |the )?(?:website|app)|\d+ pages?)\b)|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi)],
   ["style", /\b(?:modern|simple|clean|premium|professional|stylish|sleek|minimal|accha|beautiful)\b/gi],
   ["contentOwner", /\b(?:logo|content|photos|text|images) (?:hum|main) (?:bhej )?(?:denge|dunga|dungi)\b/gi],
   ["contentOwner", /\b(?:I|we|you)(?:'ll| will| can)? (?:supply|provide|send|write|handle) (?:the )?(?:copy|content|text|images|photos|logo)(?: and (?:text|images|photos|logo))?\b/gi],
@@ -58,6 +62,9 @@ export function localProposals(prep: Prepared): Proposal[] {
   return candidates(prep.masked.masked).map((h) => h.item);
 }
 
+// "Looking for someone who can build a website" sets no condition. "My friend is someone who can" asks for nothing.
+const HIRES_RE = /(?<!\b(?:not|never|no|don['’]?t|doesn['’]?t|didn['’]?t)\s+(?:\w+\s+)?)\b(?:looking\s+for|need|(?:want\s+to\s+|need\s+to\s+)?hire|want|hiring|seeking|searching\s+for)\s+(?:someone|somebody|an?\s+(?:[\w-]+\s+){0,2}(?:freelancer|developer|designer|agency|person|team|expert|professional|programmer|coder|company|studio))\s+(?:who|that)\s+(?:can|could)\s+(?=(?:build|make|create|design|develop)\b)/gi;
+
 function candidates(text: string) {
   const hits: { start: number; item: Proposal }[] = [];
   // Our question named it and the client answered no.
@@ -74,31 +81,38 @@ function candidates(text: string) {
       const line = text.slice(text.lastIndexOf("\n", m.index - 1) + 1, m.index);
       if (/^\s*Q:|answering our questions:/i.test(line) ||
           /answering our questions:/i.test(text.slice(m.index, m.index + 140).split("\n")[0])) continue;
-      const before = line.split(/[.!?;,]|\b(?:and|aur|but|lekin)\b/i).pop() ?? "";
+      const before = line.replace(HIRES_RE, "need to ").split(/[.!?;,]|(?<!\b(?:anything|everything|all)\s)\b(?:and|aur|but|lekin)\b/i).pop() ?? "";
       const after = text.slice(m.index + m[0].length, m.index + m[0].length + 40);
       if (field === "deliverable" && /^logo$/i.test(m[0]) &&
         (/^\s+(?:hum|main)\b/i.test(after) || /\b(?:supply|send|provide|handle) (?:the )?$/i.test(before))) continue;
+      // "I saw your website" and "share your portfolio" are about the freelancer.
+      if (field === "deliverable" && /\byour\s+(?:(?:past|previous|recent|own|other)\s+)?$/i.test(before) && !/\b(?:need|want|build|make)\b/i.test(before)) continue;
       const post = after.split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or)\s/i)[0];
       if (field === "feature" && isPaymentSchedule(before, m[0], post)) continue;
       if (field === "feature" && spokenLanguages(before, m[0], post)) continue;
       if (field === "deadline" && namesOccasion(before, m[0], post)) continue;
       const numeric = ["pages", "budget", "deadline"].includes(field);
       const eitherWay = !numeric && couldGoEitherWay(post);
-      const exclude = !eitherWay && !(numeric && limitIn(before + m[0] + post)?.negated) &&
+      // "5 pages nahi, 7 pages" replaces the 5. It doesn't rule out five pages.
+      const replaced = numeric ? lastFix(numberFixes(field, text.slice(m.index, m.index + m[0].length + 80)), 0, m[0].length) : undefined;
+      const exclude = !eitherWay && !replaced && !(numeric && limitIn(before + m[0] + post)?.negated) &&
         (exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || !numeric && dropOrder(text.slice(0, m.index), text.slice(m.index + m[0].length)) !== null || ruledOut(field, m.index, m[0]) || (field === "feature" || field === "platform") && surelyExcluded(line, text.slice(m.index + m[0].length)));
       const inSwap = swaps.some((s) => m.index < s.end && m.index + m[0].length > s.start);
       const swapped = inSwap ? field === "feature" || field === "platform" : swaps.some((s) => s.verb === "instead" && s.start < m.index + m[0].length + 40 && s.end > m.index);
-      const uncertain = eitherWay || !swapped && ( !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
+      const uncertain = eitherWay || !swapped && ( !exclude && /\b(?:or|ya|for example|instead of|in (?:place|lieu) of|rather than|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before));
       hits.push({ start: m.index, item: {
-        field, value: PAGE_WORDS[m[1]?.toLowerCase()] ?? m[1]?.replace(/\s*(?:to|se)\s*/i, "-") ?? m[2] ?? m[0].replace(/^between\s+(.+?)\s+and\s+/i, "$1-").replace(/\s+/g, " "), quote: m[0], qualifier: "none",
+        field, value: m[1]?.toLowerCase().split(/\s*(?:[-–]|\bto\b|\bse\b)\s*/).map((n) => PAGE_WORDS[n] ?? n).join("-") ?? m[2] ?? m[0].replace(/^between\s+(\S.*?)\s+and\s+/i, "$1-").replace(/\s+/g, " "), quote: m[0], qualifier: "none",
         polarity: exclude ? "exclude" : "include", supersedes: [],
         proposedStatus: uncertain && !/\bno problem if\b/i.test(before) ? "Unclear" : "Confirmed",
         note: "Check the surrounding condition or alternative.",
       } });
       if (field === "pages" && !exclude && hits.length < 40) {
-        const correction = pageCorrectionAfter(text.slice(m.index + m[0].length));
+        // "5 pages, wait, 7" leaves out the second "pages".
+        const fix = replaced?.sure && !/pages?$/i.test(replaced.after.text) ? replaced.after : null;
+        const correction = pageCorrectionAfter(text.slice(m.index + m[0].length))
+          ?? (fix && { quote: fix.text, value: PAGE_WORDS[fix.number.toLowerCase()] ?? fix.number, offset: fix.start - m[0].length });
         if (correction && !/\b(?:maybe|if|perhaps|might)\b/i.test(before)) {
           hits.push({ start: m.index + m[0].length + correction.offset, item: {
             field, value: correction.value, quote: correction.quote, qualifier: "none",

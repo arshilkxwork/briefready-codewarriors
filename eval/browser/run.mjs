@@ -1029,13 +1029,15 @@ await check("A request the rules missed is listed before the price", async () =>
   await locally(`${N}Donation page is a must. We run a dental clinic.`);
   const list = page.locator(".quote-check .maybe-missed");
   const line = (await list.innerText()).replace(/\s+/g, " ");
-  same(line, "The brief may be missing this “Donation page is a must” Not in the brief. Ask the client, or add it under Edit.");
+  same(line, "The brief may be missing this “Donation page is a must” · added as a question Ask the client, or change it under Edit.");
   await shot("missed-request");
   await list.getByRole("button").click();
   same(await page.locator("#step-edit").getAttribute("open") !== null, true);
   await locally(`${N}Under 50k. Free returns page, 3 design options.`);
-  same(await list.locator("li").allInnerTexts().then((t) => t.join()), "“Free returns page”,“3 design options”");
+  same(await list.locator("li").allInnerTexts().then((t) => t.join()), "“Free returns page” · added as a question,“3 design options” · added as a question");
   same(await page.evaluate(() => !!(document.querySelector(".maybe-missed").compareDocumentPosition(document.querySelector("#quote-price")) & 4)), true);
+  await page.locator("#quote-price").fill("49000");
+  same(/^Ask first/.test(await page.locator(".verdict").innerText()), true);
   await locally(`${N}Login is a must. We run a dental clinic.`);
   same(await list.count(), 0);
   return line;
@@ -1143,9 +1145,11 @@ await check("The banner never boasts about something the client asked for", asyn
   same(await shown(), "confirmed online store; confirmed razorpay");
   await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
   await shot("13-online-store");
-  same(await ask("Need a website with a noticeboard."), "Nothing had to be held back");
-  const look = await page.locator(".blocked-check").innerText();
-  if (!look.includes("“noticeboard”")) throw new Error(look);
+  // The AI gave the noticeboard a name that doesn't fit, so the client is asked about it.
+  same(await ask("Need a website with a noticeboard."), "1 item needs the client’s answer");
+  same(await shown(), "confirmed website; unclear noticeboard");
+  const look = (await page.locator(".maybe-missed li").allInnerTexts()).join();
+  same(look, "“noticeboard” · added as a question");
   await shot("14-check-label");
   return look;
 });
