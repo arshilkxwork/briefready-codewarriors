@@ -3,7 +3,7 @@
 // listed as decided only when the client's own words decide it.
 
 import { withoutReceipt } from "./approval";
-import { normalizeValue } from "./checker";
+import { normalizeValue, replacementIn } from "./checker";
 import type { AnalyzeResponse, Field, ReviewItem } from "./contracts";
 import { scopeCoverage } from "./coverage";
 import { swapsIn } from "./swaps";
@@ -175,6 +175,17 @@ export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: 
     } else if (!add(diff.added, item)) {
       const like = baseline.items.find((b) => b.polarity === "include" && comparable(b.field, item.field) && near(b.value, item.value));
       diff.added.push({ item, near: like ? scopeText(like) : null });
+    }
+  }
+  // An undecided replacement leaves the old item undecided too, even if only the new one was listed.
+  for (const s of swaps) {
+    const into = replacementIn(result.items, s);
+    if (into?.status !== "Unclear" || into.speaker !== "client") continue;
+    for (const b of baseline.items) {
+      if (b.polarity !== "include" || b.field === "deliverable" || !THINGS.includes(b.field) || !s.out.some((o) => normalizeValue(b.field, o.text) === key(b))) continue;
+      if (!diff.open.some((x) => comparable(x.item.field, b.field) && key(x.item) === key(b)) && !diff.dropped.some((d) => d.before === b) && !diff.same.some((x) => key(x) === key(b))) {
+        diff.open.push({ item: { ...b, quote: s.text }, why: `“${s.text}” may replace this`, from: "new message" });
+      }
     }
   }
   for (const o of baseline.open) {

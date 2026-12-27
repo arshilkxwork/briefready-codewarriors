@@ -10,7 +10,7 @@ import { isServiceTerm, mislabelledService } from "./costly";
 import { listRuling } from "./lists";
 import { ownAdvice, pastProject, revisedLater } from "./past";
 import { clientWording } from "./sameWords";
-import { swapsIn } from "./swaps";
+import { swapsIn, type Swap } from "./swaps";
 import { hinglish, soundsAlike } from "./hindi";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
@@ -917,9 +917,8 @@ function applySwaps(items: Working[], working: Working[], text: string, byClient
   const things = (w: Working) => (w.item.field === "feature" || w.item.field === "platform") && w.item.polarity === "include";
   const gone = new Set<Working>();
   for (const swap of swapsIn(text)) {
-    // The AI can quote the whole sentence for both, so the old item is never its own replacement.
-    const near = items.filter((w) => things(w) && w.item.sourceStart < swap.into.end && w.item.sourceEnd > swap.into.start);
-    const into = near.find((w) => isNamed(w.item, swap.into.text)) ?? near.find((w) => !swap.out.some((o) => isNamed(w.item, o.text)));
+    const taking = replacementIn(items.map((w) => w.item), swap);
+    const into = items.find((w) => w.item === taking);
     if (into?.item.status !== "Confirmed" && !byClient(swap.start)) continue;
     const again = (name: string) => working.some((w) => things(w) && w.item.sourceStart >= swap.end && isNamed(w.item, name));
     const names = swap.out.filter((o) => !(into && isNamed(into.item, o.text)) && !again(o.text));
@@ -953,6 +952,12 @@ function applySwaps(items: Working[], working: Working[], text: string, byClient
     into.item.reason = `Confirmed: takes the place of ${names.map((o) => q(o.text)).join(" and ")} (${q(swap.text)})`;
   }
   return items.filter((w) => !gone.has(w));
+}
+// The AI can quote the whole sentence for both, so the old item is never its own replacement.
+export function replacementIn(items: ReviewItem[], swap: Swap): ReviewItem | undefined {
+  const near = items.filter((i) => (i.field === "feature" || i.field === "platform") && i.polarity === "include"
+    && i.sourceStart < swap.into.end && i.sourceEnd > swap.into.start);
+  return near.find((i) => isNamed(i, swap.into.text)) ?? near.find((i) => !swap.out.some((o) => isNamed(i, o.text)));
 }
 function isNamed(item: ReviewItem, name: string): boolean {
   const [value, said] = [item.value, name].map((v) => normalizeValue(item.field, v).replace(/\blog[ -]in\b/g, "login"));

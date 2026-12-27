@@ -3,6 +3,7 @@ import { compareScope, laterMessage, nextVersion, saveVersion } from "../lib/cha
 import { localAnalysis } from "../lib/local";
 import { buildAnalysis, prepare } from "../lib/pipeline";
 import type { Proposal } from "../lib/schema";
+import { addSkipped, SKIPPED_RULE } from "../lib/skipped";
 import { swapsIn } from "../lib/swaps";
 
 const said = (field: Proposal["field"], value: string, quote = value, more: Partial<Proposal> = {}): Proposal =>
@@ -11,10 +12,15 @@ const short = (r: { items: { status: string; polarity: string; value: string }[]
   r.items.map((i) => `${i.status === "Unclear" ? "? " : ""}${i.polarity === "exclude" ? "no " : ""}${i.value}`);
 const base = saveVersion(localAnalysis("Need a website with login and a gallery. 5 pages.").items)!;
 
+// The same two steps the server runs on an AI answer.
+function live(text: string, proposals: Proposal[], clientName?: string | null) {
+  const prep = prepare(text, clientName);
+  return addSkipped(prep, buildAnalysis(prep, proposals, { kind: "live", model: "synthetic-fixture" }));
+}
 function change(message: string, proposals?: Proposal[]) {
   const l = laterMessage(base, message);
   const result = proposals
-    ? buildAnalysis(prepare(l.text, l.clientName), proposals, { kind: "live", model: "synthetic-fixture" })
+    ? live(l.text, proposals, l.clientName)
     : localAnalysis(l.text, l.clientName);
   return compareScope(base, result, l.text, l.start);
 }
@@ -88,6 +94,26 @@ describe("one feature swapped for another", () => {
     const whole = "Swap the login for Google sign-in";
     const d = lines(change(`${whole}.`, [said("deliverable", "website"), said("feature", "login", whole), said("feature", "Google sign-in", whole)]));
     expect(d).toEqual({ ...none, changed: ["login > Google sign-in"] });
+  });
+  // gpt-oss-20b did this in two of four tries on 27 December 2026.
+  it.each([
+    ["only the old item", [said("feature", "login", "Swap the login for Google sign-in.")]],
+    ["the old item ruled out", [said("feature", "login", "login", { polarity: "exclude" })]],
+    ["neither item", []],
+  ])("asks about both when the AI lists %s", (_name, proposals) => {
+    const d = change("Swap the login for Google sign-in.", [said("deliverable", "website"), ...proposals]);
+    expect({ ...lines(d), open: lines(d).open.sort() }).toEqual({ ...none, open: ["Google sign-in", "login"] });
+    expect(d.open.find((o) => o.item.value === "Google sign-in")!.why).toContain("the AI left this out");
+  });
+  it("adds a left-out replacement once, as a question, and nothing else", () => {
+    const skipped = (text: string, list: Proposal[], client?: string) => live(text, list, client).items.filter((i) => i.rulesApplied.includes(SKIPPED_RULE)).map((i) => `${i.status} ${i.value}`);
+    const site = said("deliverable", "website");
+    expect(skipped("Need a website. Swap the login for Google login.", [site, said("feature", "login")])).toEqual(["Unclear Google login"]);
+    expect(skipped("Need a website. Maybe swap the login for a blog.", [site, said("feature", "login")])).toEqual(["Unclear blog"]);
+    expect(skipped("Need a website. Swap the login for Google sign-in.", [site, said("feature", "Google sign-in")])).toEqual([]);
+    expect(skipped("Need a website. Don't swap the login for Google sign-in.", [site, said("feature", "login")])).toEqual([]);
+    expect(skipped("Need a website. Replace the login with something simpler.", [site, said("feature", "login")])).toEqual([]);
+    expect(skipped("Client: Need a website with login.\nYou: Swap the login for Google sign-in?\nClient: Let me think.", [site, said("feature", "login")], "Client")).toEqual([]);
   });
   it("never raises what the AI marked Unclear", () => {
     const d = lines(change("Swap the login for Google sign-in.", [said("deliverable", "website"), said("feature", "Google sign-in", "Google sign-in", { proposedStatus: "Unclear" })]));
