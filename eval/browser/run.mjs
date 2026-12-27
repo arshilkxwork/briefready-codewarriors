@@ -559,7 +559,7 @@ await check("Client review · a refresh keeps the answers, the note and the rece
 await check("Private review · a forwarded link needs the separate code and returns a matching receipt", async () => {
   await locally("Need a website. Budget under 50k.");
   await page.getByLabel("Project · website", {exact:true}).first().check();
-  await page.getByLabel("Require a separate recipient code").check();
+  await page.getByLabel("Lock the link with a recipient code").check();
   await button("Create signed link").click();
   const code = await page.locator(".recipient-option code").innerText();
   const link = await page.getByRole("link",{name:"Open client view"}).getAttribute("href");
@@ -738,7 +738,7 @@ await check("Agreed changes survive refresh, update the share lines and print th
   await page.locator(".saved-version summary").filter({hasText:"Version 2"}).waitFor();
   await page.reload();
   await page.locator(".saved-version").waitFor(); await openSteps();
-  const share = await page.locator(".share-link label").allTextContents();
+  const share = await page.locator(".client-preview label").allTextContents();
   for (const expected of ["Pages · 7 pages","Features · gallery","Not included · login","To confirm · Features · cart"])
     if (!share.some(s=>s.trim() === expected)) throw Error(share.join(" / "));
   same((await page.locator(".print-checks li").allTextContents()).join("|"),"Website|7 pages|Gallery|Not included: login");
@@ -1033,7 +1033,7 @@ await check("Create signed link is visible before a line is ticked", async () =>
   await create.scrollIntoViewIfNeeded();
   same(await create.isDisabled(), true);
   same(await page.locator("#link-hint").innerText(), "Tick at least one line first.");
-  same(await page.getByLabel("Require a separate recipient code").isVisible(), true);
+  same(await page.getByLabel("Lock the link with a recipient code").isVisible(), true);
   await shot("16-link-before-ticking");
   await page.getByRole("button", { name: /^Tick all \d+ lines$/ }).click();
   same(await create.isDisabled(), false);
@@ -1043,6 +1043,30 @@ await check("Create signed link is visible before a line is ticked", async () =>
   await page.getByRole("button", { name: /^Tick all/ }).click();
   await create.click();
   return page.getByText(/^Signed link for version 1/).innerText();
+});
+await check("Share · ticks and the link survive a refresh, and a new project starts clean", async () => {
+  await locally(`${N}Maybe login later.`);
+  const tick = (name) => page.getByLabel(name, { exact: true }).first();
+  same(await page.getByText("Want to suggest something?").count(), 1);
+  await tick("Project · website").check();
+  await tick("Lock the link with a recipient code").check();
+  await page.locator("#link-days").selectOption("14");
+  await button("Create signed link").click();
+  const made = await page.locator(".link-made").innerText();
+  const href = await page.locator(".link-made a").getAttribute("href");
+  await page.reload();
+  await page.locator(".results").waitFor(); await openSteps();
+  same(await page.locator(".link-made").innerText(), made);
+  same(await page.locator(".link-made a").getAttribute("href"), href);
+  same([await tick("Project · website").isChecked(), await tick("To confirm · Features · login").isChecked(), await page.locator("#link-days").inputValue()].join(), "true,false,14");
+  await button("Paste it in step 3").click();
+  same(await page.evaluate(() => document.activeElement.id), "reply");
+  // Another choice of lines needs another link.
+  await tick("To confirm · Features · login").check();
+  same(await page.locator(".link-made").count(), 0);
+  await locally("Need a logo. Budget 5k.");
+  same(await page.locator(".client-preview input:checked").count(), 0);
+  return made.split("\n")[0];
 });
 await check("Quote verdict · missing details prevent a Safe verdict", async () => {
   await locally(`${N}Budget under ₹50k.`);

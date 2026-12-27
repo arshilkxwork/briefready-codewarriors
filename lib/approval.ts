@@ -70,8 +70,13 @@ export function stamp(ms: number): string {
   return new Date(ms).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 }
 
+// Copying from a printed brief breaks the long code over lines.
+const each = (one: string, times: number | string) => `((?:${one}\\s*){${times}})`;
+const WRAPPED_CODE = new RegExp(`Receipt code:\\s*br1\\.\\s*${each("[0-9a-f]", 12)}\\.\\s*${each("\\d", "1,6")}\\.\\s*${each("\\d", 13)}\\.\\s*${each("[0-9a-f]", 64)}`, "gi");
+const unwrap = (text: string) => text.replace(WRAPPED_CODE, (_, ...parts: string[]) => `Receipt code: br1.${parts.slice(0, 4).map((p) => p.replace(/\s/g, "")).join(".")}\n`);
+
 // The reply as the client's chat app may have changed it: spaces and blank lines don't count.
-const tidy = (text: string) => text.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+const tidy = (text: string) => unwrap(text).split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
 
 // The receipt is the last code and the title right above it. Every other line is
 // part of the signed answers, so an added or edited one no longer fits the code.
@@ -114,7 +119,7 @@ export function approvalsText(records: string[], site: string, markdown = false)
 }
 export const hasReceipt = (reply: string) => /^[ \t]*Receipt code:/im.test(reply);
 // A receipt's date and code aren't requirements, so they never reach the checker.
-export const withoutReceipt = (reply: string) => reply.replace(RECEIPT_LINES, "").trimEnd();
+export const withoutReceipt = (reply: string) => unwrap(reply).replace(RECEIPT_LINES, "").trimEnd();
 
 // --------------------------------------------------------------- calls
 

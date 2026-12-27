@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import type { AnalyzeResponse, ReviewItem } from "@/lib/contracts";
+import type { Share } from "@/lib/storedDraft";
 import { FIELD_LABELS, formatValue, type EditableBrief, type EditableChecklist } from "@/lib/templates";
 import { retrySeconds } from "@/lib/http";
 import { openLines, proposalLines } from "@/lib/proposals";
@@ -62,99 +63,83 @@ const WHY_UNSIGNED: Partial<Record<Failure, string>> = {
   not_configured: "Signed links aren't set up on this server.",
   rate_limited: "Too many links were signed in the last minute.",
 };
-type Link = { for: string; path: string; expires: number | null; why: string; code?: string };
 
-export function ClientReview({ items, brief, checklist, version, onIssue }: { onIssue: (id:string, protectedLink:boolean)=>void; items: ReviewItem[]; brief: EditableBrief; checklist: EditableChecklist; version: number }) {
+export function ClientReview({ items, brief, checklist, version, share, onShare, onIssue, onReply }: {
+  items: ReviewItem[]; brief: EditableBrief; checklist: EditableChecklist; version: number;
+  share: Share; onShare: Dispatch<SetStateAction<Share>>; onIssue: (id: string, protectedLink: boolean) => void; onReply: () => void;
+}) {
   const proposals = proposalLines(brief, checklist);
-  const [votes, setVotes] = useState<Record<string,string>>({});
   const lines = [...new Set([...brief.filter(s => !s.edited && s.itemIds.length).map(s => s.label + " · " + s.value),
     ...openLines(items), ...proposals.map(p => "Proposed · " + p)])];
-  const [selected,setSelected] = useState<string[]>([]);
-  const [days,setDays] = useState<number>(7);
+  const { selected, days, locked } = share;
   const [busy,setBusy] = useState(false);
-  const [privateLink,setPrivateLink] = useState(false);
   const [failure,setFailure] = useState("");
-  const [made,setMade] = useState<Link | null>(null);
+  const change = (next: Partial<Share>) => { setFailure(""); onShare(now => ({ ...now, ...next })); };
   const included = lines.filter(line=>selected.includes(line));
   const plain = reviewPath(included);
   // A link belongs to the lines, days and version it was made for.
-  const want = JSON.stringify([included, days, version, privateLink]);
-  const link = made?.for === want ? made : null;
+  const want = JSON.stringify([included, days, version, locked]);
+  const link = share.made?.for === want ? share.made : null;
   async function create() {
     if (!plain || busy) return;
     setBusy(true);
-    setMade(null);
-    setFailure("");
+    change({ made: null });
     try {
       const signed = await signLines(included, version, days);
       const path = signed.ok ? signedPath({ ...signed.link, lines: included }) : null;
       if (signed.ok && path) {
-        const destination = privateLink ? await protectReview(path) : {path};
-        onIssue(signed.link.id, privateLink);
-        setMade({for:want, ...destination, expires:signed.link.expires, why:""});
-      } else if (privateLink) {
-        setFailure("Could not protect this review. No link was created. Try again.");
+        const destination = locked ? await protectReview(path) : {path};
+        onIssue(signed.link.id, locked);
+        change({ made: { for: want, ...destination, expires: signed.link.expires, why: "" } });
+      } else if (locked) {
+        setFailure("Could not lock this review. No link was created. Try again.");
       } else {
-        setMade({for:want, path:plain, expires:null, why:(!signed.ok && WHY_UNSIGNED[signed.reason]) || "The signing service couldn't be reached."});
+        change({ made: { for: want, path: plain, expires: null, why: (!signed.ok && WHY_UNSIGNED[signed.reason]) || "The signing service couldn't be reached." } });
       }
     } catch {
       setFailure("Could not create this review. Check your connection and try again.");
     } finally { setBusy(false); }
   }
   return <div className="client-preview">
-    <h3>You propose</h3>
-    <p className="group-note">Edit a brief field or add a checklist line to suggest a decision. Only the client can approve it.</p>
-    {proposals.length > 0 && <><ul>{proposals.map((p,i) => <li key={i}>{p}</li>)}</ul>
-      <CopyButton label="Copy proposals" getText={() => "Proposed for your review\n" + proposals.join("\n")} /></>}
-    <section className="share-link">
-      <h3>Create a client review link</h3>
-      <p>Tick the lines to share, then create the link. Lines marked “To confirm” are still unclear, so the client can settle them.</p>
-      {lines.length > 1 && <p><button type="button" className="link-btn" onClick={()=>setSelected(included.length === lines.length ? [] : lines)}>
-        {included.length === lines.length ? "Clear all lines" : `Tick all ${lines.length} lines`}</button></p>}
-      {lines.map(line=><p key={line}><label><input type="checkbox" checked={selected.includes(line)}
-        onChange={e=>setSelected(e.target.checked ? [...selected,line] : selected.filter(l=>l!==line))}/> {line}</label></p>)}
-      {!lines.length && <p>Add a proposal first.</p>}
-      {included.length > 0 && !plain && <p id="link-hint" role="alert">Shorten the selected items or share fewer at once.</p>}
-      {lines.length > 0 && <div className="recipient-option">
-        <label><input type="checkbox" checked={privateLink} disabled={busy}
-          onChange={e=>{ setPrivateLink(e.target.checked); setFailure(""); setMade(null); }}/> Require a separate recipient code</label>
-        <p className="group-note">Send the code through a second channel you already trust, such as the client&apos;s known phone number. A forwarded link alone won&apos;t open. This checks access to both channels, not legal identity.</p>
-      </div>}
+    <h3>Create a client review link</h3>
+    <p>Tick the lines to share, then create the link. “To confirm” lines are still unclear, so the client can settle them.</p>
+    {lines.length > 1 && <p><button type="button" className="link-btn" onClick={()=>change({ selected: included.length === lines.length ? [] : lines })}>
+      {included.length === lines.length ? "Clear all lines" : `Tick all ${lines.length} lines`}</button></p>}
+    {lines.map(line=><p key={line}><label><input type="checkbox" checked={selected.includes(line)}
+      onChange={e=>change({ selected: e.target.checked ? [...selected,line] : selected.filter(l=>l!==line) })}/> {line}</label></p>)}
+    {proposals.length > 0 ? <p><CopyButton label="Copy proposals" getText={() => "Proposed for your review\n" + proposals.join("\n")} /></p>
+      : <p className="group-note">Want to suggest something? Edit a brief field or add a checklist line in step 2. It shows up here as “Proposed”, and only the client can approve it.</p>}
+    {included.length > 0 && !plain && <p id="link-hint" role="alert">Shorten the selected items or share fewer at once.</p>}
+    {lines.length > 0 && <>
+      <div className="recipient-option">
+        <label><input type="checkbox" checked={locked} disabled={busy}
+          onChange={e=>change({ locked: e.target.checked, made: null })}/> Lock the link with a recipient code</label>
+        <p className="group-note">The link opens only with its code. Send the code another way, such as a call or SMS to a number you know is the client&apos;s. It shows they can reach both, not who they are.</p>
+      </div>
       {failure && <p role="alert">{failure}</p>}
-      {lines.length > 0 && <div className="row-actions">
+      <div className="row-actions">
         <label htmlFor="link-days">Link works for</label>
-        <select id="link-days" value={days} onChange={e=>setDays(Number(e.target.value))}>
+        <select id="link-days" value={days} onChange={e=>change({ days: Number(e.target.value) })}>
           {EXPIRY_DAYS.map(d=><option key={d} value={d}>{d} days</option>)}
         </select>
         <button type="button" className="btn btn-primary" disabled={busy || !plain} aria-describedby={plain ? undefined : "link-hint"} onClick={()=>void create()}>{busy ? "Signing…" : "Create signed link"}</button>
         {!included.length && <span id="link-hint" className="group-note">Tick at least one line first.</span>}
+      </div>
+    </>}
+    {link && <div className={`link-made${link.expires ? "" : " link-unsigned"}`}>
+      <p role="status">{link.expires ? `Signed link for version ${version}. It stops working on ${stamp(link.expires)}.`
+        : `${link.why} This link is unsigned: it doesn't expire, and an edited copy can't be spotted.`}</p>
+      {link.code && <div className="recipient-option">
+        <strong>Send separately</strong>
+        <p>Save the code before you close this tab. We don&apos;t have a copy.</p>
+        <code>{link.code}</code> <CopyButton label="Copy recipient code" getText={()=>link.code!}/>
       </div>}
-      {link && <div className={`link-made${link.expires ? "" : " link-unsigned"}`}>
-        <p role="status">{link.expires ? `Signed link for version ${version}. It stops working on ${stamp(link.expires)}.`
-          : `${link.why} This link is unsigned: it doesn't expire, and an edited copy can't be spotted.`}</p>
-        {link.code && <div className="recipient-option">
-          <strong>Send separately</strong>
-          <p>Save the code before you leave this page. It cannot be recovered.</p>
-          <code>{link.code}</code> <CopyButton label="Copy recipient code" getText={()=>link.code!}/>
-        </div>}
-        <div className="row-actions">
-          <a href={link.path} target="_blank" rel="noreferrer">Open client view</a>
-          <CopyButton key={link.path} label="Copy review link" getText={()=>window.location.origin + link.path}/>
-        </div>
-      </div>}
-      <p className="group-note">Signing sends a fingerprint (SHA-256) of the chosen lines to our server, never the lines. Anyone with an ordinary link can read the lines. A recipient code encrypts them. Omit private details. A signed link can&apos;t be edited unnoticed, but it can&apos;t be called back before it expires. Only the latest link created in this draft is matched automatically.</p>
-    </section>
-    <details>
-      <summary>Preview client approval</summary>
-      <p>Local simulation. Choices stay on this screen. No link is sent and the brief stays unchanged.</p>
-      {lines.length === 0 && <p>Add a proposal to try the preview.</p>}
-      {lines.map(line => <fieldset key={line}>
-        <legend>{line}</legend>
-        {["Approve", "Change", "Not sure"].map(choice =>
-          <button key={choice} type="button" className="btn btn-secondary" aria-pressed={votes[line] === choice}
-            onClick={() => setVotes(v => ({...v, [line]: choice}))}>{choice}</button>)}
-      </fieldset>)}
-      <p role="status">{lines.filter(l => votes[l] === "Approve").length} of {lines.length} approved in this preview</p>
-    </details>
+      <div className="row-actions">
+        <a href={link.path} target="_blank" rel="noreferrer">Open client view</a>
+        <CopyButton key={link.path} label="Copy review link" getText={()=>window.location.origin + link.path}/>
+      </div>
+      <p>The client copies a reply back into your chat. <button type="button" className="link-btn" onClick={onReply}>Paste it in step 3</button>.</p>
+    </div>}
+    <p className="group-note">Anyone with the link can read these lines, so leave out private details or lock it with a code. A signed link can&apos;t be edited unnoticed, and it can&apos;t be called back before it expires. Our server only gets a fingerprint (SHA-256) of the lines.</p>
   </div>;
 }

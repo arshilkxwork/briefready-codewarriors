@@ -1195,6 +1195,9 @@ a.btn {
 .link-made { margin: 12px 0; padding: 10px 14px; border-radius: var(--radius-m); background: var(--confirmed-hl); }
 .link-made.link-unsigned { background: var(--unclear-hl); }
 .link-made p { margin: 0; }
+.client-preview > p > label { display: inline-block; padding: .3rem 0; }
+.review-step .row-actions + .group-note { margin-top: .6rem; }
+.link-made .row-actions { margin: .6rem 0; }
 .changes textarea { margin-bottom: 0; }
 .changes .row-actions + p { margin: 12px 0 2px; }
 .saved-version { margin-bottom: 12px; }

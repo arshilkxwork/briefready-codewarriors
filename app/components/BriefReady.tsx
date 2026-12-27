@@ -1,6 +1,6 @@
 "use client";
 
-import { sameRequest, StoredDraft, type Stored, type FollowUp } from "@/lib/storedDraft";
+import { NEW_SHARE, sameRequest, StoredDraft, type Share, type Stored, type FollowUp } from "@/lib/storedDraft";
 import Approvals from "./Approvals";
 import QuoteCheck from "./QuoteCheck";
 import BlockedBanner from "./BlockedBanner";
@@ -106,6 +106,7 @@ export default function BriefReady() {
   const [showMasked, setShowMasked] = useState(false);
   const [followUp, setFollowUp] = useState<FollowUp>({message:""});
   const [baseline, setBaseline] = useState<Baseline | null>(null);
+  const [share, setShare] = useState<Share>(NEW_SHARE);
   // Signed replies added to this project.
   const [approvals, setApprovals] = useState<string[]>([]);
   // Every link made for this project, and whether it needs a code. The client may answer
@@ -188,6 +189,7 @@ export default function BriefReady() {
       setReply(s.reply ?? "");
       setPrice(s.price ?? "");
       setApprovals((s.approvals ?? []).filter((r) => readAnswers(r).receipt));
+      setShare(s.share ?? NEW_SHARE);
       setPhase("done");
       try {
         const links = JSON.parse(sessionStorage.getItem(ISSUED_KEY) ?? "[]");
@@ -200,13 +202,13 @@ export default function BriefReady() {
 
   useEffect(() => {
     if (phase !== "done" || !result || !origin) return;
-    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price, approvals };
+    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price, approvals, share };
     try {
       sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
     } catch {
       // storage full or disabled: edits still live in memory
     }
-  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price, approvals]);
+  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price, approvals, share]);
 
   useEffect(() => {
     try {
@@ -249,6 +251,7 @@ export default function BriefReady() {
       forgetApprovals();
     }
     if (!keepEdits) setReceipt(null);
+    if (src !== analyzedText || result?.thread.clientName !== res.thread.clientName) setShare(NEW_SHARE);
     setFellToLocal(false);
     setPreserve(null);
     setSentQuestions(res.questions.slice(0, TOP_QUESTIONS));
@@ -615,6 +618,7 @@ export default function BriefReady() {
                   setBaseline(null);
                   setFollowUp({message:""});
                   setReceipt(null);
+                  setShare(NEW_SHARE);
                   forgetApprovals();
                   answered.current.clear();
                   setFellToLocal(false);
@@ -854,7 +858,8 @@ export default function BriefReady() {
                   </ReviewStep>
 
                   <ReviewStep id="step-share" title="4 · Share and approve">
-                    <ClientReview key={analyzedText + clientName} items={result.items} brief={brief} checklist={checklist} version={baseline?.version ?? 1} onIssue={trackIssue} />
+                    <ClientReview key={analyzedText + clientName} items={result.items} brief={brief} checklist={checklist} version={baseline?.version ?? 1}
+                      share={share} onShare={setShare} onIssue={trackIssue} onReply={() => openStep("step-ask", "reply")} />
                     <Approvals records={approvals} />
                     <h3>Take the brief with you</h3>
                     <p className="group-note">Every copy, download and PDF includes the original, unmasked request. Review it before sharing.</p>
