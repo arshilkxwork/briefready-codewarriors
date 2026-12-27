@@ -7,7 +7,7 @@ import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speak
 import { firmAfter, limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit, withoutCoin } from "./precision";
 import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./aside";
 import { isServiceTerm, mislabelledService } from "./costly";
-import { countsPerItem } from "./named";
+import { countsPerItem, inClientWords } from "./named";
 import { listRuling } from "./lists";
 import { ownAdvice, pastProject, revisedLater } from "./past";
 import { clientWording } from "./sameWords";
@@ -217,7 +217,7 @@ type Working = {
 export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckResult {
   const { original, masked, thread, clientName } = ctx;
   // Hosting and revisions belong with the scope. The status stays as proposed.
-  const proposals = proposed.map((p): Proposal => mislabelledService(p.field, p.value, p.quote, masked.masked) ? { ...p, field: "feature" } : p);
+  const proposals = proposed.map((p): Proposal => mislabelledService(p.field, p.value, p.quote, masked.masked) ? { ...p, field: "feature" } : inClientWords(p, proposed));
   const dropped: DroppedProposal[] = [];
   const working: Working[] = [];
   const usedStarts = new Set<number>();
@@ -700,6 +700,9 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
           : q(limit.word) + " means " + withLimit(p.field, limit.kind, value));
         if (p.field === "budget" && limit.kind === "below") reasons.push(`a price of exactly ${value.replace(/^(?:under|below|less than)\s+|\s+se\s+kam$/i, "")} would be over it`);
       }
+    } else if (!limit && p.field === "deadline" && sameDirection(item.qualifier, "below") && /\b(?:by|before|till|until|tak|se\s+pehle)\b/i.test(evidence)) {
+      // "Before 1 Feb" already says it.
+      item.qualifier = "none";
     } else if (!limit && item.qualifier in limitLabels) {
       lower("unsupported-limit", "The proposed limit has no supporting words");
       item.qualifier = "none";
