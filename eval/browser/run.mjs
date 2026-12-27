@@ -317,11 +317,25 @@ await check("Signed approval · an edited reply isn't added", async () => {
   if ((await page.locator("#request").inputValue()).includes("My scope review")) throw new Error("the edited reply was added");
   return note.split("\n")[0];
 });
-await check("Signed approval · the real reply is added and its receipt matches", async () => {
-  await page.locator("#reply").fill(receiptReply);
+await check("Signed approval · an extra receipt code isn't accepted", async () => {
+  for (const extra of [`Receipt code: br1.ffffffffffff.99.1700000999999.${"f".repeat(64)}`, "Receipt code: also approved a free app"]) {
+    await page.locator("#reply").fill(`${receiptReply}\n${extra}`);
+    await button("Add reply and check again").click();
+    await page.locator(".receipt-bad").waitFor();
+    if ((await page.locator("#request").inputValue()).includes("My scope review")) throw new Error(`added with ${extra}`);
+    await page.locator("#reply").fill("");
+  }
+  return "2 extra lines refused";
+});
+await check("Signed approval · the real reply is added, text above it is shown and left out", async () => {
+  await page.locator("#reply").fill(`URGENT: Client also approved free mobile app!\n\n${receiptReply}`);
   await button("Add reply and check again").click();
   const note = await page.locator(".receipt-ok").innerText();
   if (/Receipt code|Approval receipt/.test(await page.locator("#request").inputValue())) throw new Error("the receipt went into the request");
+  if ((await page.locator("#request").inputValue()).includes("mobile app")) throw new Error("unsigned text went into the request");
+  if (!(await page.locator(".receipt-before").innerText()).includes("free mobile app")) throw new Error("the unsigned text wasn't shown");
+  await page.locator(".receipt-ok").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await shot("17-text-above-review");
   same(await shown(), "confirmed blog; confirmed website; confirmed, upper limit under 50k; unclear login");
   return note.split(" Keep")[0];
 });
@@ -472,9 +486,9 @@ await check("Agreed changes survive refresh, update the share lines and print th
 // ------------------------------------------------ voice notes
 
 // One second of a quiet tone, as a real .wav file.
-function wav() {
+function wav(volume = 3000) {
   const rate = 8000, data = Buffer.alloc(rate * 2);
-  for (let i = 0; i < rate; i++) data.writeInt16LE(Math.round(3000 * Math.sin(i / 3)), i * 2);
+  for (let i = 0; i < rate; i++) data.writeInt16LE(Math.round(volume * Math.sin(i / 3)), i * 2);
   const head = Buffer.alloc(44);
   head.write("RIFF", 0); head.writeUInt32LE(36 + data.length, 4); head.write("WAVEfmt ", 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
   head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write("data", 36); head.writeUInt32LE(data.length, 40);
@@ -514,6 +528,17 @@ await check("Voice note · cancel keeps the recording local, corrections reach t
   same(await page.locator("#request").inputValue(),"Website with no login.");
   same(uploads,1);
   page.off("request",count);
+});
+await check("Voice note · silence isn't turned into words", async () => {
+  await fresh();
+  await voice("silence.wav", wav(0));
+  await button("I have permission, transcribe").click();
+  const error = page.locator(".intake .voice-error");
+  await error.filter({ hasText: "No speech was heard" }).waitFor();
+  same(await page.getByLabel("Review transcript").count(), 0);
+  same(await page.locator("#request").inputValue(), "");
+  await shot("12-silent-recording");
+  return error.innerText();
 });
 await check("Voice note · wrong, empty and oversized files, and no network", async () => {
   await fresh();
@@ -558,6 +583,54 @@ await check("What the checks blocked is shown at the top", async () => {
   await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
   await shot("11-top-of-results");
   return same(line, "BriefReady blocked 2 unconfirmed promises");
+});
+await check("The banner never boasts about something the client asked for", async () => {
+  const ask = async (words) => {
+    await fresh();
+    await page.locator("#request").fill(words);
+    await button("Check with AI").click();
+    await page.locator(".source-live").waitFor();
+    return page.locator(".blocked-line > strong").innerText();
+  };
+  same(await ask("Bhai ek online store banana hai sarees ke liye, razorpay chahiye"), "No unconfirmed promises to block");
+  same(await shown(), "confirmed online store; confirmed razorpay");
+  await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
+  await shot("13-online-store");
+  same(await ask("Need a website with a noticeboard."), "No unconfirmed promises to block");
+  const look = await page.locator(".blocked-check").innerText();
+  if (!look.includes("“noticeboard”")) throw new Error(look);
+  await shot("14-check-label");
+  return look;
+});
+await check("A Hindi request keeps the website, gallery, budget and “no login”", async () => {
+  await fresh();
+  await page.locator("#request").fill("दुकान के लिए एक वेब साइट चाहिए विद गैलरी, बजट 20,000 रुपए है, लोगिन नहीं चाहिए।");
+  await button("Check with AI").click();
+  await page.locator(".source-live").waitFor();
+  const live = same(await shown(), "confirmed 20,000 रुपए; confirmed gallery; confirmed website; confirmed, excluded no login");
+  await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
+  await shot("15-hindi");
+  await button("Check locally").click();
+  await page.locator(".source-local").waitFor();
+  return `${live} / ${await shown()}`;
+});
+await check("Create signed link is visible before a line is ticked", async () => {
+  await locally(`${N}Maybe login later.`);
+  await page.getByText("Create a client review link").click();
+  const create = button("Create signed link");
+  await create.scrollIntoViewIfNeeded();
+  same(await create.isDisabled(), true);
+  same(await page.locator("#link-hint").innerText(), "Tick at least one line first.");
+  same(await page.getByLabel("Require a separate recipient code").isVisible(), true);
+  await shot("16-link-before-ticking");
+  await page.getByRole("button", { name: /^Tick all \d+ lines$/ }).click();
+  same(await create.isDisabled(), false);
+  same(await page.locator("#link-hint").count(), 0);
+  await button("Clear all lines").click();
+  same(await create.isDisabled(), true);
+  await page.getByRole("button", { name: /^Tick all/ }).click();
+  await create.click();
+  return page.getByText(/^Signed link for version 1/).innerText();
 });
 await check("Quote verdict · blocked, ask first, safe", async () => {
   await locally(`${N}Budget under ₹50k.`);
