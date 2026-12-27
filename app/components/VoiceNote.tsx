@@ -1,13 +1,15 @@
 "use client";
 import CopyButton from "./CopyButton";
+import Corrections from "./Corrections";
 
 import { useEffect, useRef, useState } from "react";
 import { AUDIO_ACCEPT, checkAudio } from "@/lib/audio";
-import { clock, type Moment, type Recording } from "@/lib/evidence";
+import { clock, corrections, type Moment, type Recording } from "@/lib/evidence";
+import { MAX_TRANSCRIPT, takeTranscriptReply, transcriptPath } from "@/lib/transcriptLink";
 import type { Cue } from "@/lib/transcribe";
 
 type Note = { file: File; url: string };
-type Transcript = { text: string; cues: Cue[]; unsure: boolean };
+type Transcript = { heard: string; text: string; cues: Cue[]; unsure: boolean; fromClient: boolean };
 
 // A computer voice reading an invented request. docs/voice-checks.md says how it was made.
 const SAMPLE = "/sample-voice-note.mp3";
@@ -20,10 +22,12 @@ export function Replay({ moment, play }: { moment: Moment; play: Playback["play"
     Replay {clock(moment.start)} in the voice note{moment.corrected && " · corrected in the transcript"}</button>;
 }
 
-export default function VoiceNote({ id, disabled, sample = false, onText, onPlayback }: { sample?: boolean; onPlayback?: (p: Playback | null)=>void; id: string; disabled?: boolean; onText: (text: string) => void }) {
+export default function VoiceNote({ id, disabled, sample = false, onText, onPlayback }: { sample?: boolean; onPlayback?: (p: Playback | null)=>void; id: string; disabled?: boolean; onText: (text: string, before: string) => void }) {
   const [note,setNote] = useState<Note | null>(null);
   const [review,setReview] = useState<Transcript | null>(null);
   const [added,setAdded] = useState(false);
+  // The text already in the request, so a later correction replaces it.
+  const [used,setUsed] = useState("");
   const [language,setLanguage] = useState("auto");
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
@@ -46,6 +50,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
     onPlayback?.(null);
     setReview(null);
     setAdded(false);
+    setUsed("");
     setBusy(false);
     setError("");
     setIsSample(false);
@@ -100,12 +105,19 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
       }
       const cues = Array.isArray(data.cues) ? data.cues.filter((c:Cue) =>
         typeof c?.text === "string" && Number.isFinite(c.start) && c.start >= 0 && c.end > c.start) : [];
-      setReview({text:data.text.trim(), cues, unsure:data.unsure === true});
+      setReview({heard:data.text.trim(), text:data.text.trim(), cues, unsure:data.unsure === true, fromClient:false});
     } catch {
       if (!controller.signal.aborted) setError("Couldn't reach BriefReady's server. You can still type or paste what the client said.");
     } finally {
       if (running.current === controller) { running.current = null; setBusy(false); }
     }
+  }
+
+  // A reply from the client's page replaces the text, wherever it was pasted.
+  function edit(value: string) {
+    if (!review) return;
+    const reply = takeTranscriptReply(value);
+    setReview({...review, text:reply ?? value, fromClient:reply !== null});
   }
 
   function play(start:number) {
@@ -115,6 +127,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
     void player.play().catch(()=>setError("Use the audio controls to replay this recording."));
   }
 
+  const path = review && transcriptPath(review.text);
   return <div className={over ? "voice is-over" : "voice"}
     onDragOver={e=>{ if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
     onDragLeave={()=>setOver(false)}
@@ -139,22 +152,36 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
       </div>}
       {review && <>
         <p className="voice-done" role="status">{review.unsure && "Parts were hard to hear. "}
-          {added ? "Reviewed transcript added." : "Replay and check exclusions, amounts, currency and dates before adding this text."}</p>
+          {added ? review.fromClient ? "Added the text your client sent back." : "Reviewed transcript added." : "Replay and check exclusions, amounts, currency and dates before adding this text."}</p>
         {review.cues.length > 0 && <div aria-label="Original spoken evidence" className="voice-evidence">
           {review.cues.map((c,i)=><button key={i} type="button" className="link-btn voice-cue" onClick={()=>play(c.start)}>
             Play {clock(c.start)} · {c.text}</button>)}
         </div>}
-        {!added && <>
-          <label>Review transcript<textarea rows={4} value={review.text}
-            onChange={e=>setReview({...review,text:e.target.value})}/></label>
-          {review.text.trim() && <div className="voice-row">
-            <CopyButton label="Copy transcript for client review" getText={()=>`Please check this voice-note transcript, especially quantities, currency, dates and exclusions. Reply with the corrected text if anything is wrong.\n\n${review.text.trim()}`}/>
-            <span className="group-note">Send the text only to the client with their permission. Paste their corrections into the transcript above.</span>
+        {added ? <button type="button" className="btn btn-secondary" disabled={disabled} onClick={()=>setAdded(false)}>Correct the transcript</button> : <>
+          <label>Review transcript<textarea rows={4} maxLength={MAX_TRANSCRIPT} value={review.text}
+            onPaste={e=>{ const pasted = e.clipboardData.getData("text"); if (takeTranscriptReply(pasted)) { e.preventDefault(); edit(pasted); } }}
+            onChange={e=>edit(e.target.value)}/></label>
+          <Corrections list={corrections(review.heard, review.text)}/>
+          {review.fromClient && <p className="group-note" role="status">This is the text your client sent back.</p>}
+          {review.text.trim() && <div className="ask-client">
+            <strong>Not sure about a word? Ask the client</strong>
+            {path ? <>
+              <p>They correct the words on their own page and send you a reply. Paste it into the box above. Send this only to the client.</p>
+              <div className="row-actions">
+                <CopyButton key={path} label="Copy link for the client" getText={()=>window.location.origin + path}/>
+                <a href={path} target="_blank" rel="noreferrer">Open the client&apos;s page</a>
+              </div>
+            </> : <>
+              <p>This transcript is too long for a link. Send the text to the client, then paste their corrections into the box above.</p>
+              <CopyButton label="Copy transcript as text" getText={()=>`Please check this voice-note transcript, especially quantities, currency, dates and exclusions. Reply with the corrected text if anything is wrong.\n\n${review.text.trim()}`}/>
+            </>}
           </div>}
           <button className="btn btn-primary" type="button" disabled={disabled || !review.text.trim()}
             onClick={()=>{
-              onPlayback?.({transcript:review.text.trim(), cues:review.cues, play});
-              onText(review.text.trim());
+              const text = review.text.trim();
+              onPlayback?.({transcript:text, cues:review.cues, play});
+              onText(text, used);
+              setUsed(text);
               setAdded(true);
             }}>Use reviewed transcript</button>
         </>}

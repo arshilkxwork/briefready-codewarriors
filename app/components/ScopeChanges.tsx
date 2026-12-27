@@ -8,6 +8,7 @@ import { MAX_INPUT_CHARS } from "@/lib/contracts";
 import { budgetLimit, checkExtra, priceLabel, statedBudget } from "@/lib/quote";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { localAnalysis } from "@/lib/local";
+import { addTranscript } from "@/lib/transcriptLink";
 import { clock, evidenceIn } from "@/lib/evidence";
 import CopyButton from "./CopyButton";
 import VoiceNote, { Replay, type Playback } from "./VoiceNote";
@@ -133,7 +134,7 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
       {baseline.extras?.map((e) => <p key={e.version}>Agreed for version {e.version}: {[e.price && `${e.price} extra`, e.time].filter(Boolean).join(", ")}</p>)}
       <button type="button" className="link-btn" onClick={() => { running.current?.abort(); onBaseline(null); }}>Forget version {baseline.version}</button>
     </details>
-    <VoiceNote id="later-voice" disabled={busy} onPlayback={onPlayback} onText={(t) => setMessage(message.trim() ? `${message.trimEnd()}\n${t}` : t)} />
+    <VoiceNote id="later-voice" disabled={busy} onPlayback={onPlayback} onText={(t, before) => setMessage(addTranscript(message, t, before))} />
     <label htmlFor="later" className="field-label">Client&apos;s later message</label>
     <textarea id="later" rows={4} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)}
       placeholder={"For example: Please also add a gallery, drop the login, and make it 7 pages."} />

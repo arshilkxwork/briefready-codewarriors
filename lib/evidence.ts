@@ -8,7 +8,8 @@ export type Moment = { start: number; corrected: boolean };
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 type Word = { word: string; start: number; end: number };
-const wordsOf = (text: string): Word[] => [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
+// A currency sign counts as a word: "£40,000" and "₹40,000" aren't the same budget.
+const wordsOf = (text: string): Word[] => [...text.matchAll(/\p{Sc}|[\p{L}\p{M}\p{N}]+/gu)]
   .map((m) => ({ word: m[0].toLowerCase(), start: m.index, end: m.index + m[0].length }));
 
 // For each word of `a`, its place in `b` or -1. Takes the longest shared run first, then
@@ -63,4 +64,23 @@ export function evidenceIn({ transcript, cues }: Recording, text: string): (star
     const place = near >= 0 ? at[near] : at.find((j) => j >= 0) ?? -1;
     return { start: heard[place]?.start ?? 0, corrected };
   };
+}
+
+export type Correction = { heard: string; now: string };
+
+// The words that differ between what was heard and the reviewed text, in order.
+export function corrections(heard: string, text: string): Correction[] {
+  const before = wordsOf(heard), after = wordsOf(text);
+  const at = align(after.map((w) => w.word), before.map((w) => w.word));
+  const part = (source: string, words: Word[], from: number, to: number) => (from < to ? source.slice(words[from].start, words[to - 1].end) : "");
+  const out: Correction[] = [];
+  for (let i = 0, j = 0; i < after.length || j < before.length;) {
+    if (i < after.length && at[i] === j) { i++; j++; continue; }
+    const from = i;
+    while (i < after.length && at[i] < 0) i++;
+    const to = i < after.length ? at[i] : before.length;
+    out.push({ heard: part(heard, before, j, to), now: part(text, after, from, i) });
+    j = to;
+  }
+  return out;
 }
