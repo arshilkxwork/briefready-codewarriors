@@ -24,7 +24,7 @@
 .receipt-limits { font-size: .9rem; margin: 0; }
 .shared-review .row-actions + p { margin-top: .8rem; }
 
-.shared-review input[type=password] {
+.shared-review input[type=password], .shared-review input[type=text] {
   display: block;
   width: min(100%, 24rem);
   padding: .75rem;

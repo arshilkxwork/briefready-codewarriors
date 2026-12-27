@@ -45,6 +45,7 @@ export const StoredDraft = z.object({
   result: analysis,
   reply: text.optional(),
   price: text.optional(),
+  approvals: strings.optional(),
   followUp: z.object({
     message: text,
     price: text.optional(),

@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { checkLink, CHOICES, getReceipt, readSigned, receiptCode, receiptTitle, stamp, type Failure, type Receipt, type SignedReview } from "@/lib/approval";
+import { checkLink, CHOICES, getReceipt, readSigned, approvalRecord, stamp, withName, type Failure, type Receipt, type SignedReview } from "@/lib/approval";
 import { unlockReview } from "@/lib/recipient";
 import { readReview } from "@/lib/share";
 import CopyButton from "../components/CopyButton";
+import ReceiptSheet from "../components/ReceiptSheet";
 import "./review.css";
 
 type Seal = "unsigned" | "checking" | "valid" | Failure;
@@ -19,7 +20,7 @@ function split(line: string) {
 const UNCHECKED: Seal[] = ["offline", "not_configured", "rate_limited"];
 
 // Unsent answers stay in this tab, so a refresh doesn't lose them. They belong to one link.
-type Kept = { answers: Record<number,string>; note: string; receipt: Receipt | null };
+type Kept = { answers: Record<number,string>; note: string; name: string; receipt: Receipt | null };
 const keptKey = (opened: Opened) => "briefready:answers:" + (opened.signed?.id ?? JSON.stringify(opened.lines));
 function readKept(opened: Opened): Kept {
   try {
@@ -27,10 +28,11 @@ function readKept(opened: Opened): Kept {
     if (kept) return {
       answers: Object.fromEntries(Object.entries(kept.answers).filter(([i,a]) => opened.lines[Number(i)] && CHOICES.some(c => c === a))) as Kept["answers"],
       note: typeof kept.note === "string" ? kept.note : "",
+      name: typeof kept.name === "string" ? kept.name : "",
       receipt: typeof kept.receipt?.sig === "string" && Number.isSafeInteger(kept.receipt.at) ? kept.receipt : null,
     };
   } catch { /* Nothing usable was kept. */ }
-  return { answers: {}, note: "", receipt: null };
+  return { answers: {}, note: "", name: "", receipt: null };
 }
 
 export default function ClientPage() {
@@ -40,6 +42,7 @@ export default function ClientPage() {
   const [seal,setSeal] = useState<Seal>("checking");
   const [answers,setAnswers] = useState<Record<number,string>>({});
   const [note,setNote] = useState("");
+  const [name,setName] = useState("");
   const [receipt,setReceipt] = useState<Receipt | null>(null);
   const [busy,setBusy] = useState(false);
   const [problem,setProblem] = useState("");
@@ -50,6 +53,7 @@ export default function ClientPage() {
     setSeal(next.signed ? "checking" : "unsigned");
     setAnswers(kept.answers);
     setNote(kept.note);
+    setName(kept.name);
     setReceipt(kept.receipt);
     setProblem("");
   }
@@ -67,10 +71,10 @@ export default function ClientPage() {
   useEffect(() => {
     if (!opened) return;
     try {
-      if (note || Object.keys(answers).length) sessionStorage.setItem(keptKey(opened), JSON.stringify({ answers, note, receipt }));
+      if (note || name || Object.keys(answers).length) sessionStorage.setItem(keptKey(opened), JSON.stringify({ answers, note, name, receipt }));
       else sessionStorage.removeItem(keptKey(opened));
     } catch { /* Storage is full or off: the answers are still on the page. */ }
-  },[opened, answers, note, receipt]);
+  },[opened, answers, note, name, receipt]);
   const signed = opened?.signed ?? null;
   useEffect(() => {
     if (!signed) return;
@@ -120,7 +124,8 @@ export default function ClientPage() {
   const count = lines.filter((_,i)=>answers[i]).length;
   const done = count === lines.length;
   const reply = ["My scope review", ...lines.map((line,i)=> (i+1) + ". " + answers[i] + " · " + line), note.trim()].filter(Boolean).join("\n");
-  const full = receipt ? `${reply}\n\n${receiptTitle(receipt)}\n${receiptCode(receipt)}` : reply;
+  // The name is for the receipt. Without one, the chat already shows who sent this.
+  const full = receipt ? approvalRecord(withName(reply, name), receipt) : reply;
   // A receipt covers these exact answers, so a new answer needs a new one.
   const edit = (change: () => void) => { change(); setReceipt(null); setProblem(""); };
 
@@ -129,7 +134,7 @@ export default function ClientPage() {
     if (!signed) return;
     setBusy(true);
     const current = window.location.hash;
-    const r = await getReceipt(signed, reply);
+    const r = await getReceipt(signed, withName(reply, name));
     setBusy(false);
     if (window.location.hash !== current) return;
     if (r.ok) return setReceipt(r.receipt);
@@ -162,6 +167,7 @@ export default function ClientPage() {
     </fieldset>; })}
     {!closed && <>
       <label>Changes or questions<textarea maxLength={1200} disabled={busy} value={note} onChange={e=>edit(()=>setNote(e.target.value))}/></label>
+      {signed && <label>Your name for the receipt (optional)<input type="text" autoComplete="name" maxLength={60} disabled={busy} value={name} onChange={e=>edit(()=>setName(e.target.value))}/></label>}
       <p role="status">{count} of {lines.length} reviewed.{!done && " Answer every item to get your reply."}</p>
     </>}
     {!closed && done && <>
@@ -170,18 +176,7 @@ export default function ClientPage() {
         <span className="group-note">Adds the date and a code that shows your answers weren&apos;t changed later.</span>
       </div>}
       {problem && <p role="alert" className="voice-error">{problem}</p>}
-      {receipt && signed && <section className="print-sheet receipt" aria-label="Approval receipt">
-        <h2>Approval receipt</h2>
-        <dl>
-          <div><dt>Answered</dt><dd>{stamp(receipt.at)}</dd></div>
-          <div><dt>Brief version</dt><dd>{receipt.version}</dd></div>
-          <div><dt>Link ID</dt><dd>{receipt.id}</dd></div>
-        </dl>
-        <ol>{lines.map((line,i)=><li key={i}><strong>{answers[i]}</strong> · {line}</li>)}</ol>
-        {note.trim() && <p className="receipt-note">{note.trim()}</p>}
-        <p className="receipt-code">{receiptCode(receipt)}</p>
-        <p className="receipt-limits">Shows which items were on the link, the answers given and when. It isn&apos;t an e-signature: BriefReady doesn&apos;t check who answered.</p>
-      </section>}
+      {receipt && signed && <ReceiptSheet reply={full}/>}
       {!receipt && <pre>{reply}</pre>}
       <div className="row-actions">
         <CopyButton variant={signed && !receipt ? "secondary" : "primary"} label="Copy my reply" getText={()=>full}/>

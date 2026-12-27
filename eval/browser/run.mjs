@@ -2,6 +2,7 @@
 // Needs playwright-core, Google Chrome and a server started with overconfident-model.cjs.
 //   node eval/browser/run.mjs http://localhost:3000 [folder for screenshots] [wording | approvals | screens]
 // Without the last word every check runs. The three groups can also run at the same time.
+import { readFileSync } from "node:fs";
 import { chromium, devices } from "playwright-core";
 
 const base = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
@@ -54,7 +55,7 @@ const shot = async (name, p = page) => {
 // Only the first step starts open. A visitor opens the others from the step links.
 const openSteps = (p = page) => p.locator("details.review-step").evaluateAll((all) => all.forEach((d) => { d.open = true; }));
 const button = (name, p = page) => p.getByRole("button", { name, exact: true });
-const ready = (p) => p.waitForFunction(() => Object.keys(document.querySelector("#request") ?? {}).some((k) => k.startsWith("__reactProps")));
+const ready = (p, box = "#request") => p.waitForFunction((s) => Object.keys(document.querySelector(s) ?? {}).some((k) => k.startsWith("__reactProps")), box);
 const fresh = async (p = page) => {
   // The app saves a restored draft again, so clear it from a page that isn't running the app.
   await p.goto(`${base}/not-a-page`);
@@ -414,7 +415,92 @@ await check("Signed approval · the real reply is added, text above it is shown 
   await button("Add reply and check again").click();
   if (!(await refusal()).includes("already added")) throw new Error("the same reply wasn't recognised");
   same(await page.locator("#request").inputValue(), once);
-  return note.split(" Keep")[0];
+  return note.split(" It's kept")[0];
+});
+await check("Signed approval · the record stays with the brief and can be checked on its own page", async () => {
+  await page.reload();
+  await page.locator(".results").waitFor();
+  await openSteps();
+  same(await page.locator(".approvals li").count(), 1);
+  const summary = (await page.locator(".approvals li span").first().innerText()).replace(/\d{4}-\S+ \S+/, "DATE");
+  await button("Copy record").click();
+  const record = await page.evaluate(() => navigator.clipboard.readText());
+  const saved = page.waitForEvent("download");
+  await button("Download brief").click();
+  if (!readFileSync(await (await saved).path(), "utf8").endsWith(`/receipt\n\n${record}`)) throw new Error("the record isn't in the download");
+  const other = await context.newPage();
+  watch(other);
+  await other.goto(base);
+  await other.getByRole("link", { name: "Check an approval receipt" }).click();
+  const box = other.getByLabel("The client's reply"), go = button("Check this receipt", other);
+  const refused = async (text, title) => { await box.fill(text); await go.click(); same(await other.locator(".receipt-bad strong").innerText(), title); same(await other.locator(".receipt").count(), 0); };
+  await ready(other, "textarea");
+  await refused(record.replace("3. Not sure", "3. Approve"), "This reply doesn't match its receipt.");
+  await refused(record.split("\n\n")[0], "There's no receipt code in this reply.");
+  await refused(record.slice(20), "The start of the reply is missing.");
+  await box.fill(`Also a free app!\n${record}`);
+  await go.click();
+  await other.locator(".receipt-ok").waitFor();
+  if (!(await other.locator(".receipt-before").innerText()).includes("Also a free app!")) throw new Error("the uncovered text wasn't shown");
+  same(await other.locator(".receipt li").allInnerTexts().then((all) => all.join("; ")), "Approve · Project · website; Approve · To confirm · Features · blog; Not sure · To confirm · Features · login");
+  await other.reload();
+  await other.waitForFunction(() => document.querySelector("textarea").value.startsWith("Also a free app!"));
+  await other.close();
+  await page.bringToFront();
+  return summary;
+});
+await check("Signed approval · a corrected answer replaces the first, on either of two links", async () => {
+  await locally(`${N}Maybe a blog later.`);
+  const client = await signedReview(["Project · website", "To confirm · Features · blog"]);
+  // The same click again makes another link. The client may answer either.
+  await page.bringToFront();
+  await button("Create signed link").click();
+  await page.waitForFunction((old) => { const link = document.querySelector(".link-made a"); return link && !link.href.endsWith(old); }, new URL(client.url()).hash);
+  await client.bringToFront();
+  const reply = async (choice) => {
+    await client.locator("fieldset").nth(1).getByLabel(choice, { exact: true }).check();
+    await button("Create my approval receipt", client).click();
+    await client.locator(".receipt").waitFor();
+    await button("Copy my reply", client).click();
+    const text = await client.evaluate(() => navigator.clipboard.readText());
+    await page.bringToFront();
+    await openSteps();
+    await page.locator("#reply").fill(text);
+    await button("Add reply and check again").click();
+    await page.waitForFunction((n) => document.querySelectorAll(".approvals li").length === n, choice === "Approve" ? 1 : 2);
+    await client.bringToFront();
+    return text;
+  };
+  await client.locator("fieldset").nth(0).getByLabel("Approve", { exact: true }).check();
+  await client.getByLabel("Your name for the receipt (optional)").fill("Priya Shah");
+  const first = await reply("Approve");
+  same(await shown(), "confirmed blog; confirmed website");
+  const late = await reply("Not sure");
+  same(await shown(), "confirmed website; unclear blog");
+  if ((await page.locator("#request").inputValue()).includes("Priya")) throw new Error("the name went into the request");
+  await client.close();
+  // Once version 2 is agreed, an answer about version 1 can't undo it.
+  await page.bringToFront();
+  await button("Save as version 1").click();
+  await page.locator("#later").fill("Please also add a gallery.");
+  await button("Find changes locally").click();
+  await button("Client agreed: save version 2").click();
+  await openSteps();
+  await page.locator("#reply").fill(first);
+  await button("Add reply and check again").click();
+  if (!(await refusal()).startsWith("This reply is for version 1, and the brief is now version 2.")) throw new Error("an answer about an older version wasn't recognised");
+  same(await page.locator(".approvals li").count(), 2);
+  // The tab was closed before the reply came, so its link is unknown now.
+  await locally(`${N}Maybe a blog later.`);
+  await page.locator("#reply").fill(late);
+  await button("Add reply and check again").click();
+  const asked = await refusal();
+  same(await page.locator(".approvals li").count(), 0);
+  await button("It's for this project, add it").click();
+  await page.locator(".receipt-ok").waitFor();
+  await openSteps();
+  same(await page.locator(".approvals li").count(), 1);
+  return asked.split("\n")[0].replace(/\d{4}-\S+ \S+/, "DATE");
 });
 await check("Signed link · an edited copy won't open, an unsigned one is marked", async () => {
   const client = await context.newPage();

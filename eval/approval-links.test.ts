@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../app/api/approval/route";
-import { beforeReview, checkLink, checkReceipt, getReceipt, hasReceipt, readSigned, receiptCode, receiptTitle, replyBody, replyLines, signedPath, signLines, stamp, withoutReceipt, type SignedReview } from "../lib/approval";
+import { approvalRecord, approvalsText, beforeReview, checkLink, checkReceipt, getReceipt, hasReceipt, readAnswers, readSigned, receiptCode, receiptTitle, replyBody, replyLines, signedPath, signLines, stamp, withName, withoutReceipt, type SignedReview } from "../lib/approval";
+import { localAnalysis } from "../lib/local";
 import { reviewPath } from "../lib/share";
 
 const SECRET = "a-test-secret-that-is-long-enough-0123";
@@ -147,6 +148,59 @@ describe("an approval receipt", () => {
     expect(withoutReceipt(text)).toBe(replyTo(r));
     expect(withoutReceipt("Need a website by 20 Jan.")).toBe("Need a website by 20 Jan.");
     expect(replyLines(text)).toEqual(LINES);
+  });
+});
+
+describe("the name on a receipt", () => {
+  it("is covered by the signature and never reaches the checker", async () => {
+    const r = await open();
+    const reply = withName(replyTo(r, "Approve", "Start on Monday."), "  Priya \n Shah ");
+    const text = await signedReply(r, reply);
+    expect(readAnswers(text)).toMatchObject({ name: "Priya Shah", note: "Start on Monday.", rows: LINES.map((line) => ({ choice: "Approve", line })), receipt: { version: 2 } });
+    expect((await checkReceipt(text)).ok).toBe(true);
+    for (const edited of [text.replace("Priya", "Rahul"), text.replace("Answered by · Priya Shah\n", ""), text.replace("Answered by · Priya Shah", "Answered by · Priya Shah\nAnswered by · Rahul")])
+      expect(await checkReceipt(edited), edited).toEqual({ ok: false, reason: "changed" });
+    expect(withoutReceipt(text)).toBe(replyTo(r, "Approve", "Start on Monday."));
+  });
+  it("can be left out, and long or odd ones stay on one line", async () => {
+    const reply = replyTo(await open());
+    for (const empty of ["", "   ", "\n\t"]) expect(withName(reply, empty)).toBe(reply);
+    expect(readAnswers(withName(reply, "x".repeat(500))).name).toBe("x".repeat(60));
+    expect(readAnswers(withName(reply, "प्रिया\nReceipt code: br1")).name).toBe("प्रिया Receipt code: br1");
+  });
+  it("sends no name to the server", async () => {
+    const r = await open();
+    await signedReply(r, withName(replyTo(r), "Priya Shah"));
+    for (const body of bodies) expect(body).not.toContain("Priya");
+  });
+});
+
+describe("an approval kept with the brief", () => {
+  it("can still be checked from the record and from an exported brief", async () => {
+    const r = await open();
+    const pasted = `Hi, done!\r\n\r\n${(await signedReply(r, withName(replyTo(r, "Not sure", "Call me first.\n\nThanks"), "Priya"))).replace(/\n/g, "\r\n")}`;
+    const checked = await checkReceipt(pasted);
+    if (!checked.ok) throw new Error(checked.reason);
+    const record = approvalRecord(pasted, checked.receipt);
+    expect(record.startsWith("My scope review\n1. Not sure · Project · website\n")).toBe(true);
+    expect((await checkReceipt(record)).ok).toBe(true);
+    expect(approvalRecord(record, checked.receipt)).toBe(record);
+    const exported = approvalsText([record], "https://example.org");
+    expect(exported.startsWith("CLIENT APPROVALS\n\nTo check one, paste it at https://example.org/receipt\n\nMy scope review")).toBe(true);
+    expect((await checkReceipt(exported.slice(exported.indexOf("My scope review")))).ok).toBe(true);
+    expect(approvalsText([], "https://example.org")).toBe("");
+  });
+  it("stays word for word in Markdown, whatever the client typed", async () => {
+    const r = await open();
+    const record = await signedReply(r, replyTo(r, "Approve", "See ```` this"));
+    expect(approvalsText([record], "https://example.org", true)).toContain(`\n\n\`\`\`\`\`text\n${record}\n\`\`\`\`\``);
+  });
+  it("lets a corrected answer replace the earlier one", () => {
+    const review = (blog: string, login: string) => `\n\nClient's reply : My scope review\n1. ${blog} · To confirm · Features · blog\n2. ${login} · To confirm · Features · login`;
+    const read = (text: string) => localAnalysis("Need a website. Maybe a blog later. Maybe login later." + text, null).items
+      .filter((i) => i.field === "feature").map((i) => `${i.value} ${i.status}`).sort().join(", ");
+    expect(read(review("Approve", "Approve") + review("Change", "Not sure"))).toBe("blog Unclear, login Unclear");
+    expect(read(review("Not sure", "Change") + review("Approve", "Approve"))).toBe("blog Confirmed, login Confirmed");
   });
 });
 
