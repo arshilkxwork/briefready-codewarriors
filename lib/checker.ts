@@ -822,13 +822,13 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     if (between || gap[1].length > 60) {
       old.item.status = "Unclear";
       old.item.rulesApplied.push("correction-unverified");
-      old.item.reason = `Unclear: “no wait” may replace ${q(old.item.value)} with ${q(w.item.value)}`;
+      old.item.reason = `Unclear: ${q(waited(gap[0]))} may replace ${q(old.item.value)} with ${q(w.item.value)}`;
       continue;
     }
     const {value, quote, sourceStart, sourceEnd} = old.item;
     w.item.history.push({value, quote, sourceStart, sourceEnd, reason:"superseded"});
     w.item.rulesApplied.push("correction-verified");
-    w.item.reason = '“no wait” replaces ' + q(quote) + " with " + q(w.item.quote);
+    w.item.reason = q(waited(gap[0])) + " replaces " + q(quote) + " with " + q(w.item.quote);
   }
   // "Dark mode please. No wait, light theme only": a site has both only if the client says so.
   for (const w of working) {
@@ -873,7 +873,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     if (!later.some(o => o.item.status === "Confirmed") && !(nearest && UNDO_RE.test(next[2]))) continue;
     item.status = "Unclear";
     item.rulesApplied.push("correction-unverified");
-    item.reason = `Unclear: the client then said ${q("no wait, " + next[2].trim())}`;
+    item.reason = `Unclear: the client then said ${q(`${waited(next[0])}, ${next[2].trim()}`)}`;
   }
   // A deliverable can coexist with others. Remove only the earlier source
   // explicitly replaced by a verified correction, before duplicate merging.
@@ -1024,10 +1024,12 @@ function droppedLater(text: string, from: number, value: string): string | null 
   return order;
 }
 
-const NO_WAIT_GAP_RE = /^([\s\S]{0,160}?)[\s,.;!…–—-]*\bno,?\s+wait\s*[,.…–—-]*\s*(?:(?:make\s+it|(?:(?:i|we)\s+)?(?:want|need))\s+)?(?:(?:an?|the)\s+)?$/i;
+const NO_WAIT_GAP_RE = /^([\s\S]{0,160}?)[\s,.;!…–—-]*\b(?:no,?\s+wait|wait,?\s+no(?=\s*[,.…–—-]))\s*[,.…–—-]*\s*(?:(?:make\s+it|(?:(?:i|we)\s+)?(?:want|need))\s+)?(?:(?:an?|the)\s+)?$/i;
 
-// What follows "no wait" in the next breath. "No wait time" isn't a change of mind.
-const NO_WAIT_NEXT_RE = /^([^.!?\n]{0,60})[\s,.;!…–—-]*\bno,?\s+wait\b(?!\s*(?:times?|lists?|periods?)\b)[\s,.…–—-]*([^.!?\n]*)/i;
+const waited = (said: string) => /\bwait,?\s+no\b/i.test(said) ? "wait, no" : "no wait";
+// What follows "no wait" in the next breath. "No wait time" isn't a change of mind, and
+// "Wait, no blog" without a second comma rules the blog out.
+const NO_WAIT_NEXT_RE = /^([^.!?\n]{0,60})[\s,.;!…–—-]*\b(?:no,?\s+wait\b(?!\s*(?:times?|lists?|periods?)\b)|wait,?\s+no(?=\s*[,.…–—-]))[\s,.…–—-]*([^.!?\n]*)/i;
 const UNDO_RE = /^(?:please\s+)?(?:(?:remove|drop|skip|leave|cancel|scrap|forget|delete)\s+(?:it|that|this)\b|(?:(?:we|i)\s+)?don['’]?t\s+(?:need|want|add)\s+(?:it|that|this)\b)/i;
 const CHANGED_MIND_RE = /\b(?:no,?\s+wait|wait,?\s+no|nahin?,?\s+nahin?|actually|scratch\s+that|make\s+it|change\s+(?:it\s+)?to|let['’]?s\s+go\s+with)\b[\s,.…–—-]*[^.!?\n\d]{0,30}$/i;
 const BOTH_RE = /\b(?:both|also|too|bhi|dono|as\s+well|toggle|switch|option)\b/i;
