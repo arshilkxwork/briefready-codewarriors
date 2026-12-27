@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { blockedPromises } from "../lib/blocked";
 import { compareScope, laterMessage, saveVersion } from "../lib/changes";
-import { costlyTerms } from "../lib/costly";
+import { costlyTerms, isServiceTerm } from "../lib/costly";
 import { localAnalysis } from "../lib/local";
 import { buildAnalysis, prepare } from "../lib/pipeline";
 import { budgetLimit, comparePrice, quoteVerdict } from "../lib/quote";
 import type { Proposal } from "../lib/schema";
+import { buildBrief, TBC } from "../lib/templates";
 
 const said = (field: Proposal["field"], value: string, quote = value, more: Partial<Proposal> = {}): Proposal =>
   ({ field, value, quote, polarity: "include", proposedStatus: "Confirmed", qualifier: "none", supersedes: [], note: "", ...more });
@@ -136,6 +137,45 @@ describe("words that cost more than the price shows", () => {
     expect(quoteVerdict({ ...at, price: "49999" })).toEqual({ level: "ask", word: "Ask first", detail: "₹49,999 fits, but “unlimited revisions” has no limit. Agree one before you quote" });
     expect(quoteVerdict({ ...at, price: "50000" }).word).toBe("Blocked");
     expect(quoteVerdict({ ...at, price: "49999", openEnded: [] }).word).toBe("Safe");
+  });
+});
+
+describe("hosting and revisions under the wrong label", () => {
+  const byField = (r: ReturnType<typeof live>) => r.items.map((i) => `${i.status === "Unclear" ? "? " : ""}${i.field}: ${i.polarity === "exclude" ? "no " : ""}${i.value}`);
+  // Both labels came from gpt-oss-20b on 27 December 2026.
+  it("moves them to the scope and asks for the real answer", () => {
+    const r = live("Need a website with 5 pages and a gallery. Budget under ₹50k + GST, including hosting and unlimited revisions.",
+      said("feature", "gallery"), said("platform", "hosting included", "including hosting"), said("definitionOfDone", "unlimited revisions"));
+    expect(byField(r)).toEqual(["deliverable: website", "feature: gallery", "feature: hosting included", "feature: unlimited revisions"]);
+    expect(r.items.every((i) => i.status === "Confirmed")).toBe(true);
+    expect(r.missingFields).toContain("definitionOfDone");
+    expect(buildBrief(r.items).find((s) => s.key === "definitionOfDone")?.value).toBe(TBC);
+    expect(blockedPromises(r).blocked).toEqual([]);
+  });
+  it.each([
+    ["Need a website on WordPress hosting.", said("platform", "WordPress hosting"), "platform: WordPress hosting"],
+    ["Need a website. It is finished after 3 revisions.", said("definitionOfDone", "3 revisions"), "definitionOfDone: 3 revisions"],
+    ["Need a website. Done when it is live on my domain.", said("definitionOfDone", "live on my domain", "Done when it is live on my domain"), "definitionOfDone: live on my domain"],
+  ])("leaves a real answer alone: %s", (text, item, want) => {
+    expect(byField(live(text, item))[1]).toBe(want);
+  });
+  it("keeps an exclusion and an unconfirmed status", () => {
+    expect(byField(live("Need a website. No hosting.", said("platform", "hosting", "hosting", { polarity: "exclude" })))[1]).toBe("feature: no hosting");
+    expect(byField(live("Need a website. Maybe hosting included.", said("platform", "hosting included")))[1]).toBe("? feature: hosting included");
+    expect(byField(live("Need a website, unlimited revisions.", said("definitionOfDone", "unlimited revisions", "unlimited revisions", { proposedStatus: "Unclear" })))[1]).toBe("? feature: unlimited revisions");
+  });
+  it("doesn't count as a feature list or a project", () => {
+    expect(live("Need a website, hosting included.", said("platform", "hosting included")).missingFields).toContain("feature");
+    const alone = buildAnalysis(prepare("Unlimited revisions please."), [said("definitionOfDone", "Unlimited revisions")], { kind: "live", model: "synthetic-fixture" });
+    expect(alone.requestType).toBe("no-clear-deliverable");
+    expect(alone.items.map((i) => i.status)).toEqual(["Unclear"]);
+  });
+  it("tells services from product features", () => {
+    for (const v of ["hosting", "Hosting and domain included", "free SSL", "1 year maintenance", "3 rounds of revisions", "as many changes as I want"]) expect(isServiceTerm(v), v).toBe(true);
+    for (const v of ["AWS hosting", "domain search", "changes", "hosting dashboard", "maintenance requests", "order changes", "live on my domain"]) expect(isServiceTerm(v), v).toBe(false);
+    const start = performance.now();
+    for (const v of ["1".repeat(300) + "x", "free ".repeat(80) + "x", "hosting ".repeat(60) + "x"]) expect(isServiceTerm(v)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(200);
   });
 });
 

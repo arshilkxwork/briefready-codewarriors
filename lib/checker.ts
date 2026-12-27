@@ -6,6 +6,7 @@ import { currencyIn } from "./currency";
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
 import { limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit } from "./precision";
 import { describesSomethingElse, isPaymentSchedule } from "./aside";
+import { isServiceTerm, mislabelledService } from "./costly";
 import { listRuling } from "./lists";
 import { ownAdvice, pastProject, revisedLater } from "./past";
 import { clientWording } from "./sameWords";
@@ -210,8 +211,10 @@ type Working = {
   component?: string;
 };
 
-export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckResult {
+export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckResult {
   const { original, masked, thread, clientName } = ctx;
+  // Hosting and revisions belong with the scope. The status stays as proposed.
+  const proposals = proposed.map((p): Proposal => mislabelledService(p.field, p.value, p.quote, masked.masked) ? { ...p, field: "feature" } : p);
   const dropped: DroppedProposal[] = [];
   const working: Working[] = [];
   const usedStarts = new Set<number>();
@@ -399,6 +402,10 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     };
 
     const reasons: string[] = [];
+    if (proposed[k].field !== p.field) {
+      item.rulesApplied.push("service-term");
+      reasons.push(`${q(value)} is something the price covers, so it is listed with the scope`);
+    }
     const lower = (rule: string, reason: string, qualifier?: Qualifier) => {
       item.status = "Unclear";
       item.rulesApplied.push(rule);
@@ -874,7 +881,8 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
   // No clear deliverable: nothing may be Confirmed. A page count also counts
   // as a deliverable ("3 pages chahiye" is a request for a site with pages).
   const hasDeliverable = items.some(
-    (w) => ["deliverable", "feature", "pages"].includes(w.item.field) && w.item.polarity === "include" && !w.item.rulesApplied.includes("background"),
+    (w) => ["deliverable", "feature", "pages"].includes(w.item.field) && w.item.polarity === "include" && !w.item.rulesApplied.includes("background")
+      && !(w.item.field === "feature" && isServiceTerm(w.item.value)),
   );
   const requestType = hasDeliverable ? "project" : "no-clear-deliverable";
   if (!hasDeliverable) {

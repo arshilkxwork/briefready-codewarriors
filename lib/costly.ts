@@ -31,3 +31,20 @@ export function costlyTerms(text: string): CostlyTerm[] {
   }
   return found.sort((a, b) => a.at - b.at).map(({ quote, kind, advice }) => ({ quote, kind, advice }));
 }
+
+const FILLER = String.raw`(?:web|site|the|an?|and|with|for|is|are|free|incl\.?|includ(?:ing|es?|ed)|exclud(?:ing|es?|ed)|no|yearly|lifetime|unlimited|\d+|one|years?|months?|names?|certificate|[&,+])`;
+const SERVICE_RE = new RegExp(String.raw`^(?:${FILLER}(?!\w)\s*)*\b(?:hosting|domain|SSL|maintenance)\b(?:\s*(?:${FILLER}|hosting|domain|SSL|maintenance)(?!\w))*$`, "i");
+const ALLOWANCE_RE = new RegExp(String.raw`^(?:(?:unlimited|endless|free|as|many|up|to|with|includ(?:ing|es)|\d+|one|two|three|four|five|rounds?|of|design)\s+)+${ROUNDS}(?:\s+(?:included|free|allowed|as\s+(?:i|we)\s+(?:want|need|like)))?$`, "i");
+// "Hosting included" or "3 revisions": what the price covers. It isn't a function
+// of the product, and "WordPress hosting" still names a platform.
+export const isServiceTerm = (value: string) => SERVICE_RE.test(value.trim()) || ALLOWANCE_RE.test(value.trim());
+
+const FINISH_RE = /^\s*A:|\b(?:done|finish\w*|complet\w*|after|once|when|until|accept\w*|approv\w*|final)\b/i;
+// The AI may file these under "Done when" or Platform. "Finished after 3 revisions" does belong there.
+export function mislabelledService(field: string, value: string, quote: string, text: string): boolean {
+  if (!isServiceTerm(value)) return false;
+  if (field === "platform") return true;
+  if (field !== "definitionOfDone" || FINISH_RE.test(quote)) return false;
+  const at = text.indexOf(quote);
+  return at < 0 || !FINISH_RE.test(text.slice(0, at).split(/[.!?;,\n]/).pop() + quote + text.slice(at + quote.length).split(/[.!?;,\n]/)[0]);
+}

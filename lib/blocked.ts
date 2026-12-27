@@ -7,7 +7,7 @@ import type { AnalyzeResponse, DroppedProposal, Field } from "./contracts";
 
 // The AI got the shape of the item wrong, there is no project to attach it to yet, or the
 // words are about something else, such as a logo the client already has.
-const NOT_A_PROMISE = ["unsupported-limit", "no-deliverable", "background"];
+const NOT_A_PROMISE = ["unsupported-limit", "no-deliverable", "background", "service-term"];
 
 export function blockedPromises(result: AnalyzeResponse): { blocked: string[]; check: DroppedProposal[] } {
   const same = (field: string, value: string) => `${field}|${normalizeValue(field as Field, value)}`;
