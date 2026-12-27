@@ -8,7 +8,7 @@ const limits = [
   ["at_most", /\bnothing\s+(?:more than|over|above|beyond)\b|(?<!\d\s*(?:-|–|to|se)\s*\d+\s*k?[\s,]+)\bnot\s+(?:a\s+\w+\s+)?more\s*$|\bke\s+bh(?:ee|i)tar\b|\d\s*(?:k|lakhs?|lacs?|thousand)?\s+(?:tops|limit)\b|\b(?:budget|price)\s+(?:cap|limit)\b/i],
   ["at_most", /(?:\b(?:not|never|cannot|[a-z]+n['’]t))\s+(?:[a-z]+\s+){0,3}?(?:more than|over|above|beyond|exceed(?:ing)?|cross(?:ing)?|later than|longer than)\b/i],
   ["at_least", /(?:\b(?:not|never|cannot|[a-z]+n['’]t))\s+(?:[a-z]+\s+){0,3}?(?:less than|fewer than|under|below)\b/i],
-  ["at_most", /\b(?:no more than|no later than|at most|max(?:imum)?|up to|within|se (?:zyada|jyada|upar) (?:nahi[n]?|na)|(?:ke|k) and(?:a|e)r|tak)\b|≤/i],
+  ["at_most", /\b(?:stretch(?:ed)? (?:it )?to|no more than|no later than|at most|max(?:imum)?|up to|within|se (?:zyada|jyada|upar) (?:nahi[n]?|na)|(?:ke|k) and(?:a|e)r|tak)\b|≤/i],
   ["at_least", /\b(?:no less than|no fewer than|at least|min(?:imum)?|kam se kam|se kam nahi[n]?)\b|≥/i],
   ["below", /\b(?:under|below|less than|fewer than|se kam)\b|</i],
   ["above", /\b(?:above|more than|over|se (?:zyada|jyada|upar))\b|>/i],
@@ -27,6 +27,18 @@ export function withLimit(field: string, kind: keyof typeof limitLabels, value: 
   }
   return limitLabels[kind] + " " + value;
 }
+const COIN = String.raw`(?:rupees?|rupaya|rupay[ae]|rupiya|paisa|paise|penny|cent|dollar|euro|pound)`;
+const NOT_A_COIN = String.raw`(?:not|never)\s+(?:even\s+)?(?:an?|one)\s+(?:single\s+)?${COIN}\s+(?:more|extra|over|above|higher)|(?:ek|1)\s+${COIN}\s+bhi\s+(?:zyada|jyada|extra|upar)\s+nah?i[n]?`;
+const COIN_RE = new RegExp(String.raw`\b(?:${NOT_A_COIN})\b`, "gi");
+// "Not a rupee more" is a limit. It doesn't say which currency the amount is in.
+export const withoutCoin = (text: string) => text.replace(COIN_RE, "");
+// Words after an amount that close it: "60k but not a rupee more", "60k, that's our limit".
+const FIRM_RE = new RegExp(String.raw`^\s*(?:rupees?|rs\.?|INR|USD|EUR|GBP|dollars?|euros?|pounds?)?[\s,;.!–—-]{0,4}(?:(?:but|and|lekin|par|aur)\s+)?(${NOT_A_COIN}|(?:that|this|it)(?:['’]s|\s+is)\s+(?:(?:my|our|the)\s+)?(?:(?:absolute|hard|upper|final|very)\s+)?(?:max(?:imum)?|limit|ceiling|cap|most\s+(?:we|i)\s+can\s+(?:do|pay|spend))|(?:we|i)\s+(?:can['’]?t|cannot|won['’]?t)\s+(?:go|stretch|pay|do|spend)\s+(?:any\s+)?(?:(?:higher|further|more)(?=\s*(?:[.,!;\n]|$))|beyond\s+(?:that|this)|above\s+(?:that|this)|over\s+(?:that|this))|(?:absolutely\s+)?(?:nothing|no)\s+(?:more|higher)(?=\s*(?:[.,!;\n]|$)))(?![\p{L}\p{N}])(?!\s+than\b)`, "iu");
+export function firmAfter(text: string) {
+  const hit = FIRM_RE.exec(text);
+  return hit && { kind: "at_most" as const, word: hit[1], negated: true };
+}
+
 export function limitIn(text: string) {
   const normalized = text.replace(/\s+/g, " ").replace(/<=/g, "≤").replace(/>=/g, "≥");
   for (const [kind, pattern] of limits) {
