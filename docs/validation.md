@@ -6,6 +6,10 @@
 
 The public signing endpoint initially returned HTTP 503. After the production configuration was repaired, sign, check, receipt and check-receipt each returned 200. See [the speech trial](voice-checks.md) for the three synthetic recordings, including the two material errors.
 
+## Final judge-case retest
+
+[Reproducible checks and exact local output](judge-regressions.md). Run the current browser suite rather than treating historical captures as current. The public deployment was unchanged by these branch tests; after merging run the public smoke and verify the linked preview without a sign-in.
+
 ## Round 3 checks by hand
 
 | Do this | Expect |
@@ -18,6 +22,10 @@ The public signing endpoint initially returned HTTP 503. After the production co
 | Save version 1, then paste “Add a gallery. Drop the login. Maybe a blog.” | Gallery added, login dropped, blog still open |
 | Add a photo renamed to .ogg as a voice note | A message that it isn't an audio file |
 | Turn the network off and choose Find changes with AI | Local rules compare it, and the page says so |
+| Enter ₹49,999 against under ₹50k with missing page count or delivery date | Price fits numerically, but Ask first, not Safe |
+| Enter ₹499 against a USD 500 ceiling | Currency mismatch; no conversion |
+| Save a five-page baseline, compare “We want 2 more pages”, save and paste the same message again | Seven pages, then an open question rather than nine |
+| After permitted transcription, copy the transcript for the client to review, edit it and use it | Clipboard contains the review request; only corrected text is inserted |
 
 ## Two-minute walkthrough
 

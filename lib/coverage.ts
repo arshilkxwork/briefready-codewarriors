@@ -41,10 +41,11 @@ function cover(text: string, items: ReviewItem[], skip: (start: number, end: num
     const start = m.index, end = start + m[0].length;
     const covered = evidence.some(({item, words}) => {
       if (item.history.some(h => h.sourceStart <= start && h.sourceEnd >= end &&
-        h.value.toLowerCase().includes(token))) return true;
+        (h.value.toLowerCase().includes(token) || (item.field==="pages" && /^pages?$/.test(token) && /\bpages?\b/i.test(h.quote))))) return true;
       const before = text.slice(end,item.sourceStart);
       const after = text.slice(item.sourceEnd,start);
       const inside = item.sourceStart <= start && end <= item.sourceEnd;
+      if (inside && item.rulesApplied.includes("relative-page-total") && item.field==="pages") return true;
       if (item.field === "budget" && /^(budget|बजट|inr|rs|rupees)$/.test(token) &&
           (inside || (end <= item.sourceStart && /^\s*[:=₹$]?\s*(?:(?:under|below|max|maximum|over|at most|around|up to|inr|rs)\s*){0,2}₹?\s*$/i.test(before)))) return true;
       if (inside && item.polarity === "exclude" && item.status === "Confirmed"

@@ -1,4 +1,5 @@
 "use client";
+import CopyButton from "./CopyButton";
 
 import { useEffect, useRef, useState } from "react";
 import { AUDIO_ACCEPT, checkAudio } from "@/lib/audio";
@@ -113,6 +114,10 @@ export default function VoiceNote({ id, disabled, onText, onPlayback }: { onPlay
         {!added && <>
           <label>Review transcript<textarea rows={4} value={review.text}
             onChange={e=>setReview({...review,text:e.target.value})}/></label>
+          {review.text.trim() && <div className="voice-row">
+            <CopyButton label="Copy transcript for client review" getText={()=>`Please check this voice-note transcript, especially quantities, currency, dates and exclusions. Reply with the corrected text if anything is wrong.\n\n${review.text.trim()}`}/>
+            <span className="group-note">Send the text only to the client with their permission. Paste their corrections into the transcript above.</span>
+          </div>}
           <button className="btn btn-primary" type="button" disabled={disabled || !review.text.trim()}
             onClick={()=>{
               onPlayback?.({transcript:review.text.trim(), cues:review.cues, play});

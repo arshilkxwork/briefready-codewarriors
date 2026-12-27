@@ -9,14 +9,15 @@ import { limitIn } from "./precision";
 import { listRuling } from "./lists";
 import { couldGoEitherWay, exclusionAround, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
 import type { ReviewItem } from "./contracts";
+import { pageCorrectionAfter } from "./past";
 
 const fields: [Field, RegExp][] = [
   ["deliverable", /\b(?:landing page|(?:mobile |web |android |iOS )?app|website|site|online store|dashboard|(?:menu|business|visiting) cards?|banner|logo|poster|portfolio|brochure|web design|chatbot|flyer|\d+\s+(?:logos|posters|banners|flyers|brochures|dashboards|(?:mobile )?apps|websites|landing pages)|logos|posters|banners|flyers|brochures|websites|catalogue|e-?commerce store)\b/gi],
-  ["feature", /\b(?:menu(?! cards?\b)|table reservations?|reservations?|COD|cash on delivery|\d+(?:\s*[-–]\s*\d+)?\s+products?|contact form|class schedule|wish ?list|testimonials|coupons?|(?:Razorpay|Stripe|PayPal|UPI|Paytm)(?: (?:integration|payments?|checkout))?|(?:inventory|order|user|stock|staff) management|(?:push|email|SMS|WhatsApp) (?:notifications?|reminders?|alerts?)|user (?:profiles?|accounts?)|order tracking|payment gateway|(?:online )?(?:booking|payments?|orders?|ordering)|login|log in|blog(?: comments?)?|checkout|search|dark mode|cart|chat(?: button)?|newsletter|gallery|registration|sign[ -]?up|delivery tracking|reviews|(?:Google )?maps?|FAQ|analytics|authentication|admin panel|QR code|(?:WhatsApp|Telegram|call|share|download|contact|submit) button|(?:CSV|Excel|PDF|JSON) (?:export|import)|(?:export to|import from) (?:CSV|Excel|PDF|JSON)|(?:Hindi|English|multilingual|Tamil|Marathi|Urdu) support)\b/gi],
+  ["feature", /\b(?:menu(?! cards?\b)|table reservations?|reserve (?:a |the )?table|reservations?|today['’]s specials|screen reader (?:support|users)|wheelchair accessibility(?: details)?|COD|cash on delivery|\d+(?:\s*[-–]\s*\d+)?\s+products?|contact form|class schedule|wish ?list|testimonials|coupons?|(?:Razorpay|Stripe|PayPal|UPI|Paytm)(?: (?:integration|payments?|checkout))?|(?:inventory|order|user|stock|staff) management|(?:push|email|SMS|WhatsApp) (?:notifications?|reminders?|alerts?)|user (?:profiles?|accounts?)|order tracking|payment gateway|(?:online )?(?:booking|payments?|orders?|ordering)|login|log in|blog(?: comments?)?|checkout|search|dark mode|cart|chat(?: button)?|newsletter|gallery|registration|sign[ -]?up|delivery tracking|reviews|(?:Google )?maps?|FAQ|analytics|authentication|admin panel|QR code|(?:WhatsApp|Telegram|call|share|download|contact|submit) button|(?:CSV|Excel|PDF|JSON) (?:export|import)|(?:export to|import from) (?:CSV|Excel|PDF|JSON)|(?:Hindi|English|multilingual|Tamil|Marathi|Urdu) support)\b/gi],
   ["platform", /\b(?:WordPress|Shopify|Webflow|React|Next\.js|Wix|Flutter|Figma)\b/gi],
-  ["pages", /\b(\d+(?:\s*(?:[-–]|to|se)\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|teen|cha+r|pa+nch)\s*[- ]?(?:(?:public|private)\s+)?pages?\b|\bpages\s*[:=]\s*(\d+)\b/gi],
-  ["deadline", /\b(?:\d+\s*(?:weeks?|days?|months?|din|hafte)|\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b(?!\s*(?:-|–|to)?\s*\d*\s*(?:pages?|k|lakh)\b)|\d{4}-\d\d-\d\d|Diwali|Holi|Christmas|New Year|(?:next )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month)|tomorrow|today|kal|parso|quickly|ASAP|jaldi|soon|urgent)\b/gi],
-  ["budget", /\bbetween\s+(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r|rupees|INR)\b|(?:[₹$£€]\s*|\b(?:INR|Rs\.?)\s*)\d[\d,.]*\d(?:\s*(?:k|lakh|lac|crore|cr|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r|rupees|INR)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?<![\w.,+])\d{5,7}(?=\s+for\s+(?:(?:an? |the )?(?:website|app)|\d+ pages?)\b)|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi],
+  ["pages", /\b(\d+(?:\s*(?:[-–]|to|se)\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|cha+r|pa+nch|chhe|saat|aath|nau|das)\s*[- ]?(?:(?:public|private)\s+)?pages?\b|\bpages\s*[:=]\s*(\d+)\b/gi],
+  ["deadline", /\b(?:\d+\s*(?:weeks?|days?|months?|din|hafte)|\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b(?!\s*(?:-|–|to)?\s*\d*\s*(?:pages?|k|lakh)\b)|\d{4}-\d\d-\d\d|Diwali|Holi|Christmas|New Year|(?:next )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month)|tomorrow|today(?!['’]s\b)|kal|parso|quickly|ASAP|jaldi|soon|urgent)\b/gi],
+  ["budget", /\bbetween\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r|rupees|INR|USD|EUR|GBP)\b|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*)\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)(?:\s+(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?))?\b|\b\d[\d,.]*\s*(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?<![\w.,+])\d{5,7}(?=\s+for\s+(?:(?:an? |the )?(?:website|app)|\d+ pages?)\b)|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi],
   ["style", /\b(?:modern|simple|clean|premium|professional|stylish|sleek|minimal|accha|beautiful)\b/gi],
   ["contentOwner", /\b(?:logo|content|photos|text|images) (?:hum|main) (?:bhej )?(?:denge|dunga|dungi)\b/gi],
   ["contentOwner", /\b(?:I|we|you)(?:'ll| will| can)? (?:supply|provide|send|write|handle) (?:the )?(?:copy|content|text|images|photos|logo)(?: and (?:text|images|photos|logo))?\b/gi],
@@ -29,7 +30,7 @@ const fields: [Field, RegExp][] = [
 // "Five pages" is stored as 5, so it matches a later "5 pages".
 const PAGE_WORDS: Record<string, string> = {
   one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9",
-  ten: "10", twelve: "12", ek: "1", teen: "3", char: "4", chaar: "4", paanch: "5", panch: "5",
+  ten: "10", twelve: "12", ek: "1", teen: "3", char: "4", chaar: "4", paanch: "5", panch: "5", do: "2", chhe: "6", saat: "7", aath: "8", nau: "9", das: "10",
 };
 
 export function localProposals(prep: Prepared): Proposal[] {
@@ -78,6 +79,16 @@ function candidates(text: string) {
         proposedStatus: uncertain && !/\bno problem if\b/i.test(before) ? "Unclear" : "Confirmed",
         note: "Check the surrounding condition or alternative.",
       } });
+      if (field === "pages" && !exclude && hits.length < 40) {
+        const correction = pageCorrectionAfter(text.slice(m.index + m[0].length));
+        if (correction && !/\b(?:maybe|if|perhaps|might)\b/i.test(before)) {
+          hits.push({ start: m.index + m[0].length + correction.offset, item: {
+            field, value: correction.value, quote: correction.quote, qualifier: "none",
+            polarity: "include", supersedes: [{value: hits[hits.length - 1].item.value, quote:m[0]}],
+            proposedStatus: "Confirmed", note: "Explicit correction to the preceding page count.",
+          } });
+        }
+      }
       if (hits.length >= 40) break;
     }
     if (hits.length >= 40) break;

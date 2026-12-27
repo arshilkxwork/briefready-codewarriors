@@ -20,9 +20,11 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 |---|---|---|
 | **Verified approvals** | Signed links expire after 3, 7, 14 or 30 days. Require a separate recipient code to encrypt a review. A dated receipt is checked against the latest link issued in this tab and the version. | The sender must use a second trusted channel. Possession of both factors does not certify a named identity. |
 | **Scope change tracker** | Compare added, changed, dropped and open items with the client's words. Refresh restores the draft comparison. After agreement the brief, checklist, price check, share options and exports update together. | The freelancer decides the fee and records the agreement. |
-| **Voice notes** | Choose the language, confirm permission and review the transcript before adding it. Replay matched segments and correct the words. | Recognition can reverse exclusions. [Three synthetic recordings and actual failures](docs/voice-checks.md). |
+| **Voice notes** | Choose the language, confirm permission and review the transcript before adding it. Replay matched segments and correct the words. | Recognition can reverse exclusions. Copy the transcript for client correction before accepting it. [Synthetic recordings and actual failures](docs/voice-checks.md). |
 
-The results page now opens with one verdict: **Blocked**, **Ask first** or **Safe**. Under it is the number of unconfirmed promises the checks stopped. Five buttons jump to each step, and the brief can be copied as Markdown or saved as a PDF.
+The results page opens with a verdict: **Blocked** for a failed price limit, **Ask first** for missing details, unclear work or unknown currency, and **Safe** only when a readable quote fits a known currency and no decisions or details are outstanding. Under it is the number of unconfirmed promises the checks stopped. Five buttons jump to each step, and the brief can be copied as Markdown or saved as a PDF.
+
+**Final judge-case retest:** [19 new regressions, implementation notes and actual test output](docs/judge-regressions.md). A request for two more pages uses the saved exact count; the same follow-up cannot silently add them again. USD/INR values are not compared as if they were the same currency. Provider credentials and deployment settings were not changed.
 
 [Approval receipt](docs/evidence/receipt.png) · [Scope changes](docs/evidence/scope-changes.png) · [Voice note](docs/evidence/voice-note.png)
 
@@ -34,7 +36,7 @@ The results page now opens with one verdict: **Blocked**, **Ask first** or **Saf
 
 ## Try the boundary case in 30 seconds
 
-Paste the message below and select **Check with AI**. For an offline demonstration, select **Check locally**. Press **Try the boundary**. A price of 50,000 breaks the limit. Change **under** to **max**, check again and press **Try the boundary** once more. Exactly 50,000 now fits.
+Paste the message below and select **Check with AI**. For an offline demonstration, select **Check locally**. Press **Try the boundary**. A price of 50,000 breaks the limit. Change **under** to **max**, check again and press **Try the boundary** once more. Exactly 50,000 now fits numerically; missing details still prevent a Safe verdict.
 
 > Need a website. Budget under 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.
 
@@ -55,7 +57,7 @@ Select a quote to find its decision. Edit a field and copy the brief. Personal e
 Paste **Website for my cafe with menu and table reservation. Maybe add COD. Budget under 50k.** Check whether the menu and reservation survive, whether COD stays open and whether the budget would rule out a 50k quote.
 
 1. **Inspect the evidence.** Underlined words may be context, paraphrases or omitted work. Read them alongside the draft.
-2. **Test the price.** Enter 49,999. That fits the original strict ceiling. Your price stays in the browser.
+2. **Test the price.** Enter 49,999. That fits the original strict ceiling numerically; missing scope or an unspecified currency still needs confirmation. Your price stays in the browser.
 3. **Get an answer.** Go to **Share**, tick only non-sensitive items and choose **Create signed link**. Open the client view. Lines marked **To confirm** are still open, so the client can settle them. Approve the project, mark COD as **Not sure**, create the receipt and copy the reply. Paste it under **Ask** in the client's reply box and check again.
 4. **Try to cheat.** Change “Not sure” to “Approve” in the copied reply before you paste it. BriefReady won't add it.
 5. **Change the scope.** Go to **Changes**, save version 1 and paste “Add a gallery. Drop the table reservation. Maybe a blog.”

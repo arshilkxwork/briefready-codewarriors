@@ -270,9 +270,18 @@ export default function BriefReady() {
     return without;
   }
 
+  // Accepted versions are a human-confirmed snapshot, not a fresh set of
+  // guesses. Rechecking identical source must not undo a saved calculation.
+  function keepAgreedSnapshot(src: string) {
+    if (!baseline || baseline.version < 2 || !result || !sameClient || src.trim() !== analyzedText.trim()) return false;
+    resultsRef.current?.focus({preventScroll:true});
+    resultsRef.current?.scrollIntoView({block:"start"});
+    return true;
+  }
+
   async function analyze(src: string, opts: { keepEdits?: boolean } = {}) {
     // An emptied box shouldn't wipe a finished draft. Clear does that.
-    if (inFlight.current || wait > 0 || (!src.trim() && result)) return;
+    if (inFlight.current || wait > 0 || (!src.trim() && result) || keepAgreedSnapshot(src)) return;
     const check = validateInput(src);
     if (!check.ok) {
       failWith({ code: check.code, message: check.message, retryAfterSeconds: null });
@@ -333,7 +342,7 @@ export default function BriefReady() {
   }
 
   function runLocal(src: string, keep = false) {
-    if (!src.trim() && result) return;
+    if ((!src.trim() && result) || keepAgreedSnapshot(src)) return;
     const check = validateInput(src);
     if (!check.ok) return failWith({code: check.code, message: check.message, retryAfterSeconds: null});
     applyResult(localAnalysis(src, clientName), src, {kind:"local"}, keep);
@@ -618,7 +627,7 @@ export default function BriefReady() {
 
       {phase === "done" && result && origin ? (
         <div className="results" ref={resultsRef} tabIndex={-1} aria-label="Checked draft" role="region">
-          {baseline && baseline.version > 1 && <p role="status" className="group-note">Agreed scope saved as version {baseline.version}. The brief, quote check and sharing use the updated decisions. Manual proposals are listed separately.</p>}
+          {baseline && baseline.version > 1 && <p role="status" className="group-note">Agreed scope saved as version {baseline.version}. The brief, quote check and sharing use the updated decisions. Rechecking the unchanged request keeps this agreed version. Use Changes for a later request or Clear for a new project. Manual proposals are listed separately.</p>}
           {stale && <p className="unread" role="status">
             <strong>Previous draft.</strong> Recheck the updated request before sharing or adding a reply.
             {!sameClient && " The client changed. Rechecking will discard the previous edits."}
@@ -633,7 +642,7 @@ export default function BriefReady() {
               : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."
               : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
           </p>
-          {origin.kind === "local" && !stale && <div className={`recheck${fellToLocal ? " unread" : ""}`}>
+          {origin.kind === "local" && !stale && !(baseline && baseline.version > 1) && <div className={`recheck${fellToLocal ? " unread" : ""}`}>
             {fellToLocal && <p role="status"><strong>This recheck used local rules, not AI.</strong> The example&apos;s answer was saved earlier and doesn&apos;t cover the new reply. Local rules can miss unusual wording.</p>}
             {recheckWithAI}
           </div>}

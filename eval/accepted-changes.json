@@ -7,5 +7,39 @@
       "Confirmed | feature | blog comments | exclude | excluded"
     ],
     "reason": "Only comments were refused. The existing earlier-wish test already requires the blog to remain included."
+  },
+  {
+    "text": "We had said 7 pages, make it 4.",
+    "now": [
+      "Confirmed | pages | 4 | include | none"
+    ],
+    "reason": "Adjacent explicit page correction now proposes the final number and verifies the earlier quote; the previous count is not confirmed."
+  },
+  {
+    "text": "Need a website. 7 pages, make it 4.",
+    "now": [
+      "Confirmed | deliverable | website | include | none",
+      "Confirmed | pages | 4 | include | none"
+    ],
+    "reason": "Adjacent explicit page correction now proposes the final number and verifies the earlier quote; the previous count is not confirmed."
+  },
+  {
+    "text": "We had said 7 pages, make it 4. Website with testimonials. Budget stays 30k.",
+    "now": [
+      "Confirmed | pages | 4 | include | none",
+      "Confirmed | deliverable | Website | include | none",
+      "Confirmed | feature | testimonials | include | none",
+      "Confirmed | budget | 30k | include | none"
+    ],
+    "reason": "Adjacent explicit page correction now proposes the final number and verifies the earlier quote; the previous count is not confirmed."
+  },
+  {
+    "text": "We had said 7 pages, make it 4. Website with testimonials.",
+    "now": [
+      "Confirmed | pages | 4 | include | none",
+      "Confirmed | deliverable | Website | include | none",
+      "Confirmed | feature | testimonials | include | none"
+    ],
+    "reason": "Adjacent explicit page correction now proposes the final number and verifies the earlier quote; the previous count is not confirmed."
   }
 ]
