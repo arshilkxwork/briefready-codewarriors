@@ -1,6 +1,7 @@
 // Requests written after the first release, to catch wording the original set missed.
 import { expect, it } from "vitest";
-import { localAnalysis, missedRequests, unreadSentences } from "../lib/local";
+import { localAnalysis } from "../lib/local";
+import { notInBrief } from "../lib/notInBrief";
 import { buildAnalysis, prepare } from "../lib/pipeline";
 import { buildBrief, buildChecklist, expandReply, replyHint } from "../lib/templates";
 import type { Proposal } from "../lib/schema";
@@ -120,22 +121,20 @@ it("accepts the lettered answers the app suggests", () => {
   expect(after.items.find((i) => i.field === "contentOwner")).toMatchObject({ status: "Confirmed", value: "You create them" });
 });
 
+const notRead = (text: string) => { const { requests, words } = notInBrief(text, localAnalysis(text)); return [...requests, ...words]; };
+
 it("lists sentences that produced nothing", () => {
-  const text = "We want a booking app. It must not have ads. Budget 50k.";
-  expect(unreadSentences(text, localAnalysis(text).items)).toEqual(["It must not have ads."]);
+  expect(notRead("We want a booking app. It must not have ads. Budget 50k.")).toEqual(["It must not have ads"]);
 });
 
 it("doesn't call a chat answer unread when its question was read", () => {
-  const unread = (reply: string, question = "WordPress chalega?") => {
-    const text = `Client: website chahiye\nYou: ${question}\nClient: ${reply}`;
-    return unreadSentences(text, localAnalysis(text).items);
-  };
+  const unread = (reply: string, question = "WordPress chalega?") => notRead(`Client: website chahiye\nYou: ${question}\nClient: ${reply}`);
   expect(unread("haan lekin abhi nahi")).toEqual([]);
   expect(unread("yes but not now")).toEqual([]);
   // New information and answers to questions that were not read still show.
-  expect(unread("haan aur mascot bhi chahiye")).toEqual(["Client: haan aur mascot bhi chahiye"]);
-  expect(unread("mascot zaroor banana hai")).toEqual(["Client: mascot zaroor banana hai"]);
-  expect(unread("haan lekin abhi nahi", "Mascot banau kya?")).toContain("Client: haan lekin abhi nahi");
+  expect(unread("haan aur mascot bhi chahiye")).toEqual(["mascot bhi chahiye"]);
+  expect(unread("mascot zaroor banana hai")).toEqual(["mascot zaroor banana hai"]);
+  expect(unread("haan lekin abhi nahi", "Mascot banau kya?")).toEqual(["Mascot banau kya"]);
 });
 
 const confirmed = (text: string) => localAnalysis(text).items
@@ -275,14 +274,14 @@ it("keeps product counts, 'only' and hearsay apart", () => {
 
 const missed = (text: string) => {
   const r = localAnalysis(text);
-  return missedRequests(text, r.items, r.thread.clientName);
+  return notInBrief(text, r).requests;
 };
 it.each([
-  ["Please redesign our NGO site. Donation page is a must. Around 10 pages.", ["Donation page is a must."]],
-  ["Need a website for my gym. A BMI calculator should be there. Trainers need their own profile pages.", ["A BMI calculator should be there.", "Trainers need their own profile pages."]],
-  ["Website chahiye. Countdown timer zaroori hai. Budget 30k.", ["Countdown timer zaroori hai."]],
-  ["वेबसाइट चाहिए। दान पेज ज़रूरी है। बजट 40k.", ["दान पेज ज़रूरी है।"]],
-  ["Priya: Need a website.\nPriya: Cake customiser is a must.\nYou: You should also have a loyalty programme.", ["Cake customiser is a must."]],
+  ["Please redesign our NGO site. Donation page is a must. Around 10 pages.", ["Donation page is a must"]],
+  ["Need a website for my gym. A BMI calculator should be there. Trainers need their own profile pages.", ["BMI calculator should be there", "Trainers need their own profile pages"]],
+  ["Website chahiye. Countdown timer zaroori hai. Budget 30k.", ["Countdown timer zaroori hai"]],
+  ["वेबसाइट चाहिए। दान पेज ज़रूरी है। बजट 40k.", ["दान पेज ज़रूरी है"]],
+  ["Priya: Need a website.\nPriya: Cake customiser is a must.\nYou: You should also have a loyalty programme.", ["Cake customiser is a must"]],
 ])("lists requests that no item covers: %s", (text, expected) => {
   expect(missed(text)).toEqual(expected);
 });
@@ -298,7 +297,7 @@ it.each([
 });
 it("stops listing a request once an item covers it", () => {
   const text = "Need a website. Donation page is a must.";
-  const { items } = localAnalysis(text);
+  const result = localAnalysis(text), { items } = result;
   const added = { ...items[0], id: "later", field: "feature" as const, value: "donation page", quote: "donation page", sourceStart: 900, sourceEnd: 913 };
-  expect(missedRequests(text, [...items, added])).toEqual([]);
+  expect(notInBrief(text, { ...result, items: [...items, added] }).requests).toEqual([]);
 });
