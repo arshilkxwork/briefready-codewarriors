@@ -461,6 +461,9 @@ export default function BriefReady() {
   const topQuestions = result ? result.questions.slice(0, TOP_QUESTIONS) : [];
   const unclear = result ? result.items.filter(i => i.status === "Unclear").length : 0;
   const proposed = proposalLines(brief, checklist).length;
+  // An added reply scrolls to the top, where the result is shown. A refused one
+  // leaves the page where it is, so its reason belongs beside the reply.
+  const receiptResult = receipt && <ReceiptResult state={receipt} onAddAnyway={(r) => { setReceipt(null); addReply(withoutReceipt(r)); }} />;
   const recheckWithAI = <button type="button" className="btn btn-secondary btn-small" disabled={phase === "loading" || wait > 0}
     onClick={() => void analyze(text, { keepEdits })}>{wait ? "Recheck with AI " + waitText(wait) : "Recheck with AI"}</button>;
 
@@ -678,7 +681,7 @@ export default function BriefReady() {
             {fellToLocal && <p role="status"><strong>This recheck used local rules, not AI.</strong> The example&apos;s answer was saved earlier and doesn&apos;t cover the new reply. Local rules can miss unusual wording.</p>}
             {recheckWithAI}
           </div>}
-          {receipt && <ReceiptResult state={receipt} onAddAnyway={(r) => { setReceipt(null); addReply(withoutReceipt(r)); }} />}
+          {receipt?.kind === "valid" && receiptResult}
 
           {result.requestType === "project" && <>
             <QuoteCheck key={analyzedText} items={result.items} text={analyzedText} missing={result.missingFields.length} proposed={proposed} stale={stale} />
@@ -790,7 +793,11 @@ export default function BriefReady() {
                         id="reply"
                         rows={3}
                         value={reply}
-                        onChange={(e) => setReply(e.target.value)}
+                        onChange={(e) => {
+                          setReply(e.target.value);
+                          // The reason belongs to the reply that was refused.
+                          if (receipt?.kind !== "valid" && receipt?.kind !== "checking") setReceipt(null);
+                        }}
                         placeholder={replyHint(sentQuestions.length ? sentQuestions : topQuestions)}
                       />
                       <div className="row-actions">
@@ -800,6 +807,7 @@ export default function BriefReady() {
                         <span className="group-note">Edits are kept. {origin.kind === "live" ? "Rechecks with AI." : origin.kind === "local" ? "Rechecks locally using common phrases."
                           : "This example's answer is saved, so the recheck uses local rules. You can recheck with AI after that."} An approval receipt in the reply is checked first.</span>
                       </div>
+                      {receipt?.kind !== "valid" && receiptResult}
                     </div>
                   </ReviewStep>
 
