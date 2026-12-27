@@ -243,6 +243,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       const c = clauseAround(original, r.start, r.end, m ? { start: m.start, end: m.end } : { start: 0, end: original.length });
       return p.polarity === "exclude"
         ? !!exclusionAround(c.pre.split(/\s(?:and|aur|or|plus|also|&)\s/i).pop() ?? "", original.slice(r.start, r.end), c.post)
+          || !!dropOrder(original.slice(m?.start ?? 0, r.start), original.slice(r.end, m?.end ?? original.length))
         : !match(BACKGROUND_PATTERNS, c.full) && !EARLIER_ONE_RE.test(c.pre)
           // Next to hearsay, only the client's own "I need a website" counts.
           && (p.field !== "deliverable" || !match(ATTRIBUTED_PATTERNS, original)

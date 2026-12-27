@@ -84,6 +84,16 @@ describe("dropping something without saying “the”", () => {
     expect(blockedPromises(r).blocked).toEqual([]);
     for (const quote of ["login", "Actually scrap login"]) expect(short(live(text, said("feature", "login", quote)))).toEqual(["website", "? login"]);
   });
+  // gpt-oss-20b returned this on 27 December 2026: a bare "login" for the exclusion.
+  it("finds the dropped mention when the AI quotes only the name", () => {
+    const text = "Need a website with login. Actually scrap login, just a contact form. We can do 50k + GST.";
+    const r = live(text, said("feature", "login", "login", { polarity: "exclude" }), said("feature", "contact form"), said("budget", "50k + GST"));
+    expect(short(r)).toEqual(["website", "no login", "contact form", "50k + GST"]);
+    expect(r.items[1]).toMatchObject({ status: "Confirmed", sourceStart: text.lastIndexOf("login") });
+    expect(blockedPromises(r).blocked).toEqual([]);
+    const kept = live("Need a website with login. Users can cancel login sessions.", said("feature", "login", "login", { polarity: "exclude" }));
+    expect(short(kept)).toEqual(["website", "? login"]);
+  });
   it("counts as dropped in a later message", () => {
     const base = saveVersion(localAnalysis("Need a website with login.").items)!;
     const { text, start } = laterMessage(base, "Actually scrap login.");
