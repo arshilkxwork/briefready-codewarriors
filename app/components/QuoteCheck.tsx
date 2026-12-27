@@ -1,13 +1,14 @@
 "use client";
 import { useState } from "react";
 import type { ReviewItem } from "@/lib/contracts";
-import { budgetLimit, comparePrice, quoteVerdict } from "@/lib/quote";
+import { budgetLimit, comparePrice, quoteVerdict, statedBudget } from "@/lib/quote";
 import { costlyTerms } from "@/lib/costly";
 import { formatValue } from "@/lib/templates";
 
 export default function QuoteCheck({ items, text, missing, proposed, stale }: { items: ReviewItem[]; text: string; missing: number; proposed: number; stale: boolean }) {
   const [price, setPrice] = useState("");
-  const limit = budgetLimit(items);
+  const firm = budgetLimit(items);
+  const limit = firm ?? statedBudget(items);
   const budget = items.find(i => i.field === "budget");
   const open = items.find(i => i.status === "Unclear" && (i.field === "feature" || i.field === "deliverable") && !i.rulesApplied.includes("background"));
   const costly = costlyTerms(text);
@@ -20,11 +21,11 @@ export default function QuoteCheck({ items, text, missing, proposed, stale }: { 
     {verdict.word === "Safe" && <p className="group-note">Safe for the captured scope only. Review the original for missed requirements before quoting.</p>}
     {missing > 0 && limit && <p className="verdict-missing">{missing} {missing === 1 ? "detail is" : "details are"} still missing from the message.</p>}
     {limit && budget && <>
-      <label htmlFor="quote-price">Your price{limit.tax && ` before ${limit.tax}`} · Client limit {formatValue(budget)}</label>
+      <label htmlFor="quote-price">Your price{limit.tax && ` before ${limit.tax}`} · Client {firm ? "limit" : "budget"} {formatValue(budget)}</label>
       <div className="row-actions">
         <input id="quote-price" inputMode="decimal" autoComplete="off" value={price} maxLength={30}
           placeholder="Your price" onChange={e => setPrice(e.target.value)} />
-        <button type="button" className="btn btn-secondary" onClick={()=>setPrice(String(limit.cents/100))}>Try the boundary</button>
+        <button type="button" className="btn btn-secondary" onClick={()=>setPrice(String(limit.cents/100))}>{firm ? "Try the boundary" : "Try the client’s figure"}</button>
       </div>
       <p role="status">{price.trim() ? comparePrice(limit, price) : "Use the same currency as the original request."}</p>
     </>}
