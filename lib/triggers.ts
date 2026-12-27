@@ -181,15 +181,19 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /^\s*(?:please\s+|pls\s+)?(?:remove|delete|drop)\s+$/i, label: "remove", before: true },
   { re: /^\s*nahi\s+(?:chahiye|chaiye)\s+$/i, label: "nahi chahiye", before: true },
   { re: /\bw\/o\s+$/i, label: "w/o", before: true },
+  // A line of our own review page or change request: "Approve · Not included · blog".
+  { re: /\bnot\s+included\s*[·:]\s*$/i, label: "not included", before: true },
 ];
 
 // Words that rule something out when they come AFTER it ("login nahi chahiye").
 export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /(?:\bnot|n['’]t)\s+(?:[a-z]+\s+)?(?:needed|required|reqd|necessary|wanted)\b/i, label: "not needed" },
   { re: /\bdon['’]?t\s+(?:want|need)\s*[.!]?$/i, label: "don't need" },
-  { re: /^\s*[:–-]\s*no\b/i, label: "no" },
+  // "Login: no", but not "Our store: no wallet payments".
+  { re: /^\s*[:–-]\s*no(?=\s*(?:[.,;!\n]|$|(?:need|thanks|thank|please|not)\b))/i, label: "no" },
   { re: /^\s+(?:is|are|seems|looks)\s+(?:too|very)\s+(?:expensive|costly|slow|complicated)\b/i, label: "too expensive" },
-  { re: /^\s+ke\s+bina\b/i, label: "ke bina" },
+  // "Login ke bina kaam nahi chalega" can't do without it.
+  { re: /^\s+ke\s+bina\b(?!\s+(?:[a-z]+\s+){0,4}(?:nahi|adhur[ai]|bekaa?r|mushkil)\b)/i, label: "ke bina" },
   { re: /^\s+ki\s+jagah\b(?!\s+(?:pe|par)\b)/i, label: "ki jagah" },
   { re: /^\s+(?:ka\s+(?:idea|plan)\s+)?(?:drop|cancel)\b|^\s+ka\s+(?:koi\s+)?plan\s+nahi\b|^\s+ke\s+chakkar\b/i, label: "drop" },
   { re: /^\s+(?:is|are)\s+(?:a\s+)?(?:waste|useless|pointless|unnecessary)\b|^\s+(?:bekaa?r|faltu)\b/i, label: "not useful" },
@@ -209,6 +213,12 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /\b(?:need|jarurat|jaroorat)\s+nah(?:i|in|ee)\b/i, label: "zarurat nahi" },
   { re: /^\s*:\s*nahi\b/i, label: "nahi" },
   { re: /^\s+no\s+need\b/i, label: "no need" },
+  { re: /^\s+(?:pages?\s+|section\s+|feature\s+)?(?:(?:is|are)|['’]s)\s+(?:(?:definitely|completely|just|now|totally|absolutely|also|simply)\s+)*(?:off\s+the\s+table|out\s+of\s+(?:the\s+question|scope)|(?:a\s+)?(?:hard\s+|firm\s+|definite\s+)?no(?:-go)?(?=\s*(?:[.,;!\n]|$|for\b|from\b))|a\s+non-?starter|not\s+(?:happening|going\s+to\s+happen|part\s+of|in\s+scope|welcome|allowed|an\s+option|for\s+us)|no\s+longer\s+(?:needed|required|wanted|necessary)|unwanted|excluded|ruled\s+out|cancelled|canceled|scrapped|(?:a|the)\s+last\s+thing\s+(?:we|i)\s+(?:want|need))\b/i, label: "ruled out" },
+  { re: /^\s+(?:pages?\s+|section\s+|feature\s+)?(?:(?:was|were|got|(?:has|have)\s+been)\s+(?:dropped|cancell?ed|scrapped|rejected|removed|ditched|abandoned|axed|vetoed)|(?:has|have|needs?)\s+to\s+go|(?:must|should|can)\s+go)(?=\s*(?:[.,;!\n]|$|now\b|please\b|completely\b))/i, label: "dropped" },
+  { re: /^\s+(?:ko\s+)?(?:nako|ka+t\s*(?:o|do|dena)|nika+l\s*(?:o|do|dena|dijiye))\b/i, label: "nikal do" },
+  { re: /^\s*(?:[:–-]|\()\s*(?:skip|drop|remove|cancel|leave\s+(?:it\s+)?out)(?=\s*(?:[.,;!)\n]|$|it\b))/i, label: "skip" },
+  { re: /^\s+(?:pages?\s+|section\s+|feature\s+)?(?:must|should|needs?\s+to|has\s+to|have\s+to)\s+be\s+(?:removed|dropped|taken\s+(?:out|off|down)|deleted|cancell?ed|scrapped|left\s+out|stripped\s+out)\b/i, label: "to be removed" },
+  { re: /^\s+(?:should|must)(?:\s+not|n['’]t)\s+be\s+(?:there|included|added|built|part|present|on|in)\b/i, label: "should not be there" },
 ];
 
 // "Actually scrap login" and "Scrap login and blog". Without "the", the verb only counts
@@ -221,7 +231,11 @@ const DROP_ORDER_RE = new RegExp(String.raw`(?:(?:^|[.!?;:\n])\s*${ORDER_LEAD}(?
 // "Forget login issues" and "cancel bookings after 24 hours" aren't about the item itself.
 const DROP_ENDS_RE = /^\s*(?:$|[.,;:!?\n–—]|(?:pages?|features?|buttons?|now|for\s+now|if|unless|until|and|aur|or|but|then|please|instead|completely|entirely|altogether|too|as\s+well|from|since|because|we|it)\b)/i;
 // before and after: the client's message on each side of the item.
+// "We thought about checkout but decided against it."
+const DECIDED_AGAINST_RE = /^(?:\s+(?:pages?|sections?|features?))?(?:\s*,)?\s+(?:(?:but|and|then|so)\s+)?(?:(?:we|i|have|had|['’]ve|then|finally|later|now|ultimately|eventually|since|in\s+the\s+end)\s+)*((?:decided|voted|chose|opted)\s+(?:against(?:\s+(?:it|that|this|having\s+(?:it|one)))?|not\s+to(?:\s+(?:have|add|include|do|build|get)\s+(?:it|one|that))?))(?=\s*(?:[.!;,\n]|$|for\s+now\b|in\s+the\s+end\b))(?!\s*for\s+now\b)/i;
 export function dropOrder(before: string, after: string): string | null {
+  const against = DECIDED_AGAINST_RE.exec(after);
+  if (against && !/(?:\b(?:not|never)|n['’]t)\b[^.!?;\n]*$/i.test(before)) return against[1].trim();
   const hit = DROP_ORDER_RE.exec(before);
   if (!hit || !DROP_ENDS_RE.test(after) || startsRequest(after)) return null;
   return hit[0].replace(/^[\s.!?;:,–—]+/, "").trim();
@@ -280,6 +294,41 @@ function beforeKeep(quote: string, post: string): [string, string] {
   return [quote, inPost ? post.slice(0, inPost.index) : post];
 }
 
+// Refusals that run through a second verb: "nobody should add a blog", "we're not looking
+// to have a blog". NEW_ASK_RE would read that "add" as a fresh request, so these come first.
+const REFUSED_VERB = String.raw`(?:add|put|build|mak|includ|creat|install|set\s+up|want|need|have|hav|get|giv|see|us|show|design|offer|sell)(?:e|es|s|ing|ting|ning)?`;
+const REFUSED_TAIL = String.raw`(?:(?:us|me|in|on|with|about|having|adding|building|making|using|getting|including)\s+)*(?:(?:an?|any|the|our|my|your|that|this|more|new|separate|another|kind\s+of|sort\s+of|type\s+of)\s+)*(?:(?!(?:skip|miss|forget|avoid|remove|drop|leave|cancel|delete|exclude|omit|scrap|ditch|lose|hide|need|want|add)\b)[\w-]+\s+)?`;
+const REFUSED_LEAD = [
+  String.raw`\b(?:nobody|no[\s-]?one|none\s+of\s+(?:us|them|you|our\s+\w+|my\s+\w+))\s+(?:(?:should|must|may|will|here|really|actually|ever|is\s+(?:going\s+|allowed\s+)?to|has\s+to)\s+){0,3}(?:${REFUSED_VERB}|asked\s+for)`,
+  String.raw`(?:\b(?:not|never)|n['’]t)\s+(?:[a-z]+\s+){0,2}?(?:looking|going|planning|hoping|trying|wanting|intending|here|asking\s+(?:you|anyone|for\s+you))\s+to\s+(?:[a-z]+\s+)?${REFUSED_VERB}`,
+  String.raw`(?:\b(?:do|must|should)\s+not|\b(?:don|mustn|shouldn)['’]?t|\bnever)\s+(?:let|allow|permit|ask|want|have|get)\s+(?:[\w'’]+\s+){1,4}?(?:to\s+)?${REFUSED_VERB}`,
+  String.raw`(?:\b(?:do|must|should|shall|will|would)\s+not|\b(?:don|mustn|shouldn|shan|won|wouldn)['’]?t|\bnever)\s+(?:ever\s+|please\s+)?(?:give|put|make|create|install|set\s+up|design|offer|bother|waste\s+(?:any\s+)?time|be\s+(?:needing|using|having|wanting|a|an|any))`,
+  String.raw`\b(?:under\s+no\s+circumstances|at\s+no\s+(?:point|time)|on\s+no\s+account|in\s+no\s+case|by\s+no\s+means)(?:\s+(?:should|must|do|can|to|you|we|anyone|please)){0,3}(?:\s+${REFUSED_VERB})?`,
+  String.raw`(?<!(?:\bnot|n['’]t)\s+(?:\w+\s+)?)\b(?:(?:stay|keep)\s+away\s+from|steer\s+clear\s+of|decided\s+against|opposed\s+to|rul(?:e|ed|ing)\s+out|refrain\s+from|(?:pass|passing)\s+on|turn(?:ed)?\s+down)`,
+  String.raw`(?:\b(?:am|are|is|firmly|strongly|completely|totally|dead)|['’](?:m|re|s))\s+(?:(?:firmly|strongly|completely|totally|all|dead|set)\s+)*against`,
+  String.raw`\blast\s+thing\s+(?:we|i)\s+(?:want|need)\s+is`,
+  String.raw`\b(?:no|zero)\s+(?:plans?|intentions?|interest|desire|wish|need|room|place|point|use|reason)\s+(?:for|of|in|to)(?:\s+${REFUSED_VERB})?`,
+  String.raw`\b(?:anything|everything|all)\s+but`,
+  String.raw`\b(?:neither|nor|zero)`,
+  String.raw`\bno\s+more`,
+  String.raw`(?<!(?:\bnot|n['’]t)\s+(?:\w+\s+)?)\b(?:do(?:ing)?\s+away\s+with|forbid|prohibit|ban|disallow|reject|oppose|(?:take|strip|pull|rip|cut)\s+out|forget\s+about|(?:we|i)(?:['’](?:re|m)|\s+(?:are|am))\s+done\s+with|hold\s+back\s+(?:from|on)|(?:zero|little)\s+interest\s+in)`,
+  String.raw`\b(?:we|i|they)(?:['’]ve|\s+have)?\s+(?:(?:already|now|just|all|since)\s+)*(?:dropped|cancell?ed|scrapped|rejected|removed|ditched|abandoned|axed|binned|vetoed|killed)`,
+];
+const REFUSED_RE = new RegExp(`(${REFUSED_LEAD.join("|")})\\s+${REFUSED_TAIL}$`, "i");
+const CUT_RE = /(?<!(?:\b(?:not|never|to)|n['’]t)\s+)\b((?:lose|omit|axe|nix|eliminate|veto|dump|junk|bin|strike|cut|kill)\s+(?:out\s+)?(?:the|that|our|this|any|all))\s+(?:[\w-]+\s+)?$/i;
+// "Leave the blog out", but not "don't leave the blog out".
+const LEAVE_RE = /(?<!(?:\b(?:not|never)|n['’]t)\s+(?:\w+\s+)?)\b((?:keep|leave|take|pull|kick)\s+(?:the|that|this|any|our|a|an))\s+(?:[\w-]+\s+)?$/i;
+const OUT_RE = /^\s+(?:pages?\s+|section\s+|feature\s+|part\s+)?(?:out|off|away)\b(?!\s+(?:of\s+stock|for\s+delivery))/i;
+
+function refusal(pre: string, post: string): { label: string; text: string } | null {
+  const words = REFUSED_RE.exec(pre)?.[1] ?? CUT_RE.exec(pre)?.[1];
+  if (words) return { label: "refused", text: words };
+  const out = OUT_RE.exec(post);
+  const leave = out && LEAVE_RE.exec(pre);
+  return leave ? { label: "left out", text: leave[1] } : null;
+}
+
+const KEPT_ONE_RE = /(?:\b(?:no|not|never|without)\b|n['’]t\b)[^.!?;\n]*\b(?:instead\s+of|in\s+(?:place|lieu)\s+of|rather\s+than)\s+(?:(?:the|a|an|our|any|this|that)\s+)?(?:[\w-]+\s+)?$/i;
 export function exclusionAround(pre: string, quote: string, post: string): { label: string; text: string } | null {
   const written = pre + quote + post;
   // An explicit exception to keeping the existing scope is a removal,
@@ -288,6 +337,10 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
     || /^\s*(?:please\s+)?keep\s+(?:everything|all|the rest)\s+except(?:\s+for)?\s+[^.!?;,]+$/i.test(quote)) {
     return {label:"scope exception",text: written.match(/keep\s+(?:everything|all|the rest)\s+except(?:\s+for)?/i)![0]};
   }
+  // "Don't use a blog instead of the gallery" refuses the blog. The gallery isn't ruled out.
+  if (KEPT_ONE_RE.test(pre)) return null;
+  const refused = refusal(pre, post);
+  if (refused) return { label: refused.label, text: asWritten(refused.text.trim(), written) };
   pre = oneNahi(pre).replace(ALL_KEEP_RE, "keep").split(NEW_ASK_RE).pop() ?? "";
   quote = oneNahi(quote);
   post = oneNahi(post).split(FIRST_VERB_RE)[0];
@@ -321,7 +374,7 @@ const LIST_WORD = String.raw`(?!(?:need|want|add|include|just|only|please|build|
 const LIST_ENTRY = String.raw`${LIST_WORD}(?: ${LIST_WORD}){0,2}`;
 const LIST_JOIN = String.raw`(?:, ?(?:(?:and|or|aur) )?| (?:and|or|aur) )`;
 const EXCLUDED_LIST_RE = new RegExp(
-  String.raw`\b(?:no|except(?: for)?|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to|nahi) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)) ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
+  String.raw`\b(?:no|except(?: for)?|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to|nahi) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)|decided against|ruled out|steer clear of|stay away from|(?:not|n['’]t) (?:looking|going|planning) to (?:add|have|build|include|need|use)|(?:nobody|no one) (?:should )?(?:adds?|builds?|wants?|includes?|puts?)|neither)(?: (?:a|an|the|any))? ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
 
 const LIST_GOES_ON_RE = new RegExp(String.raw`^(?:, ?${LIST_ENTRY})*,? (?:and|or|aur) ${LIST_ENTRY}\s*(?:[.!?;,\n]|$)`, "iu");
 

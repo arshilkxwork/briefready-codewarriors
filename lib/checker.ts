@@ -1,10 +1,9 @@
-import { currencyIn } from "./currency";
+import { codeBeside, currencyIn, isForeign } from "./currency";
 // The checker. The model proposes items; this code verifies each one against
 // the original request and may LOWER a status (Confirmed -> Unclear) or throw
 // an item away. It never raises a status.
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
-import { conditionalAmounts } from "./conditional";
 import { firmAfter, limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit, withoutCoin } from "./precision";
 import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./aside";
 import { isServiceTerm, mislabelledService } from "./costly";
@@ -13,6 +12,8 @@ import { listRuling } from "./lists";
 import { ownAdvice, pastProject, revisedLater } from "./past";
 import { clientWording } from "./sameWords";
 import { swapsIn, type Swap } from "./swaps";
+import { disputed, undecided } from "./undecided";
+import { fixAt, numberFixes } from "./numberFix";
 import { hinglish, soundsAlike } from "./hindi";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
@@ -128,6 +129,21 @@ function valueNumbers(value: string): number[] {
   return out;
 }
 
+const RANGE_RE = /\d[\d,.]*\s*\p{L}{0,8}\s*(?:[-–—]|\b(?:to|se|or|ya|and|aur|till|tak|through)\b)\s*\D{0,4}\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|cha+r|pa+nch|chhe|saat|aath|nau|das)\s*(?:pages?\s*)?(?:[-–—]|\b(?:to|se|or|ya|and|aur)\b|\s)\s*(?:one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|cha+r|pa+nch|chhe|saat|aath|nau|das)\b/iu;
+
+// The AI can turn "five pages, no, I mean seven" into 5, or into "5-7". The last number counts.
+function withLastNumber(p: Proposal): Proposal {
+  const fix = numberFixes(p.field, p.quote).at(-1);
+  if (!fix?.sure || p.polarity === "exclude") return p;
+  const [last, first] = [numbersIn(fix.after.number), numbersIn(fix.before.number)];
+  const has = valueNumbers(p.value).concat(numbersIn(p.value));
+  if (![...first, ...last].some((n) => has.includes(n))) return p;
+  return { ...p, value: p.field === "pages" ? String(last[0]) : fix.after.text, quote: fix.after.text,
+    qualifier: p.qualifier === "tentative" ? "tentative" : "none",
+    ...(p.at === undefined ? {} : { at: p.at + fix.after.start }),
+    supersedes: [{ value: p.field === "pages" ? String(first[0]) : fix.before.text, quote: fix.before.text }] };
+}
+
 const STOP = new Set([
   "the", "and", "for", "with", "our", "your", "their", "that", "this", "from", "into", "need",
   "needs", "want", "wants", "chahiye", "hai", "hain", "mein", "liye", "ke", "ki", "ka", "bhi",
@@ -178,7 +194,7 @@ export function normalizeValue(field: Field, value: string): string {
 // It runs from the clause start to the quote, and a few words past the quote,
 // stopping at the next "and"/"or" so a later item's "maybe" doesn't leak back.
 function clauseAround(text: string, start: number, end: number, bounds: { start: number; end: number }) {
-  const BREAK = /[.!?\n;,]|\s(?:but|lekin|par|magar)\s/gi;
+  const BREAK = /[.!?\n;,]|(?<!\b(?:anything|everything|all))\s(?:but|lekin|par|magar)\s/gi;
   let clauseStart = bounds.start;
   const before = text.slice(bounds.start, start);
   for (const m of before.matchAll(BREAK)) clauseStart = bounds.start + m.index! + m[0].length;
@@ -229,7 +245,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
   const working: Working[] = [];
   const usedStarts = new Set<number>();
 
-  proposals.forEach((p, k) => {
+  proposals.map(withLastNumber).forEach((p, k) => {
     let value = unmaskString(masked, p.value).trim();
     const drop = (reason: string, mislabelled = false) =>
       dropped.push({
@@ -358,13 +374,26 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       range = { start, end: start + quote.length };
     }
 
+    // "$500" out of "CAD $500" would read as US dollars.
+    if (p.field === "budget") {
+      const code = codeBeside(original, range.start, range.end);
+      range = { start: range.start - code.before.length, end: range.end + code.after.length };
+      quote = original.slice(range.start, range.end);
+      const named = currencyIn(quote), valued = currencyIn(value);
+      if (isForeign(named) && valued !== named && (!valued || valued === "$" || valued === "₹")) value = named + value;
+    }
+
     // Numbers in the value must appear in the quote.
-    let vNums = valueNumbers(value);
+    const vNums = valueNumbers(value);
     if (vNums.length > 0) {
       const qNums = numbersIn(quote);
       const missing = vNums.filter((n) => !qNums.includes(n));
       if (missing.length > 0) return drop(`The number ${missing.join(", ")} isn't in the quote ${q(quote)}.`);
     }
+
+    // "5-7" has to be a range in the client's words, not two numbers from one sentence.
+    const spread = ["pages", "budget", "deadline"].includes(p.field) && /^\D{0,4}(\d[\d,.]*)\s*\p{L}{0,8}\s*[-–—]\s*\D{0,4}(\d[\d,.]*)/u.exec(value);
+    const looseRange = spread && !RANGE_RE.test(hinglish(quote));
 
     // An answer line ("A: No") is read together with the question above it.
     const answeredQuestion = questionForAnswer(original, range.start);
@@ -380,21 +409,6 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       return drop(`${q(value)} isn't in the quoted words ${q(quote)}.`, true);
     }
 
-    // "2.5L, 3L if it's really good": only the lower amount is agreed.
-    const stepUp = p.field === "budget" && p.polarity === "include"
-      ? conditionalAmounts(original).find((c) => c.low.start < range!.end && c.high.end > range!.start) : undefined;
-    const holds = (part: { text: string }, numbers = vNums) => numbersIn(part.text).some((n) => numbers.includes(n));
-    const narrowed = !!stepUp && holds(stepUp.high) && holds(stepUp.low);
-    if (stepUp && narrowed) {
-      value = stepUp.low.text;
-      range = { start: stepUp.low.start, end: stepUp.low.end };
-      quote = original.slice(range.start, range.end);
-      vNums = valueNumbers(value);
-      located = null;
-    } else if (stepUp && holds(stepUp.high) && proposals.some((o) => o !== p && o.field === "budget" && holds(stepUp.low, valueNumbers(o.value)))) {
-      return drop(`The client offers ${q(stepUp.high.text)} only ${q(stepUp.condition)}.`);
-    }
-
     if (located) usedStarts.add(located.start);
 
     const bounds = msg ? { start: msg.start, end: msg.end } : { start: 0, end: original.length };
@@ -403,6 +417,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     // The quote may hold more than the item: "scrap login" for login.
     const named = Math.max(0, quote.toLowerCase().indexOf(value.toLowerCase()));
     const namedEnd = quote.toLowerCase().includes(value.toLowerCase()) ? range.start + named + value.length : range.end;
+    const namedStart = namedEnd === range.end ? range.start : range.start + named;
     if (p.field === "feature" && isPaymentSchedule(original.slice(range.start - clause.pre.length, range.start + named), value, original.slice(namedEnd, range.end) + clause.post)) {
       return drop(`${q(quote)} says when the client pays, not what to build.`, true);
     }
@@ -430,8 +445,6 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     };
 
     const reasons: string[] = [];
-    if (narrowed) item.qualifier = "none";
-    if (stepUp) reasons.push(`${q(stepUp.high.text)} only ${q(stepUp.condition)}`);
     if (services.has(p)) {
       item.rulesApplied.push("service-term");
       reasons.push(`${q(value)} is something the price covers, so it is listed with the scope`);
@@ -447,12 +460,6 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     if (answeredQuestion && ["deliverable", "feature", "platform"].includes(p.field) && p.polarity === "include"
       && !valueInQuote(value, quote) && !YES_RE.test(quote)) {
       lower("answer", `the answer ${q(quote)} doesn't say yes to this`);
-    }
-
-    if (stepUp && holds(stepUp.high)) {
-      item.status = "Unclear";
-      item.qualifier = "tentative";
-      item.rulesApplied.push("tentative");
     }
 
     // Builder suggestions need the client's explicit "yes".
@@ -527,7 +534,12 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       const condition = tentative ? null
         : CONDITION_BEFORE_RE.exec(original.slice(bounds.start, range.start - clause.pre.length));
       // "If possible, I need a website" is politeness. "If we get funding" isn't.
-      if (condition && (p.field !== "deliverable" || /\b(?:budget|funding|funds|money)\b/i.test(condition[1]))) lower("tentative", `${q(condition[1])} (a condition)`, "tentative");
+      const conditional = condition && (p.field !== "deliverable" || /\b(?:budget|funding|funds|money)\b/i.test(condition[1]));
+      if (conditional) lower("tentative", `${q(condition[1])} (a condition)`, "tentative");
+      const open = tentative || conditional || p.polarity === "exclude" || !["deliverable", "feature", "platform", "pages", "budget", "deadline"].includes(p.field) ? null
+        : undecided(original, namedStart, namedEnd, bounds, p.field === "deliverable" ? "project" : ["feature", "platform"].includes(p.field) && !/^\d/.test(value) ? "thing" : "quantity");
+      const split = !open && ["feature", "platform"].includes(p.field) ? disputed(original, namedStart, namedEnd, bounds) : null;
+      if (open || split) lower("tentative", `${q((open ?? split)!)} leaves this open`, "tentative");
 
       // A comma can continue the speaker's list. A new direct request resets it.
       const sentence = original.slice(bounds.start, range.start)
@@ -544,7 +556,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
 
       const question = match(QUESTION_PATTERNS, context);
       if (question) {
-        if (["deliverable", "feature"].includes(p.field) && DIRECT_REQUEST_RE.test(context) && !/\b(?:or|ya|instead of)\b/i.test(context)) {
+        if (["deliverable", "feature"].includes(p.field) && DIRECT_REQUEST_RE.test(context) && !/\b(?:or|ya|instead of|in (?:place|lieu) of|rather than)\b/i.test(context)) {
           item.rulesApplied.push("direct-request");
         } else {
           lower("question", "a question, not a decision", "question");
@@ -552,7 +564,9 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       }
     }
 
-    const revised = p.polarity === "include" ? revisedLater(original, range.start, range.end, p.field) : null;
+    if (looseRange && valueNumbers(value).length > 1) lower("unsupported-range", `the client didn't give a range in ${q(quote)}`, "conflict");
+    const numberFix = p.polarity === "include" ? fixAt(p.field, original, bounds, range) : { replaces: null, replaced: null };
+    const revised = p.polarity === "include" ? revisedLater(original, range.start, range.end, p.field) ?? numberFix.replaced?.words ?? null : null;
     if (revised) lower("revised", `the client changed this afterwards (${q(revised)})`);
     const advice = ownAdvice(original, range.start);
     if (advice) lower("attributed", `${q(advice)}: your advice, not the client's decision`, "attributed");
@@ -561,7 +575,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       lower("alternative", "Several options remain open", "question");
     }
     if (p.field === "deliverable" || p.field === "feature") {
-      const reference = /\b(?:(?<!would )(?<!I )(?<!we )like|similar to|same as)\s+[\w-]+|\b[\w-]+\s+(?:jaisa|jaisi)\b/i.exec(context);
+      const reference = /\b(?:(?<!would )(?<!I )(?<!we )(?<!['’]d )like|similar to|same as)\s+[\w-]+|\b[\w-]+\s+(?:jaisa|jaisi)\b/i.exec(context);
       // "Features like login" lists scope. "Features like Swiggy" names a reference.
       const listed = /\b(?:features|things|pages)\s+$/i.test(context.slice(0, reference?.index)) && reference
         && proposals.some((o) => o.field === "feature" && o.quote.toLowerCase().startsWith(reference[0].replace(/^like\s+/i, "").toLowerCase()));
@@ -661,9 +675,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     // The words that close a budget can follow "but" or a full stop.
     const amountEnd = range.start + Math.max(0, quote.toLowerCase().indexOf(value.toLowerCase())) + value.length;
     const firm = p.field === "budget" && item.polarity === "include" && vNums.length === 1 ? firmAfter(original.slice(Math.min(amountEnd, range.end), bounds.end)) : null;
-    // In "20k advance, 10k final" the last word names a payment, not a limit.
-    const instalment = firm && /\bfinal\b/i.test(firm.word) && /\b(?:advance|upfront|deposit|token|now|first|start(?:ing)?|half|milestone)\b/i.test(original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "");
-    const limit = (numeric ? limitIn(evidence) : null) ?? (instalment ? null : firm);
+    const limit = (numeric ? limitIn(evidence) : null) ?? firm;
     // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
     if (contrast?.excluded) {
       item.polarity = "exclude";
@@ -788,6 +800,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     // Corrections the model claimed: verify the marker.
     const wait = /\bno\s+wait\s*[,–—-]?\s*(?:(?:an?|the)\s+)?$/i.exec(original.slice(bounds.start, range.start));
     const correction = (wait ? { text: "no wait", label: "correction" } : null) ?? match(CORRECTION_PATTERNS, context)
+      ?? (numberFix.replaces ? { text: numberFix.replaces.words, label: "correction" } : null)
       ?? (msg && /^\s*(?:\S+\s+)?nahi[n]?,/i.test(msg.text) ? match(CORRECTION_PATTERNS, msg.text) : null);
     // A model may return only the final date. Recover the preceding
     // date from this same message without inventing a new commitment.
@@ -933,16 +946,6 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
         proposedStatus: candidate.proposedStatus, reason: "A later possibility is not a second launch commitment; see the present-scope exclusion." });
     }
   }
-  // "You: 12k" then "Client: 10k final": the client answered that price with their own.
-  for (let i = working.length - 1; i >= 0; i--) {
-    const { item } = working[i];
-    if (item.field !== "budget" || !item.rulesApplied.includes("speaker")) continue;
-    const answer = working.find((w) => w.item.field === "budget" && w.item.polarity === "include" && w.item.speaker === "client" && w.item.sourceStart > item.sourceEnd);
-    if (!answer) continue;
-    working.splice(i, 1);
-    dropped.push({ field: item.field, value: item.value, quote: item.quote, proposedStatus: item.proposedStatus,
-      reason: `The client answered this price with ${q(answer.item.value)}.` });
-  }
   labelComponents(working, original);
   let items = mergeDuplicates(working.filter(({ item }) => item.field !== "deliverable" ||
     !replaced.some(h => h.sourceStart === item.sourceStart && h.sourceEnd === item.sourceEnd &&
@@ -953,7 +956,14 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     if (a === b || a.order > b.order || a.item.field !== b.item.field || a.item.polarity === b.item.polarity) continue;
     if (["pages", "budget", "deadline"].includes(a.item.field)) continue;
     if (normalizeValue(a.item.field, a.item.value) !== normalizeValue(b.item.field, b.item.value)) continue;
-    if (a.item.status !== "Confirmed" || b.item.status !== "Confirmed") continue;
+    if (a.item.status !== "Confirmed" || b.item.status !== "Confirmed") {
+      // "Nobody wants a login. Need a website with login."
+      const [wanted, refused] = a.item.polarity === "include" ? [a, b] : [b, a];
+      if (wanted.item.status === "Confirmed" && /“(?:nobody|no[\s-]?one|none)\b/i.test(refused.item.reason)) {
+        wanted.item.status = "Unclear"; wanted.item.qualifier = "conflict"; wanted.item.reason = "Unclear: wanted in one place and ruled out in another";
+      }
+      continue;
+    }
     // "Scrap login. Actually keep login.": merging kept only the first request, so look for a later one.
     const again = b.item.polarity === "exclude" ? working.find((w) => w.order > b.order && w.item.polarity === "include" && w.item.status === "Confirmed"
       && w.item.field === b.item.field && normalizeValue(w.item.field, w.item.value) === normalizeValue(b.item.field, b.item.value)) : null;
@@ -1212,6 +1222,14 @@ function mergeDuplicates(list: Working[]): Working[] {
       && o.item.field === w.item.field && normalizeValue(o.item.field, o.item.value) === normalizeValue(w.item.field, w.item.value)));
     if (!twin) {
       out.push(w);
+      continue;
+    }
+    // "4 pages. No, 3. Actually 4 pages": the last time the client says it counts.
+    const [first, last] = twin.order <= w.order ? [twin, w] : [w, twin];
+    if (SINGLE_VALUE_FIELDS.includes(w.item.field) && !w.component && last.item.polarity === "include" && list.some((o) => o.order > first.order && o.order < last.order
+      && o.item.field === w.item.field && o.item.polarity === "include" && !o.item.rulesApplied.some((r) => r === "background" || r === "start-date")
+      && normalizeValue(o.item.field, o.item.value) !== normalizeValue(w.item.field, w.item.value))) {
+      out[out.indexOf(twin)] = last;
       continue;
     }
     const a = twin.item;

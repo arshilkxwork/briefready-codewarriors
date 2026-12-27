@@ -9,7 +9,9 @@ const HEAD_RE = new RegExp(String.raw`^\s*[-*•]?\s*(?:(${NO_HEAD})|(${LATER_HE
 const CROSS_RE = /^\s*(?:❌|✗|✘|✖|🚫)/u;
 
 const WORD = String.raw`(?!(?:need|want|chahiye|chaiye|with|but|lekin|later|baad|not|nahi|nahin|nhi|mat|skip|avoid|kuch|koi|are|is|can|abhi)\b)[\p{L}\p{M}\p{N}-]+`;
-const ENTRY = String.raw`(?:an?\s+|the\s+)?${WORD}(?:\s+${WORD}){0,2}`;
+// "The" counts as a word only when no other word follows it. If each "a blog" could be read
+// in two ways, a long list would never finish.
+const ENTRY = String.raw`(?:(?:an?|the)\s+${WORD}|(?!(?:an?|the)\s+${WORD})${WORD})(?:\s+${WORD}){0,2}`;
 // "Login aur blog nahi" and "login aur blog mat dalo" are about both.
 const NO_VERB = String.raw`(?<!\b(?:miss|skip|ignore|cancel|remove|delete|drop|avoid|exclude|hatana|chh?odna|nikalna|bh?(?:oo|u)lna)\s)na?hi+n?(?=\s*(?:,|$))|(?:mat|mt)\s+(?:d(?:a|aa)l|rakh|kar|kr|bana|lag)\w*|(?:skip|avoid|remove|cancel)\s+ka?r\w*|hata\s*(?:o|do)`;
 const NO_TAIL = String.raw`(?:(?:kuch|koi)\s+(?:bhi\s+)?)?na?hi+n?\s+(?:chahiye|chaiye)|${NO_VERB}|(?:(?:are|is)\s+not|(?:are|is)n['’]?t|not)\s+(?:needed|required|necessary)`;
