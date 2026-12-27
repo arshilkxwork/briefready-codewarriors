@@ -446,6 +446,29 @@ await check("Signed link · expired, and the server can't be reached", async () 
   await client.getByText("Signed", { exact: true }).waitFor();
   await client.close();
 });
+await check("Client review · a refresh keeps the answers, the note and the receipt", async () => {
+  await locally(`${N}Maybe a blog later.`);
+  const client = await signedReview(["Project · website", "To confirm · Features · blog"]);
+  const choice = (n, name) => client.locator("fieldset").nth(n).getByLabel(name, { exact: true });
+  await client.getByText("Signed", { exact: true }).waitFor();
+  await choice(0, "Approve").check();
+  await client.reload();
+  await client.getByText("1 of 2 reviewed.", { exact: false }).waitFor();
+  same(await choice(0, "Approve").isChecked(), true);
+  await choice(1, "Not sure").check();
+  await client.locator("textarea").fill("Call me first.");
+  await button("Create my approval receipt", client).click();
+  const receipt = await client.locator(".receipt").innerText();
+  await client.reload();
+  await client.locator(".receipt").waitFor();
+  same(await client.locator(".receipt").innerText(), receipt);
+  // An emptied page stays empty, and another link starts fresh.
+  const other = client.url().replace("#v2=", "#v1=").replace(/=.*/, `=${encodeURIComponent('["Project · app"]')}`);
+  await client.goto(`${base}/not-a-page`);
+  await client.goto(other);
+  await client.getByText("0 of 1 reviewed.", { exact: false }).waitFor();
+  await client.close();
+});
 await check("Private review · a forwarded link needs the separate code and returns a matching receipt", async () => {
   await locally("Need a website. Budget under 50k.");
   await page.getByLabel("Project · website", {exact:true}).first().check();
@@ -768,6 +791,33 @@ await check("Step pills open and reach each step", async () => {
     await page.waitForFunction((id) => { const el = document.getElementById(id), r = el.getBoundingClientRect(); return el.open && r.top >= 0 && r.top < innerHeight - 40; }, id);
   }
   return names.map((n) => n.replace(/\s+/g, " ")).join(" | ");
+});
+await check("A refresh keeps the typed request, the price and an unsent reply, and Clear removes them", async () => {
+  const request = `${N}Budget under 50k. Maybe a blog later.`;
+  const holds = (selector, value) => page.waitForFunction(([s, v]) => document.querySelector(s)?.value === v, [selector, value]);
+  await fresh();
+  await page.locator("#request").fill(request);
+  await page.reload();
+  await holds("#request", request);
+  await button("Check locally").click();
+  await page.locator("#quote-price").fill("45000");
+  await openSteps();
+  await page.locator("#reply").fill("Yes, add the blog.");
+  await page.reload();
+  await holds("#quote-price", "45000");
+  await holds("#reply", "Yes, add the blog.");
+  // The client's answer belongs to the same project, so the price stays.
+  await openSteps();
+  await button("Add reply and check again").click();
+  await page.waitForFunction(() => document.querySelector("#request").value.includes("Yes, add the blog."));
+  const verdict = await page.locator(".verdict").innerText();
+  await holds("#quote-price", "45000");
+  await button("Clear").click();
+  await page.reload();
+  await ready(page);
+  await holds("#request", "");
+  same(await page.locator(".results").count(), 0);
+  return verdict.replace(/\s+/g, " ");
 });
 await check("Results open short, with one next action and work in progress left open", async () => {
   const opened = () => page.locator("details.review-step[open]").evaluateAll((all) => all.map((d) => d.id).join());

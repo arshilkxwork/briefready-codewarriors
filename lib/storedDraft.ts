@@ -42,6 +42,8 @@ export const StoredDraft = z.object({
   brief, generatedBrief: brief,
   checklist: z.array(z.object({id:text, text, edited:z.boolean()})),
   result: analysis,
+  reply: text.optional(),
+  price: text.optional(),
   followUp: z.object({
     message: text,
     comparison: z.object({ result: analysis, note: text }).optional(),
