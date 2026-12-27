@@ -56,7 +56,7 @@ Paste **Website for my cafe with menu and table reservation. Maybe add COD. Budg
 
 1. **Inspect the evidence.** Underlined words may be context, paraphrases or omitted work. Read them alongside the draft.
 2. **Test the price.** Enter 49,999. That fits the original strict ceiling. Your price stays in the browser.
-3. **Get an answer.** Go to **Share**, select only non-sensitive items and choose **Create signed link**. Open the client view. Lines marked **To confirm** are still open, so the client can settle them. Approve the project, mark COD as **Not sure**, create the receipt and copy the reply. Paste it under **Ask** in the client's reply box and check again.
+3. **Get an answer.** Go to **Share**, tick only non-sensitive items and choose **Create signed link**. Open the client view. Lines marked **To confirm** are still open, so the client can settle them. Approve the project, mark COD as **Not sure**, create the receipt and copy the reply. Paste it under **Ask** in the client's reply box and check again.
 4. **Try to cheat.** Change “Not sure” to “Approve” in the copied reply before you paste it. BriefReady won't add it.
 5. **Change the scope.** Go to **Changes**, save version 1 and paste “Add a gallery. Drop the table reservation. Maybe a blog.”
 
@@ -112,7 +112,7 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 
 | Mode | Proposal source | What to expect |
 |---|---|---|
-| Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms plus limited Hindi script support. Check highlighted gaps for unfamiliar wording. |
+| Check locally | Browser patterns, up to 40 candidates | No network call. Common English and Hinglish terms. Hindi script is read as Hinglish, so the same rules apply to it. Check highlighted gaps for unfamiliar wording. |
 | Check with AI | Groq (openai/gpt-oss-20b) when configured; otherwise Claude | Requires server credentials. Retries once for a schema error or a Groq 400. If the main model is rate limited, openai/gpt-oss-120b on the same key answers. If both are full, the server waits up to 6 seconds for one more try. If Groq remains busy or has a temporary outage, a configured Cloudflare Workers AI account can answer once with `@cf/openai/gpt-oss-20b`. If live analysis fails, the app shows a labelled local draft with the retry delay. The example messages show a labelled saved AI answer instead. |
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
