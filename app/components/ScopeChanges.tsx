@@ -48,7 +48,11 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
   }
 
   async function compare(how: "ai" | "local") {
-    if (!baseline || running.current) return;
+    if (!baseline || (running.current && how === "ai")) return;
+    // Choosing local rules stops waiting for the AI.
+    running.current?.abort();
+    running.current = null;
+    setBusy(false);
     onFollowUp({message});
     if (!message.trim()) return setProblem("Paste the client's later message first.");
     if (message.trim().length > MAX_LATER) return setProblem(`That message is over ${MAX_LATER.toLocaleString("en-IN")} characters. Paste the part that changes the work.`);
@@ -72,8 +76,10 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
     } catch {
       if (!controller.signal.aborted) show(localAnalysis(later.text, later.clientName), "Couldn't reach BriefReady's server, so local rules compared this.");
     } finally {
-      running.current = null;
-      setBusy(false);
+      if (running.current === controller) {
+        running.current = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -97,7 +103,7 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
       placeholder={"For example: Please also add a gallery, drop the login, and make it 7 pages."} />
     <div className="row-actions">
       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void compare("ai")}>{busy ? "Comparing…" : "Find changes with AI"}</button>
-      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void compare("local")}>Find changes locally</button>
+      <button type="button" className="btn btn-secondary" onClick={() => void compare("local")}>Find changes locally</button>
     </div>
     <p role="status" className={problem ? "voice-error" : undefined}>{problem || (busy ? "Reading the message and checking every quote…"
       : diff ? (n ? `${n} ${n === 1 ? "change" : "changes"} to version ${baseline.version}.` : `No decided change to version ${baseline.version}.`) : "")}</p>
