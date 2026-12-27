@@ -971,6 +971,7 @@ await check("Voice note · a recording too big to keep says so", async () => {
   await fresh();
   await voice("long.wav", Buffer.concat([wav(), Buffer.alloc(3_000_000)]));
   await page.getByText("This recording is too big to survive a refresh.", { exact: false }).waitFor();
+  same(await stored(), 0);
   await page.reload();
   same([await stored(), await page.locator(".voice audio").count()].join(), "0,0");
 });
