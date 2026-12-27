@@ -50,9 +50,9 @@ function ItemRow({
           ))}
         </ul>
       ) : null}
-      <p className="item-why">
+      {(tone === "unclear" || selected || item.rulesApplied.length > 0) && <p className="item-why">
         <span className="why-label">Why?</span> {item.reason.replace(/^(Confirmed|Unclear):\s*/, "")}
-      </p>
+      </p>}
     </li>
   );
 }
@@ -86,22 +86,6 @@ export default function ReviewList({
 
   return (
     <div className="review-groups">
-      <div className="group group-confirmed">
-        <h3>
-          Confirmed <span className="count">{confirmed.length}</span>
-        </h3>
-        <p className="group-note">The client&apos;s words commit to these, at the precision they used.</p>
-        {confirmed.length === 0 ? (
-          <p className="empty">Nothing is confirmed yet.</p>
-        ) : (
-          <ul className="items">
-            {confirmed.map((i) => (
-              <ItemRow key={i.id} item={i} replay={replayFor(i)} selected={selected === i.id} onSelect={onSelect} />
-            ))}
-          </ul>
-        )}
-      </div>
-
       <div className="group group-unclear">
         <h3>
           Unclear <span className="count">{unclear.length}</span>
@@ -140,6 +124,22 @@ export default function ReviewList({
                 </li>
               );
             })}
+          </ul>
+        )}
+      </div>
+
+      <div className="group group-confirmed">
+        <h3>
+          Confirmed <span className="count">{confirmed.length}</span>
+        </h3>
+        <p className="group-note">The client&apos;s words commit to these, at the precision they used. Select one to see why.</p>
+        {confirmed.length === 0 ? (
+          <p className="empty">Nothing is confirmed yet.</p>
+        ) : (
+          <ul className="items">
+            {confirmed.map((i) => (
+              <ItemRow key={i.id} item={i} replay={replayFor(i)} selected={selected === i.id} onSelect={onSelect} />
+            ))}
           </ul>
         )}
       </div>
