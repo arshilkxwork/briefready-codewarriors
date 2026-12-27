@@ -7,7 +7,7 @@ import type { AnalyzeResponse, ReviewItem } from "./contracts";
 import { paymentTerms } from "./costly";
 import { scopeCoverage } from "./coverage";
 import { hinglish } from "./hindi";
-import { localAnalysis, missedRequests } from "./local";
+import { asksForWork, localAnalysis, missedRequests } from "./local";
 import { sameThing } from "./skipped";
 import { parseThread } from "./threads";
 import { BACKGROUND_PATTERNS, OTHER_PRICE_PATTERNS, firstMatch } from "./triggers";
@@ -20,6 +20,9 @@ const ABOUT_CLIENT_RE = /\b(?:(?:i|we)\s+(?:already\s+)?(?:have|has|had|sell|sol
 // "The gym across the road has a member app."
 const THEIRS_RE = /\b(?:has|have|had|uses?)\s+(?:an?|their|its)\s+(?:[\w-]+\s+){0,2}$/i;
 const ASKS_RE = /\b(?:need|want|should|must|chahiye|require)\b/i;
+
+// "It should be fast" and "you must reply" name nothing to build.
+const NAMES_WORK_RE = /^(?!\s*(?:(?:and|but|so|also)\s+)?(?:it|this|that|they|you|not|(?:please\s+)?(?:add|include)\s+(?:both|all)|please\s+(?:call|reply|send|let)|let|everything|sab|call|reply)\b)/i;
 
 type Found = { start: number; text: string };
 
@@ -46,10 +49,22 @@ export function mayHaveMissed(text: string, result: AnalyzeResponse): string[] {
 
   // "Free returns page." and "2 rounds of changes max" carry no "need" or "add".
   const gaps = scopeCoverage(text, items).gaps;
+  const words = (s: string): string[] => hinglish(s).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  const named = items.map((i) => words(i.value)).filter((w) => w.length > 0);
   const paid = paymentTerms(text, clientName);
   for (const m of text.matchAll(/[^.!?;,।\n]+/g)) {
     const line = text.slice(text.lastIndexOf("\n", m.index - 1) + 1, m.index);
     if (/^\s*[QA]:/.test(line + m[0]) || !byClient(m.index + m[0].length - 1)) continue;
+    // "Donation page zaroori hai, 80G receipt milni chahiye": the first half is covered.
+    const from = Math.max(m.index + m[0].search(/\S/), ...thread.messages.filter((x) => x.lineStart <= m.index + m[0].length - 1).map((x) => x.start).slice(-1));
+    const said = text.slice(from, m.index + m[0].length).trim();
+    const has = words(said);
+    if (said.split(/\s+/).length >= 3 && !spans.some((s) => s.sourceStart < m.index + m[0].length && s.sourceEnd > from) && NAMES_WORK_RE.test(hinglish(said))
+      && !named.some((w) => w.every((x) => has.includes(x)))
+      && asksForWork(hinglish(said)) && !ABOUT_CLIENT_RE.test(hinglish(said)) && !paid.some((t) => t.includes(said))) {
+      found.push({ start: from, text: said.replace(/^(?:and|aur|plus|but|lekin)\s+/i, "") });
+      continue;
+    }
     for (const part of m[0].matchAll(/(?:(?!\s(?:and|aur|plus|but|lekin)\s).)+/gi)) {
       const work = WORK_RE.exec(part[0]);
       if (!work || paid.some((t) => t.includes(part[0].trim()))) continue;

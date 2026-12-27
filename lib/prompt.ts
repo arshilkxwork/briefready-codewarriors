@@ -6,7 +6,7 @@ export function briefReadyPrompt(opts: { isThread: boolean; clientToken: string 
   const thread = opts.isThread
     ? `
 The request is a chat thread, one "Name: message" per line. The client is ${opts.clientToken ?? "the first speaker"}. Everyone else is the builder or a third party.
-- Always list what the builder suggests or asks about (e.g. "You: WordPress chalega?" → platform "WordPress", quote "WordPress"). Propose it Confirmed only if the client's very next message clearly says yes ("haan", "chalega", "ok go ahead"); otherwise Unclear. Quote the SUGGESTION (the builder's words naming the thing), not the client's "yes".
+- Always list what the builder suggests or asks about (e.g. "You: WordPress chalega?" → platform "WordPress", quote "WordPress"). Propose it Confirmed only if the client's very next message clearly says yes ("haan", "chalega", "ok go ahead", "yes add it"); otherwise Unclear. Quote the SUGGESTION (the builder's words naming the thing), not the client's "yes".
 - A later message that changes a value: if it contains an explicit correction ("actually", "make it", "change to", "nahi, ... kar do"), propose the new value as Confirmed and put the old value and its quote in "supersedes". Without such a word, propose both values as separate Unclear items with qualifier "conflict".`
     : "";
 
