@@ -14,7 +14,7 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 
 **Try a change your client could actually make.** Paste “Need a website. 5 pages with login. Budget under 50k.” Choose **Check locally**, then **Changes → Save as version 1**. Paste “Add a gallery. Drop the login. Make it 7 pages now. Maybe a cart.” Compare locally and refresh. Once the client agrees, save version 2. Open **Share** and check for seven pages, gallery, excluded login and a cart still waiting for an answer.
 
-[Product inventory, architecture and roadmap](docs/product.md) · [Round 2 promises, p. 4](docs/BriefReady-Round-2.pdf) · [Combined test run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52010495057)
+[Product inventory, architecture and roadmap](docs/product.md) · [Round 2 promises, p. 4](docs/BriefReady-Round-2.pdf) · [Combined test run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52097770007)
 
 | Round 2 commitment | Round 3 delivery | Boundary |
 |---|---|---|
