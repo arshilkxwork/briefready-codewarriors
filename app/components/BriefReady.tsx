@@ -1,6 +1,7 @@
 "use client";
 
 import { sameRequest, StoredDraft, type Stored, type FollowUp } from "@/lib/storedDraft";
+import Approvals from "./Approvals";
 import QuoteCheck from "./QuoteCheck";
 import BlockedBanner from "./BlockedBanner";
 import PrintBrief from "./PrintBrief";
@@ -9,7 +10,7 @@ import ScopeChanges from "./ScopeChanges";
 import StepNav, { openStep } from "./StepNav";
 import type { Playback } from "./VoiceNote";
 import VoiceNote from "./VoiceNote";
-import { beforeReview, checkReceipt, hasReceipt, replyBody, withoutReceipt } from "@/lib/approval";
+import { approvalRecord, approvalsText, beforeReview, checkReceipt, hasReceipt, readAnswers, replyBody, withoutReceipt, type Receipt } from "@/lib/approval";
 import { versionDraft } from "@/lib/versionDraft";
 import type { Baseline } from "@/lib/changes";
 import { proposalLines } from "@/lib/proposals";
@@ -67,6 +68,7 @@ const STEPS = [
 const STORE_KEY = "briefready:v2";
 // A request that hasn't been checked yet, so there is no draft to keep it in.
 const TYPED_KEY = "briefready:typed";
+const ISSUED_KEY = "briefready:issued";
 const FIRST_SAMPLES = 4;
 
 function waitText(seconds: number): string {
@@ -104,14 +106,19 @@ export default function BriefReady() {
   const [showMasked, setShowMasked] = useState(false);
   const [followUp, setFollowUp] = useState<FollowUp>({message:""});
   const [baseline, setBaseline] = useState<Baseline | null>(null);
-  const issued = useRef<{id:string; protectedLink:boolean} | null>(null);
+  // Signed replies added to this project.
+  const [approvals, setApprovals] = useState<string[]>([]);
+  // Every link made for this project, and whether it needs a code. The client may answer
+  // an earlier one, or correct an answer after the first reply was added.
+  const issued = useRef(new Map<string, boolean>());
   function trackIssue(id: string, protectedLink: boolean) {
-    issued.current = {id, protectedLink};
-    try { sessionStorage.setItem("briefready:issued", JSON.stringify(issued.current)); } catch {}
+    issued.current.set(id, protectedLink);
+    try { sessionStorage.setItem(ISSUED_KEY, JSON.stringify([...issued.current])); } catch {}
   }
-  function forgetIssue() {
-    issued.current = null;
-    try { sessionStorage.removeItem("briefready:issued"); } catch {}
+  function forgetApprovals() {
+    setApprovals([]);
+    issued.current.clear();
+    try { sessionStorage.removeItem(ISSUED_KEY); } catch {}
   }
   const [receipt, setReceipt] = useState<ReceiptState | null>(null);
   // Goes up when the draft changes, so a slow receipt check can't bring an old one back.
@@ -180,11 +187,12 @@ export default function BriefReady() {
       setFollowUp(s.followUp ?? {message:""});
       setReply(s.reply ?? "");
       setPrice(s.price ?? "");
+      setApprovals((s.approvals ?? []).filter((r) => readAnswers(r).receipt));
       setPhase("done");
       try {
-        const link = JSON.parse(sessionStorage.getItem("briefready:issued") ?? "null");
-        if (typeof link?.id === "string" && typeof link.protectedLink === "boolean") issued.current = link;
-      } catch { /* Fail closed on a missing or malformed link reference. */ }
+        const links = JSON.parse(sessionStorage.getItem(ISSUED_KEY) ?? "[]");
+        for (const [id, protectedLink] of links) if (typeof id === "string") issued.current.set(id, protectedLink === true);
+      } catch { /* An unknown link asks before its reply is added. */ }
     } catch {
       try { sessionStorage.removeItem(STORE_KEY); } catch {}
     }
@@ -192,13 +200,13 @@ export default function BriefReady() {
 
   useEffect(() => {
     if (phase !== "done" || !result || !origin) return;
-    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price };
+    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price, approvals };
     try {
       sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
     } catch {
       // storage full or disabled: edits still live in memory
     }
-  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price]);
+  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price, approvals]);
 
   useEffect(() => {
     try {
@@ -233,14 +241,14 @@ export default function BriefReady() {
       ];
     }
     draft.current++;
-    // A saved version and a price belong to one project. Only a new project clears them.
+    // A saved version, a price and approvals belong to one project. Only a new project clears them.
     if ((!keepEdits && !sameRequest(analyzedText, src)) || (result && result.thread.clientName !== res.thread.clientName)) {
       setBaseline(null);
       setFollowUp({message:""});
       setPrice("");
+      forgetApprovals();
     }
     if (!keepEdits) setReceipt(null);
-    if (src !== analyzedText) forgetIssue();
     setFellToLocal(false);
     setPreserve(null);
     setSentQuestions(res.questions.slice(0, TOP_QUESTIONS));
@@ -417,14 +425,22 @@ export default function BriefReady() {
     const checked = await checkReceipt(reply);
     if (from !== draft.current) return setReceipt(null);
     if (!checked.ok && checked.reason === "changed") return setReceipt({ kind: "changed", reply });
-    if (!checked.ok) return setReceipt({ kind:"unchecked", reason:checked.reason });
+    if (!checked.ok) return setReceipt({ kind:"unchecked", reason:checked.reason, reply });
+    const { id, version } = checked.receipt;
     const answers = withoutReceipt(replyBody(reply));
     if (analyzedText.trimEnd().endsWith(answers)) return setReceipt({kind:"repeat"});
-    const link = issued.current;
-    if (!link || link.id !== checked.receipt.id || checked.receipt.version !== (baseline?.version ?? 1))
-      return setReceipt({kind:"different"});
-    addReply(answers);
-    setReceipt({kind:"valid", receipt:checked.receipt, before:beforeReview(reply), protectedLink:link.protectedLink});
+    const known = issued.current.has(id);
+    const now = baseline?.version ?? 1;
+    // An agreed version is a snapshot. Answers about another one would undo it.
+    if (version !== now && (baseline || known)) return setReceipt({kind:"older", version, now});
+    if (!known) return setReceipt({kind:"unknown", reply, receipt:checked.receipt});
+    addSigned(reply, checked.receipt);
+  }
+  function addSigned(reply: string, signed: Receipt) {
+    addReply(withoutReceipt(replyBody(reply)));
+    const record = approvalRecord(reply, signed);
+    setApprovals((all) => [...all, record]);
+    setReceipt({kind:"valid", record, before:beforeReview(reply), protectedLink:issued.current.get(signed.id) === true});
   }
 
   function addReply(reply: string) {
@@ -455,8 +471,12 @@ export default function BriefReady() {
     window.print();
   }
 
+  const withApprovals = (text: string, markdown = false) =>
+    [text, approvalsText(approvals, window.location.origin, markdown)].filter(Boolean).join("\n\n");
+  const briefText = () => withApprovals(formatBriefText(brief, checklist, analyzedText));
+
   function downloadBrief() {
-    const content = formatBriefText(brief, checklist, analyzedText);
+    const content = briefText();
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -483,7 +503,8 @@ export default function BriefReady() {
   const proposed = proposalLines(brief, checklist).length;
   // An added reply scrolls to the top, where the result is shown. A refused one
   // leaves the page where it is, so its reason belongs beside the reply.
-  const receiptResult = receipt && <ReceiptResult state={receipt} onAddAnyway={(r) => { setReceipt(null); addReply(withoutReceipt(r)); }} />;
+  const receiptResult = receipt && <ReceiptResult state={receipt} onAddSigned={addSigned}
+    onAddAnyway={(r) => { setReceipt(null); addReply(withoutReceipt(r)); }} />;
   const recheckWithAI = <button type="button" className="btn btn-secondary btn-small" disabled={phase === "loading" || wait > 0}
     onClick={() => void analyze(text, { keepEdits })}>{wait ? "Recheck with AI " + waitText(wait) : "Recheck with AI"}</button>;
 
@@ -594,7 +615,7 @@ export default function BriefReady() {
                   setBaseline(null);
                   setFollowUp({message:""});
                   setReceipt(null);
-                  forgetIssue();
+                  forgetApprovals();
                   answered.current.clear();
                   setFellToLocal(false);
                   setResult(null);
@@ -834,15 +855,16 @@ export default function BriefReady() {
 
                   <ReviewStep id="step-share" title="4 · Share and approve">
                     <ClientReview key={analyzedText + clientName} items={result.items} brief={brief} checklist={checklist} version={baseline?.version ?? 1} onIssue={trackIssue} />
+                    <Approvals records={approvals} />
                     <h3>Take the brief with you</h3>
                     <p className="group-note">Every copy, download and PDF includes the original, unmasked request. Review it before sharing.</p>
                     <div className="row-actions">
                       <CopyButton
                         variant="primary"
                         label="Copy brief and checklist"
-                        getText={() => formatBriefText(brief, checklist, analyzedText)}
+                        getText={briefText}
                       />
-                      <CopyButton label="Copy as Markdown" getText={() => formatBriefMarkdown(brief, checklist, analyzedText)} />
+                      <CopyButton label="Copy as Markdown" getText={() => withApprovals(formatBriefMarkdown(brief, checklist, analyzedText), true)} />
                       <button type="button" className="btn btn-secondary" onClick={printBrief}>
                         Export PDF
                       </button>
@@ -852,7 +874,7 @@ export default function BriefReady() {
                       <CopyButton
                         label="Copy everything"
                         getText={() =>
-                          `${formatBriefText(brief, checklist, analyzedText)}\n\nQUESTIONS FOR THE CLIENT\n${formatWhatsApp(sentQuestions.length ? sentQuestions : topQuestions)}`
+                          `${briefText()}\n\nQUESTIONS FOR THE CLIENT\n${formatWhatsApp(sentQuestions.length ? sentQuestions : topQuestions)}`
                         }
                       />
                     </div>
@@ -872,14 +894,14 @@ export default function BriefReady() {
         </div>
       ) : null}
 
-      {phase === "done" && result && result.requestType === "project" && <PrintBrief brief={brief} checklist={checklist} items={result.items} original={analyzedText} />}
+      {phase === "done" && result && result.requestType === "project" && <PrintBrief brief={brief} checklist={checklist} items={result.items} original={analyzedText} approvals={approvals} />}
 
       <footer className="foot">
         <p>
           BriefReady doesn&apos;t set prices, estimate or schedule work. It checks your price only against the limit the client wrote. Built for
           CodeWarriors India 2026.
         </p>
-        <p><a href="https://github.com/arshilkxwork/briefready-codewarriors">Source code and documentation</a></p>
+        <p><a href="/receipt">Check an approval receipt</a> · <a href="https://github.com/arshilkxwork/briefready-codewarriors">Source code and documentation</a></p>
       </footer>
     </main>
   );

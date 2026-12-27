@@ -52,11 +52,17 @@ export function readSigned(hash: string): SignedReview | null {
 const START = "My scope review";
 const CODE = /^Receipt code: br1\.([0-9a-f]{12})\.(\d{1,6})\.(\d{13})\.([0-9a-f]{64})$/i;
 const TITLE = /^Approval receipt · /i;
+const NAME = /^Answered by · (\S.{0,59})$/;
 // Only lines BriefReady writes. "Receipt code: 4471 is my bank slip" is the client's own.
-const RECEIPT_LINES = /^[ \t]*(?:Receipt code: br1\.[0-9a-f.]*|Approval receipt[ \t]+·[ \t]+version \d+[ \t]+·[ \t]+[\d-]+ [\d:]+ UTC)[ \t]*(?:\r?\n|$)/gim;
+const RECEIPT_LINES = /^[ \t]*(?:Receipt code: br1\.[0-9a-f.]*|Approval receipt[ \t]+·[ \t]+version \d+[ \t]+·[ \t]+[\d-]+ [\d:]+ UTC|Answered by[ \t]+·[ \t]+\S[^\r\n]{0,59})[ \t]*(?:\r?\n|$)/gim;
 
 // The line people read, above the code that proves it.
 export const receiptTitle = (r: Receipt) => `Approval receipt · version ${r.version} · ${stamp(r.at)}`;
+// The client types the name. The receipt shows it wasn't changed later, not that it is true.
+export const withName = (reply: string, name: string) => {
+  const typed = cleanLines([name])[0].replace(/\s+/g, " ").slice(0, 60).trim();
+  return typed ? `${reply}\nAnswered by · ${typed}` : reply;
+};
 export const receiptCode = (r: Receipt) => `Receipt code: br1.${r.id}.${r.version}.${r.at}.${r.sig}`;
 
 // Dates read the same for both sides, whatever their time zone.
@@ -86,15 +92,25 @@ function readReply(reply: string): { before: string; body: string; title: string
 export const replyBody = (reply: string) => readReply(reply).body;
 // Anything above the review wasn't signed. The app shows it and leaves it out.
 export const beforeReview = (reply: string) => readReply(reply).before;
-// The lines the client was shown, read back out of their reply.
-export function replyLines(reply: string): string[] {
-  const lines: string[] = [];
-  for (const l of replyBody(reply).split("\n").slice(1)) {
-    const m = /^(\d+)\. (?:Approve|Change|Not sure) · (.+)$/.exec(l);
-    if (!m || Number(m[1]) !== lines.length + 1) break;
-    lines.push(m[2]);
-  }
-  return lines;
+// What the client was shown and answered, read back out of their reply.
+export function readAnswers(reply: string) {
+  const { body, receipt } = readReply(reply);
+  const rest = body.split("\n").slice(1);
+  const rows: { choice: string; line: string }[] = [];
+  for (let m; (m = /^(\d+)\. (Approve|Change|Not sure) · (.+)$/.exec(rest[0] ?? "")) && Number(m[1]) === rows.length + 1; rest.shift())
+    rows.push({ choice: m[2], line: m[3] });
+  const name = NAME.exec(rest.at(-1) ?? "")?.[1] ?? "";
+  return { rows, note: (name ? rest.slice(0, -1) : rest).join("\n"), name, receipt };
+}
+export const replyLines = (reply: string) => readAnswers(reply).rows.map((r) => r.line);
+// The signed part of a reply on its own, worded so that it can still be checked.
+export const approvalRecord = (reply: string, r: Receipt) => `${replyBody(reply)}\n\n${receiptTitle(r)}\n${receiptCode(r)}`;
+// For the end of an exported brief. A fence longer than any in the text keeps Markdown from changing it.
+export function approvalsText(records: string[], site: string, markdown = false): string {
+  if (!records.length) return "";
+  const fence = "`".repeat(Math.max(3, ...records.flatMap((r) => (r.match(/`+/g) ?? []).map((run) => run.length + 1))));
+  return [markdown ? "## Client approvals" : "CLIENT APPROVALS", `To check one, paste it at ${site}/receipt`,
+    ...records.map((r) => (markdown ? `${fence}text\n${r}\n${fence}` : r))].join("\n\n");
 }
 export const hasReceipt = (reply: string) => /^[ \t]*Receipt code:/im.test(reply);
 // A receipt's date and code aren't requirements, so they never reach the checker.
