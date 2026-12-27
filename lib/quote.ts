@@ -15,33 +15,46 @@ export function amount(text: string) {
   return Number.isSafeInteger(cents) && cents > 0 ? {cents,currency} : null;
 }
 
-export function budgetLimit(items: ReviewItem[]) {
+export const budgetLimit = (items: ReviewItem[]) => readBudget(items, ["below","at_most","above","at_least"]);
+// "Budget 40k" and "around 40k" name a figure the client never called a limit.
+export const statedBudget = (items: ReviewItem[]) => readBudget(items, ["none","approximate"]);
+
+const ABOUT_RE = /^(?:budget\s+(?:is\s+|of\s+)?)?(?:(?:about|around|approx(?:imately|\.)?|roughly|nearly|lagbhag|kareeb|karib)\s+|~\s*)?/i;
+// In "30-40k" the client will go up to 40k.
+const RANGE_TOP_RE = new RegExp(String.raw`^(?:${CURRENCY}\s*)?\d[\d,.]*\s*[a-z]*\s*(?:[-–—]|\b(?:to|se)\b)\s*(?=\S*\d)`, "i");
+
+function readBudget(items: ReviewItem[], allowed: ReviewItem["qualifier"][]) {
   const budgets = items.filter(i => i.field === "budget");
   const b = budgets[0];
   if (budgets.length !== 1 || b.status !== "Confirmed" || b.polarity !== "include"
-    || !["below","at_most","above","at_least"].includes(b.qualifier)) return null;
+    || !allowed.includes(b.qualifier)) return null;
   // The AI sometimes keeps the limit word in the value ("under 50k"). The
   // qualifier already holds the limit, so read the amount if there is only one.
   const tax = TAX_ON_TOP_RE.exec(b.value)?.[1];
   const value = b.value.replace(TAX_ON_TOP_RE, "");
   const figures = hinglish(value).match(new RegExp(String.raw`(?:${CURRENCY}\s*)?\d[\d,.]*\s*(?:k|thousand|haz+a+r|haja+r|lakhs?|lacs?|l|crores?|cr)?(?:\s*${CURRENCY})?(?![\p{L}\p{N}])`, "giu")) ?? [];
-  const parsed = amount(value) ?? (figures.length === 1 ? amount(figures[0]) : null);
+  // A stated figure has to be the whole value: "40k for design" isn't the full budget.
+  const parsed = isStated(b.qualifier) ? amount(value.trim().replace(ABOUT_RE, "").replace(RANGE_TOP_RE, ""))
+    : amount(value) ?? (figures.length === 1 ? amount(figures[0]) : null);
   const quoted = currencyIn(b.quote);
   if (!parsed || quoted === "mixed" || (quoted && parsed.currency && quoted !== parsed.currency)) return null;
   return {...parsed, currency: quoted || parsed.currency, edge:b.qualifier, ...(tax && { tax })};
 }
 
+const isStated = (edge: ReviewItem["qualifier"]) => edge === "none" || edge === "approximate";
 type Limit = Omit<NonNullable<ReturnType<typeof budgetLimit>>, "tax"> & { tax?: string };
 
-export function checkPrice(limit: Limit, text: string): { fits: boolean | null; price: string; message: string } {
+export function checkPrice(limit: Limit, text: string): { fits: boolean | null; price: string; message: string; over?: true } {
   const price = amount(text);
   if (!price) return { fits: null, price: "", message: "Enter one positive amount, such as 50000 or 50k." };
   if (limit.currency && price.currency && price.currency !== limit.currency) return { fits: null, price: "", message: "Use the client’s currency. No conversion is applied." };
   const d = price.cents - limit.cents;
-  const fits = limit.edge === "below" ? d < 0 : limit.edge === "at_most" ? d <= 0 : limit.edge === "above" ? d > 0 : d >= 0;
+  const stated = isStated(limit.edge);
+  const fits = stated ? d <= 0 : limit.edge === "below" ? d < 0 : limit.edge === "at_most" ? d <= 0 : limit.edge === "above" ? d > 0 : d >= 0;
   const label = (limit.currency || price.currency) + (price.cents/100).toLocaleString("en-IN",{maximumFractionDigits:2});
+  if (stated && !fits) return { fits: null, over: true, price: label, message: label + " is above the budget the client gave. They didn’t call it a maximum, so ask first." };
   const strict = !d && !fits ? " The boundary itself is excluded." : "";
-  return { fits, price: label, message: label + (fits ? " fits this limit." : " breaks this limit.") + strict + (!limit.currency && price.currency ? " Confirm the currency with the client." : "") };
+  return { fits, price: label, message: label + (fits ? ` fits this ${stated ? "budget" : "limit"}.` : " breaks this limit.") + strict + (!limit.currency && price.currency ? " Confirm the currency with the client." : "") };
 }
 export const comparePrice = (limit: Limit, text: string) => checkPrice(limit, text).message;
 
@@ -53,13 +66,14 @@ export function quoteVerdict(at: { limit: Limit | null; limitText: string; price
   if (at.stale) return { level: "ask", word: "Not yet", detail: "The request changed. Check it again first." };
   const checked = at.limit && at.price.trim() ? checkPrice(at.limit, at.price) : null;
   if (checked?.fits === false) return { level: "stop", word: "Blocked", detail: `${checked.price} breaks the client’s limit (${at.limitText})` };
+  if (checked?.over) return { level: "ask", word: "Ask first", detail: `${checked.price} is above the client’s budget (${at.limitText})` };
   const waiting = [at.unclear && count(at.unclear, "unclear item"), at.proposed && count(at.proposed, "unapproved proposal")].filter(Boolean).join(" and ");
   if (waiting) return { level: "ask", word: "Ask first", detail: `${checked?.fits ? `${checked.price} fits, but ` : ""}${waiting} could change the work` };
   if (at.openEnded?.length) return { level: "ask", word: "Ask first", detail: `${checked?.fits ? `${checked.price} fits, but ` : ""}“${at.openEnded[0]}” has no limit. Agree one before you quote` };
   if (at.missing && checked?.fits) return { level: "ask", word: "Ask first", detail: `${checked.price} fits, but ${count(at.missing, "detail is", "details are")} missing` };
   if (checked?.fits && !at.limit?.currency) return { level: "ask", word: "Ask first", detail: "The amount fits numerically. Confirm the client’s currency first." };
   if (checked?.fits) return { level: "go", word: "Safe", detail: `${checked.price} fits (${at.limitText}) and 0 unapproved items` };
-  if (at.limit) return { level: "ask", word: "Enter your price", detail: `to check it against the client’s limit (${at.limitText})` };
+  if (at.limit) return { level: "ask", word: "Enter your price", detail: `to check it against the client’s ${isStated(at.limit.edge) ? "budget" : "limit"} (${at.limitText})` };
   if (at.missing) return { level: "ask", word: "Ask first", detail: `Nothing is unclear, but ${count(at.missing, "detail is", "details are")} missing and there is no price limit to check` };
   return { level: "go", word: "Nothing unclear", detail: "0 unapproved items. No single confirmed price limit to check against" };
 }

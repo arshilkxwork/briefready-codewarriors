@@ -689,6 +689,15 @@ await check("Quote verdict · explicit USD rejects a rupee quote", async () => {
   if ((await page.locator(".verdict").innerText()).includes("Safe")) throw Error("wrong currency called safe");
   return page.locator(".quote-check [role=status]").innerText();
 });
+await check("Quote verdict · a plain budget gets a price check that asks and never blocks", async () => {
+  await locally(`${N}Budget 40k + GST.`);
+  same((await page.locator("label[for=quote-price]").innerText()).trim(), "Your price before GST · Client budget 40k + GST");
+  await button("Try the client’s figure").click();
+  same(await page.locator("#quote-price").inputValue(), "40000");
+  await page.locator("#quote-price").fill("45000");
+  await shot("quote-plain-budget");
+  return same((await page.locator(".verdict").innerText()).replace(/\s+/g, " "), "Ask first 45,000 is above the client’s budget (40k + GST)");
+});
 await check("Quote verdict · blocked, ask first, safe", async () => {
   await locally(`${N}5 pages by 20 February. Contact form. I will supply the photos and text. Done when live on my domain. Budget under ₹50k.`);
   const seen = [];
