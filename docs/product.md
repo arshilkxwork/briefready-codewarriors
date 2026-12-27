@@ -40,8 +40,8 @@ No application database is required. The server receives unmasked text before ma
 
 ## Evidence and release checks
 
-- 2,413 unit tests, 111 Chrome checks and 12 HTTP checks pass on GitHub. [Run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52128684623) · [every passing check](evidence/browser.txt). A stand-in supplies the AI answers and transcripts.
-- Each push compares the results for 2,310 messages with main. Intended differences are recorded in eval/accepted-changes.json.
+- 2,478 unit tests, 111 Chrome checks and 12 HTTP checks pass on GitHub. [Run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52133729121) · [every passing check](evidence/browser.txt). A stand-in supplies the AI answers and transcripts.
+- Each push compares the results for more than 2,500 messages with main. Intended differences are recorded in eval/accepted-changes.json.
 - Earlier rounds of testing: [judge-case regressions](judge-regressions.md).
 - Production signing on 27 December first returned HTTP 503. After configuration and redeployment, sign, check, receipt and check-receipt each returned HTTP 200.
 - [Test instructions](validation.md) · [Offline evaluation](results.md) · [24-message historical pilot](plain-comparison.md) · [Study protocol](study.md). Real users enrolled so far are 0 of 5.

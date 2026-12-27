@@ -89,9 +89,9 @@ npm run build
 npm run eval:offline
 ```
 
-2,413 unit tests pass, and 111 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Combined test run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52128684623)
+2,478 unit tests pass, and 111 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Combined test run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52133729121)
 
-Every push also runs main's own tests against the new code, compares the results for 2,310 messages with main, and looks for committed keys and known vulnerabilities. [How the checks work](.github/workflows/merge-safety.yml)
+Every push also runs main's own tests against the new code, compares the results for more than 2,500 messages with main, and looks for committed keys and known vulnerabilities. [How the checks work](.github/workflows/merge-safety.yml)
 
 **Against a plain prompt.** We sent 24 new invented messages through the live site once each way, with the same AI model. The messages, answers and scoring were fixed first. [Full comparison](docs/plain-comparison.md)
 
