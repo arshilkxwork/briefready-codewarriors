@@ -10,7 +10,7 @@ Three synthetic recordings went through the public transcription endpoint before
 
 ## What changed
 
-Hindi lost seven pages, reversed the login exclusion and changed the currency. Hinglish obscured the exclusion even though the model reported confidence. A reviewer must now listen and accept or correct the transcript before any words go into the request. Choose the spoken language before upload. Replay controls use the provider's segment times when available. Ambiguous or rewritten quotes replay from the start. Audio stays in memory in the open page for replay. Discarding the recording or refreshing removes it.
+Hindi lost seven pages, reversed the login exclusion and changed the currency. Hinglish obscured the exclusion even though the model reported confidence. A reviewer must now listen and accept or correct the transcript before any words go into the request. Choose the spoken language before upload. Replay controls use the provider's segment times when available. Corrected quotes replay from the last words that were heard correctly. The recording and its transcript stay in this tab, through a refresh, until the reviewer discards or clears them or closes the tab. Recordings over about 2.5 MB don't survive a refresh, and the page says so.
 
 ## How to repeat
 

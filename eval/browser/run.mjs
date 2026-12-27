@@ -922,6 +922,59 @@ await check("Voice note · a cut transcript link opens nothing", async () => {
   await page.goto(`${base}/transcript#t1=V2Vic2l0ZQ`);
   same(await page.getByLabel("Your voice note, in writing").inputValue(), "Website");
 });
+const stored = () => page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("briefready:voice")).length);
+await check("Voice note · a refresh keeps the recording, the transcript and its replay buttons", async () => {
+  await fresh();
+  await voice("note.wav", wav());
+  await page.getByLabel("Spoken language").selectOption("hi");
+  await page.waitForFunction(() => sessionStorage.getItem("briefready:voice:request-voice:audio"));
+  await page.reload();
+  same(await page.getByLabel("Spoken language").inputValue(), "hi");
+  await button("I have permission, transcribe").click();
+  await page.getByLabel("Review transcript").fill("Website chahiye with login. Maybe gallery later.");
+  await page.reload();
+  same(await page.getByLabel("Review transcript").inputValue(), "Website chahiye with login. Maybe gallery later.");
+  same(await page.locator(".corrections li").innerText(), "“blog” is now “gallery”");
+  await button("Use reviewed transcript").click();
+  await button("Check locally").click();
+  await page.locator(".results").waitFor();
+  await page.reload();
+  await page.locator(".results").waitFor(); await openSteps();
+  await replay("gallery").click();
+  await page.waitForFunction(() => document.querySelector(".voice audio").currentTime >= 0.5);
+  same(await stored(), 2);
+  await button("Clear").click();
+  await page.reload();
+  same([await stored(), await page.locator(".voice audio").count()].join(), "0,0");
+});
+await check("Voice note · a later note survives a refresh and an edited request, but not a new project", async () => {
+  await locally(`${N}5 pages.`);
+  await button("Save as version 1").click();
+  await page.locator("#later-voice").setInputFiles({ name: "later.wav", mimeType: "audio/wav", buffer: wav() });
+  await button("I have permission, transcribe").click();
+  await button("Use reviewed transcript").click();
+  await button("Find changes locally").click();
+  await page.locator(".change-list").waitFor();
+  await page.reload();
+  await page.locator(".change-list").waitFor(); await openSteps();
+  same(await page.locator(".change-group .replay").count(), 2);
+  // Editing the request folds the later steps away until it is checked again.
+  await page.locator("#request").fill(`${N}5 pages. Thanks.`);
+  same(await page.locator("#later-voice").count(), 0);
+  await button("Check locally").click();
+  await page.locator("#step-changes audio").waitFor({ state: "attached" });
+  same(await stored(), 2);
+  await locally("Need a logo. Budget 5k.");
+  same(await stored(), 0);
+});
+await check("Voice note · a recording too big to keep says so", async () => {
+  await fresh();
+  await voice("long.wav", Buffer.concat([wav(), Buffer.alloc(3_000_000)]));
+  await page.getByText("This recording is too big to survive a refresh.", { exact: false }).waitFor();
+  same(await stored(), 0);
+  await page.reload();
+  same([await stored(), await page.locator(".voice audio").count()].join(), "0,0");
+});
 await check("Voice note · the sample recording plays and is transcribed without a file", async () => {
   await fresh();
   await button("Try a sample recording").click();

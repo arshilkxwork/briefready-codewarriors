@@ -38,6 +38,7 @@ import { defaultClient, parseThread } from "@/lib/threads";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { scopeCoverage } from "@/lib/coverage";
 import { addTranscript, takeTranscriptReply } from "@/lib/transcriptLink";
+import { forgetVoice } from "@/lib/voiceStore";
 import { SKIPPED_RULE } from "@/lib/skipped";
 import { localAnalysis } from "@/lib/local";
 import { replyHint, formatValue, FIELD_LABELS } from "@/lib/templates";
@@ -91,7 +92,7 @@ export default function BriefReady() {
   const [laterPlayback,setLaterPlayback] = useState<Playback | null>(null);
   const playbacks = useMemo(() => [playback, laterPlayback].filter((p) => p !== null), [playback, laterPlayback]);
   const [audioReset,setAudioReset] = useState(0);
-  function clearAudio() { setPlayback(null); setAudioReset(n=>n+1); }
+  function clearAudio() { forgetVoice("request-voice"); setPlayback(null); setAudioReset(n=>n+1); }
   const [text, setText] = useState("");
   const [clientChoice, setClientChoice] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -251,6 +252,7 @@ export default function BriefReady() {
     if ((!keepEdits && !sameRequest(analyzedText, src)) || (result && result.thread.clientName !== res.thread.clientName)) {
       setBaseline(null);
       setFollowUp({message:""});
+      forgetVoice("later-voice");
       setPrice("");
       forgetApprovals();
     }
@@ -292,6 +294,7 @@ export default function BriefReady() {
     }
     setBaseline(next);
     setFollowUp({message:""});
+    if (!next) forgetVoice("later-voice");
   }
 
   function failWith(err: AnalyzeError["error"]) {
@@ -622,6 +625,7 @@ export default function BriefReady() {
                   setOrigin(null);
                   setBaseline(null);
                   setFollowUp({message:""});
+                  forgetVoice("later-voice");
                   setReceipt(null);
                   setShare(NEW_SHARE);
                   forgetApprovals();
@@ -694,7 +698,7 @@ export default function BriefReady() {
           <details className="privacy">
             <summary>More about privacy</summary>
             <p>Groq reads the masked text. If it is busy or unavailable, Cloudflare may receive the same masked text. A voice note goes to Groq
-              unmasked, only to be written down. Drafts stay in tab storage until cleared or closed.</p>
+              unmasked, only to be written down. Drafts and voice notes stay in this tab until you clear them or close it.</p>
           </details>
         </form>
 

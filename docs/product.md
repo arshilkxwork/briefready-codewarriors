@@ -17,7 +17,7 @@ Freelancers and small studios use BriefReady before quoting a job and when a cli
 | Ask | Choose and copy questions with reply hints, open WhatsApp, paste client answers and recheck. Review client choices of Approve, Change or Not sure, including free text. |
 | Share | Preview locally, select disclosure lines and sign for 3, 7, 14 or 30 days. Optionally require a separate recipient code. Check dated receipts, identify changed replies and print the receipt. |
 | Revise | Save a confirmed baseline. Compare a follow-up locally or with AI. Inspect added, changed, dropped, unchanged and unresolved work, plus unmatched wording. Copy a change order. Save a revised version only after agreement. |
-| Deliver and recover | Copy text or Markdown, download a text file or print to PDF. Restore the typed request, draft, edits, price, unsent reply, baseline and pending comparison on refresh. Clear removes them. The client's unsent answers and receipt also survive a refresh of the review page. Audio and access codes are temporary. |
+| Deliver and recover | Copy text or Markdown, download a text file or print to PDF. Restore the typed request, draft, edits, price, unsent reply, baseline and pending comparison on refresh. Clear removes them. The client's unsent answers and receipt also survive a refresh of the review page. Voice notes up to about 2.5 MB and recipient codes come back too, until the tab is closed. |
 
 ## The three Round 2 commitments
 

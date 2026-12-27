@@ -7,9 +7,10 @@ import { AUDIO_ACCEPT, checkAudio } from "@/lib/audio";
 import { clock, corrections, type Moment, type Recording } from "@/lib/evidence";
 import { MAX_TRANSCRIPT, takeTranscriptReply, transcriptPath } from "@/lib/transcriptLink";
 import type { Cue } from "@/lib/transcribe";
+import { forgetVoice, keepAudio, keepState, readVoice, type VoiceState } from "@/lib/voiceStore";
 
 type Note = { file: File; url: string };
-type Transcript = { heard: string; text: string; cues: Cue[]; unsure: boolean; fromClient: boolean };
+type Transcript = NonNullable<VoiceState["review"]>;
 
 // A computer voice reading an invented request. docs/voice-checks.md says how it was made.
 const SAMPLE = "/sample-voice-note.mp3";
@@ -33,6 +34,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
   const [error,setError] = useState("");
   const [over,setOver] = useState(false);
   const [isSample,setIsSample] = useState(false);
+  const [tooBig,setTooBig] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const running = useRef<AbortController | null>(null);
   const selection = useRef(0);
@@ -41,6 +43,24 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
   useEffect(() => { report.current = onPlayback; });
   // Without the player there is nothing left to replay.
   useEffect(() => () => { selection.current++; running.current?.abort(); report.current?.(null); }, []);
+
+  // A refresh brings back the recording, the transcript and its links to the decisions.
+  useEffect(() => {
+    const kept = readVoice(id);
+    if (!kept) return;
+    const { review, used } = kept.state;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage
+    setNote({file:kept.file, url:URL.createObjectURL(kept.file)});
+    setLanguage(kept.state.language);
+    setIsSample(kept.state.isSample);
+    setReview(review);
+    setAdded(kept.state.added);
+    setUsed(used);
+    if (review && used) report.current?.({transcript:used, cues:review.cues, play});
+  }, [id]);
+  useEffect(() => {
+    if (note && !tooBig) keepState(id, {language, isSample, review, added, used});
+  }, [id, note, tooBig, language, isSample, review, added, used]);
 
   function discard() {
     selection.current++;
@@ -54,6 +74,18 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
     setBusy(false);
     setError("");
     setIsSample(false);
+    setTooBig(false);
+    forgetVoice(id);
+  }
+
+  function open(file: File) {
+    const current = selection.current;
+    setNote({file, url:URL.createObjectURL(file)});
+    void keepAudio(id, file, ()=>selection.current === current).then(kept=>{
+      if (kept || selection.current !== current) return;
+      forgetVoice(id);
+      setTooBig(true);
+    });
   }
 
   async function choose(file?: File) {
@@ -64,7 +96,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
       const checked = checkAudio(file.size, new Uint8Array(await file.slice(0,16).arrayBuffer()));
       if (selection.current !== current) return;
       if (!checked.ok) return setError(checked.message);
-      setNote({file, url:URL.createObjectURL(file)});
+      open(file);
     } catch {
       if (selection.current === current) setError("Could not read the recording. Choose it again.");
     }
@@ -80,7 +112,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
       if (selection.current !== current) return;
       setLanguage("en");
       setIsSample(true);
-      setNote({file, url:URL.createObjectURL(file)});
+      open(file);
     } catch {
       if (selection.current === current) setError("Couldn't load the sample. Check your connection and try again.");
     }
@@ -141,6 +173,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
     </div>
     {note && <>
       <audio ref={audio} controls src={note.url} aria-label={isSample ? "The sample recording" : "The voice note you added"}/>
+      {tooBig && <p className="group-note">This recording is too big to survive a refresh. Add its text to your message before you leave this page.</p>}
       {!review && <div className="voice-row">
         <p>{isSample ? "This is a computer voice reading an invented request, so nobody's permission is needed. Groq receives the recording."
           : "Only continue with the speaker's permission. Groq receives the entire recording, including names."}</p>
