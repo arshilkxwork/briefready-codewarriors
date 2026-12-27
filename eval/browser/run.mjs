@@ -68,6 +68,15 @@ const shown = async (p = page) => (await p.locator("li[id^=item-]").evaluateAll(
   const text = (c) => r.querySelector(c)?.textContent?.trim() ?? "";
   return `${text(".chip")} ${text(".item-value")}`.toLowerCase();
 }))).sort().join("; ");
+// A refused reply leaves the page where it is, so the reason has to be in view there.
+async function refusal() {
+  const note = page.locator(".reply .receipt-result");
+  await note.waitFor();
+  const { y, height } = await note.boundingBox();
+  // Scrolling to a fractional position can leave part of a pixel over the edge.
+  if (y < -1 || y + height > page.viewportSize().height + 1) throw new Error(`the reason is off screen, from ${y} to ${y + height}`);
+  return note.innerText();
+}
 async function locally(text, p = page) {
   await fresh(p);
   await p.locator("#request").fill(text);
@@ -273,7 +282,7 @@ await check("Same reply twice · it is added once", async () => {
   await openSteps();
   await page.locator("#reply").fill("Yes, add the blog.");
   await button("Add reply and check again").click();
-  const note = await page.locator(".receipt-result").innerText();
+  const note = await refusal();
   same(await page.locator("#request").inputValue(), once);
   return note;
 });
@@ -361,11 +370,20 @@ await check("Signed approval · an edited reply isn't added", async () => {
   await page.bringToFront();
   await page.locator("#reply").fill(receiptReply.replace(/· \d{4}-/, "· 2020-"));
   await button("Add reply and check again").click();
-  await page.locator(".receipt-bad").waitFor();
-  await page.locator("#reply").fill(receiptReply.replace("3. Not sure", "3. Approve"));
-  await button("Add reply and check again").click();
-  const note = await page.locator(".receipt-bad").innerText();
-  await shot("7-edited-reply");
+  await refusal();
+  // On a phone, with the button at the bottom edge of the screen.
+  await page.setViewportSize({ width: 390, height: 664 });
+  let note;
+  try {
+    await page.locator("#reply").fill(receiptReply.replace("3. Not sure", "3. Approve"));
+    same(await page.locator(".receipt-result").count(), 0);
+    await button("Add reply and check again").evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await button("Add reply and check again").click();
+    note = await refusal();
+    await shot("7-edited-reply");
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
   if ((await page.locator("#request").inputValue()).includes("My scope review")) throw new Error("the edited reply was added");
   return note.split("\n")[0];
 });
@@ -373,7 +391,7 @@ await check("Signed approval · an extra receipt code isn't accepted", async () 
   for (const extra of [`Receipt code: br1.ffffffffffff.99.1700000999999.${"f".repeat(64)}`, "Receipt code: also approved a free app"]) {
     await page.locator("#reply").fill(`${receiptReply}\n${extra}`);
     await button("Add reply and check again").click();
-    await page.locator(".receipt-bad").waitFor();
+    await refusal();
     if ((await page.locator("#request").inputValue()).includes("My scope review")) throw new Error(`added with ${extra}`);
     await page.locator("#reply").fill("");
   }
@@ -394,7 +412,7 @@ await check("Signed approval · the real reply is added, text above it is shown 
   await openSteps();
   await page.locator("#reply").fill(receiptReply);
   await button("Add reply and check again").click();
-  await page.locator(".receipt-result", { hasText: "already added" }).waitFor();
+  if (!(await refusal()).includes("already added")) throw new Error("the same reply wasn't recognised");
   same(await page.locator("#request").inputValue(), once);
   return note.split(" Keep")[0];
 });
