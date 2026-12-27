@@ -592,6 +592,25 @@ await check("Voice note · cancel keeps the recording local, corrections reach t
   same(uploads,1);
   page.off("request",count);
 });
+await check("Voice note · the sample recording plays and is transcribed without a file", async () => {
+  await fresh();
+  await button("Try a sample recording").click();
+  await page.waitForFunction(() => document.querySelector(".voice audio")?.duration > 5);
+  same(await page.getByLabel("Spoken language").inputValue(), "en");
+  same(await button("I have permission, transcribe").count(), 0);
+  await shot("10-sample-voice");
+  await button("Transcribe the sample").click();
+  await page.locator(".voice-done").waitFor();
+  await button("Use reviewed transcript").click();
+  same(await page.locator("#request").inputValue(), "Website chahiye with login. Maybe blog later.");
+  await button("Discard recording").click();
+  await button("Try a sample recording").waitFor();
+  // A real recording still asks for the speaker's permission.
+  await voice("note.wav", wav());
+  await button("I have permission, transcribe").waitFor();
+  same(await button("Try a sample recording").count(), 0);
+  return page.locator(".voice-row p").innerText();
+});
 await check("Voice note · silence isn't turned into words", async () => {
   await fresh();
   await voice("silence.wav", wav(0));

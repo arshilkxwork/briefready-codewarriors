@@ -37,3 +37,11 @@ These clips are synthetic too. Recordings of real people are still untested.
 ## Final usability fix
 
 The transcript review now offers a text-only copy action with a request to check quantities, currencies, dates and exclusions. Send it privately with the speaker's permission. Paste the client's corrections into the editable transcript before choosing **Use reviewed transcript**. The copy operation does not upload audio or send a message automatically. Remote editing of audio and identity verification are not provided; live speech quality has not been remeasured on this branch.
+
+## The sample recording in the app
+
+**Try a sample recording** loads `public/sample-voice-note.mp3`, so anyone can try voice notes without their own file. It is an 11-second computer voice reading an invented request, made with Kokoro-82M (Apache 2.0, voice `bf_emma`) through kokoro-js 1.2.1:
+
+> Hi, I need a website for my cafe, with a menu and table booking. Five pages. No login. My budget is under fifty thousand rupees. Maybe online orders later.
+
+We made it in three voices and sent each through the live transcription once. All three transcripts kept the pages, the exclusion, the limit and the "maybe". This is clear, synthetic English. It says nothing about Hindi or about real WhatsApp recordings.

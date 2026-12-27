@@ -490,7 +490,7 @@ export default function BriefReady() {
             aria-describedby="request-meta privacy-note"
             spellCheck={false}
           />
-          <VoiceNote key={audioReset} onPlayback={setPlayback} id="request-voice" disabled={phase === "loading"} onText={(t) => {
+          <VoiceNote key={audioReset} onPlayback={setPlayback} id="request-voice" sample disabled={phase === "loading"} onText={(t) => {
             setText((old) => (old.trim() ? `${old.trimEnd()}\n${t}` : t));
             if (phase === "error") { setError(null); setPhase("idle"); }
             inputRef.current?.focus();

@@ -9,8 +9,11 @@ type Note = { file: File; url: string };
 type Transcript = { text: string; cues: Cue[]; unsure: boolean };
 const clock = (s:number) => Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0");
 
+// A computer voice reading an invented request. docs/voice-checks.md says how it was made.
+const SAMPLE = "/sample-voice-note.mp3";
+
 export type Playback = { transcript: string; cues: Cue[]; play: (start:number)=>void };
-export default function VoiceNote({ id, disabled, onText, onPlayback }: { onPlayback?: (p: Playback | null)=>void; id: string; disabled?: boolean; onText: (text: string) => void }) {
+export default function VoiceNote({ id, disabled, sample = false, onText, onPlayback }: { sample?: boolean; onPlayback?: (p: Playback | null)=>void; id: string; disabled?: boolean; onText: (text: string) => void }) {
   const [note,setNote] = useState<Note | null>(null);
   const [review,setReview] = useState<Transcript | null>(null);
   const [added,setAdded] = useState(false);
@@ -18,6 +21,7 @@ export default function VoiceNote({ id, disabled, onText, onPlayback }: { onPlay
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [over,setOver] = useState(false);
+  const [isSample,setIsSample] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
   const running = useRef<AbortController | null>(null);
   const selection = useRef(0);
@@ -34,6 +38,7 @@ export default function VoiceNote({ id, disabled, onText, onPlayback }: { onPlay
     setAdded(false);
     setBusy(false);
     setError("");
+    setIsSample(false);
   }
 
   async function choose(file?: File) {
@@ -47,6 +52,22 @@ export default function VoiceNote({ id, disabled, onText, onPlayback }: { onPlay
       setNote({file, url:URL.createObjectURL(file)});
     } catch {
       if (selection.current === current) setError("Could not read the recording. Choose it again.");
+    }
+  }
+
+  async function trySample() {
+    discard();
+    const current = selection.current;
+    try {
+      const res = await fetch(SAMPLE);
+      if (!res.ok) throw new Error();
+      const file = new File([await res.blob()], "sample-voice-note.mp3", { type: "audio/mpeg" });
+      if (selection.current !== current) return;
+      setLanguage("en");
+      setIsSample(true);
+      setNote({file, url:URL.createObjectURL(file)});
+    } catch {
+      if (selection.current === current) setError("Couldn't load the sample. Check your connection and try again.");
     }
   }
 
@@ -92,17 +113,19 @@ export default function VoiceNote({ id, disabled, onText, onPlayback }: { onPlay
       aria-describedby={id+"-note"} onChange={e=>{void choose(e.target.files?.[0]); e.target.value="";}}/>
     <div className="voice-row">
       <label htmlFor={id} className="btn btn-secondary" aria-disabled={busy || disabled}>Add a voice note</label>
+      {sample && !note && <button type="button" className="btn btn-secondary" disabled={disabled} onClick={()=>void trySample()}>Try a sample recording</button>}
       <span className="group-note" id={id+"-note"}>Hindi, English or Hinglish. Drop a WhatsApp .ogg, .mp3, .m4a or .wav here, up to 4 MB.</span>
     </div>
     {note && <>
-      <audio ref={audio} controls src={note.url} aria-label="The voice note you added"/>
+      <audio ref={audio} controls src={note.url} aria-label={isSample ? "The sample recording" : "The voice note you added"}/>
       {!review && <div className="voice-row">
-        <p>Only continue with the speaker&apos;s permission. Groq receives the entire recording, including names.</p>
+        <p>{isSample ? "This is a computer voice reading an invented request, so nobody's permission is needed. Groq receives the recording."
+          : "Only continue with the speaker's permission. Groq receives the entire recording, including names."}</p>
         <label>Spoken language <select value={language} disabled={busy} onChange={e=>setLanguage(e.target.value)}>
           <option value="auto">Auto-detect</option><option value="hi">Hindi or Hinglish</option><option value="en">English</option>
         </select></label>
         <button type="button" className="btn btn-secondary" onClick={()=>void transcribe()} disabled={busy || disabled}>
-          {busy ? "Transcribing…" : "I have permission, transcribe"}</button>
+          {busy ? "Transcribing…" : isSample ? "Transcribe the sample" : "I have permission, transcribe"}</button>
       </div>}
       {review && <>
         <p className="voice-done" role="status">{review.unsure && "Parts were hard to hear. "}
