@@ -162,8 +162,10 @@ export default function BriefReady() {
     restored.current = true;
     try {
       const raw = sessionStorage.getItem(STORE_KEY);
+      // Read now: the save below runs before an updater might, and clears it.
+      const typed = sessionStorage.getItem(TYPED_KEY) ?? "";
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage
-      if (!raw) return setText((now) => now || (sessionStorage.getItem(TYPED_KEY) ?? ""));
+      if (!raw) return setText((now) => now || typed);
       const s = StoredDraft.parse(JSON.parse(raw));
       setText(s.text);
       setClientChoice(s.clientName);
