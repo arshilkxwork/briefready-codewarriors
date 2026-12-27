@@ -1,12 +1,14 @@
 // The model sometimes leaves out an opinion ("My trainer thinks we need an app")
-// or a "maybe". The local patterns look for those and add them back. An added item
+// or a "maybe", or lists the login from "swap the login for Google sign-in" without
+// the sign-in. The local patterns look for those and add them back. An added item
 // is always Unclear, and the model's own items are never changed.
 
-import { normalizeValue } from "./checker";
+import { normalizeValue, replacementIn } from "./checker";
 import type { AnalyzeResponse, ReviewItem } from "./contracts";
 import { localProposals } from "./local";
 import { missingFields } from "./missing";
 import { buildAnalysis, type Prepared } from "./pipeline";
+import { swapsIn } from "./swaps";
 import { buildQuestions } from "./templates";
 
 export const SKIPPED_RULE = "model-skipped";
@@ -25,7 +27,14 @@ export function addSkipped(prep: Prepared, analysis: AnalyzeResponse): AnalyzeRe
   const spans = analysis.items.flatMap((i) => [i, ...i.history]);
   // Something we already asked about is settled by the client's answer.
   const asked = [...prep.original.matchAll(/^[ \t]*Q:[^\n]*/gm)].map((m) => m[0].toLowerCase());
-  const added = buildAnalysis(prep, localProposals(prep), { kind: "local", model: null }).items
+  const local = buildAnalysis(prep, localProposals(prep), { kind: "local", model: null }).items;
+  const replacements = swapsIn(prep.original).filter((s) => s.says !== "refused" && !replacementIn(analysis.items, s)).flatMap((s): ReviewItem[] => {
+    const item = replacementIn(local, s);
+    if (!item || item.speaker !== "client" || analysis.items.some((o) => normalizeValue(o.field, o.value) === normalizeValue(item.field, item.value))) return [];
+    return [{ ...item, id: `skipped-${item.id}`, status: "Unclear", proposedStatus: "Unclear", history: [], rulesApplied: ["swap", SKIPPED_RULE],
+      reason: `Unclear: named as the replacement in “${s.text}”; the AI left this out, so our rules added it` }];
+  });
+  const added = local
     .filter((i) => i.status === "Unclear" && ["attributed", "tentative"].includes(i.qualifier) && !i.rulesApplied.includes("background"))
     // "Ho jaye to accha hai" is politeness, not a look-and-feel request.
     .filter((i) => i.field !== "style")
@@ -38,7 +47,9 @@ export function addSkipped(prep: Prepared, analysis: AnalyzeResponse): AnalyzeRe
       proposedStatus: "Unclear",
       reason: `${i.reason}; the AI left this out, so our rules added it`,
       rulesApplied: [...i.rulesApplied, SKIPPED_RULE],
-    }));
+    }))
+    .filter((i) => !replacements.some((r) => r.id === i.id))
+    .concat(replacements);
   if (added.length === 0) return analysis;
 
   const items = [...analysis.items];
