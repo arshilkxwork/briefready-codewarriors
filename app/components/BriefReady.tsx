@@ -37,6 +37,7 @@ import ReviewStep from "./ReviewStep";
 import { defaultClient, parseThread } from "@/lib/threads";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { scopeCoverage } from "@/lib/coverage";
+import { mayHaveMissed } from "@/lib/missed";
 import { addTranscript, takeTranscriptReply } from "@/lib/transcriptLink";
 import { forgetVoice } from "@/lib/voiceStore";
 import { SKIPPED_RULE } from "@/lib/skipped";
@@ -162,6 +163,7 @@ export default function BriefReady() {
   const keepEdits = sameClient && keepChecked;
   const preview = useMemo(() => text.trim() && text.length <= 1200 && text.trim() !== analyzedText.trim()
     ? localAnalysis(text, clientName) : null, [text, clientName, analyzedText]);
+  const missed = useMemo(() => result ? mayHaveMissed(analyzedText, result) : [], [result, analyzedText]);
   const coverage = useMemo(() => scopeCoverage(analyzedText, result?.items ?? []), [result, analyzedText]);
   const [wait, setWait] = useState(0);
   useEffect(() => {
@@ -739,7 +741,7 @@ export default function BriefReady() {
           {receipt?.kind === "valid" && receiptResult}
 
           {result.requestType === "project" && <>
-            <QuoteCheck price={price} onPrice={setPrice} items={result.items} text={analyzedText} clientName={result.thread.clientName} missing={result.missingFields.length} proposed={proposed} stale={stale} />
+            <QuoteCheck price={price} onPrice={setPrice} items={result.items} text={analyzedText} clientName={result.thread.clientName} missed={missed} byAI={origin.kind !== "local"} onEdit={() => openStep("step-edit")} missing={result.missingFields.length} proposed={proposed} stale={stale} />
             {!stale && <p className="next-action">
               {result.questions.length > 0
                 ? <button type="button" className="btn btn-primary" onClick={() => openStep("step-ask")}>Next: ask the client {result.questions.length} {result.questions.length === 1 ? "question" : "questions"}</button>

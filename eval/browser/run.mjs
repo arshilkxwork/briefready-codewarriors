@@ -1025,13 +1025,19 @@ await check("Voice note · wrong, empty and oversized files, and no network", as
 
 // ------------------------------------------------ page layout and exports
 
-await check("A request the rules missed is named beside the verdict", async () => {
+await check("A request the rules missed is listed before the price", async () => {
   await locally(`${N}Donation page is a must. We run a dental clinic.`);
-  const line = await page.locator(".blocked-check").innerText();
-  same(line, "Not in the brief: “Donation page is a must”. Check with the client whether this is part of the work.");
+  const list = page.locator(".quote-check .maybe-missed");
+  const line = (await list.innerText()).replace(/\s+/g, " ");
+  same(line, "The brief may be missing this “Donation page is a must” Not in the brief. Ask the client, or add it under Edit.");
   await shot("missed-request");
+  await list.getByRole("button").click();
+  same(await page.locator("#step-edit").getAttribute("open") !== null, true);
+  await locally(`${N}Under 50k. Free returns page, 3 design options.`);
+  same(await list.locator("li").allInnerTexts().then((t) => t.join()), "“Free returns page”,“3 design options”");
+  same(await page.evaluate(() => !!(document.querySelector(".maybe-missed").compareDocumentPosition(document.querySelector("#quote-price")) & 4)), true);
   await locally(`${N}Login is a must. We run a dental clinic.`);
-  same(await page.locator(".blocked-check").count(), 0);
+  same(await list.count(), 0);
   return line;
 });
 await check("Step pills open and reach each step", async () => {
