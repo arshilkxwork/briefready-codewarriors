@@ -48,7 +48,7 @@ To see the change tracker work, check “Need a website. 5 pages with login. Bud
                                         ↓
               Confirmed / Unclear / Missing → brief → share → changes
 
-**Code can lower a status or remove a proposal. It can never raise one.** The AI only suggests items. The [checker](lib/checker.ts) then looks for each quote in the original message, reads who said it, and applies the limits, exclusions and corrections. If the AI skips an opinion or a “maybe” that the local patterns know, code adds it as Unclear.
+**Code can lower a status or remove a proposal. It can never raise one.** The AI only suggests items. The [checker](lib/checker.ts) then looks for each quote in the original message, reads who said it, and applies the limits, exclusions and corrections. If the AI skips an opinion or a “maybe” that the local patterns know, code adds it as Unclear. A request that nothing in the brief covers also becomes an Unclear item with its own question, and the price can't be called Safe while one is open.
 
 The AI is `openai/gpt-oss-20b` on Groq, with `openai/gpt-oss-120b` and then Cloudflare Workers AI as backups. Claude is used only when no Groq key is set. If all of them fail, you get a labelled local draft. There is no database. Drafts live in the browser tab. [More on the architecture](docs/product.md#architecture-and-data-flow)
 
@@ -89,7 +89,7 @@ npm run build
 npm run eval:offline
 ```
 
-More than 2,500 unit tests pass, and 111 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
+More than 2,800 unit tests pass, and 111 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
 
 Every push also runs main's own tests against the new code, compares the results for more than 2,500 messages with main, and looks for committed keys and known vulnerabilities. [How the checks work](.github/workflows/merge-safety.yml)
 
@@ -114,7 +114,7 @@ What testing found:
 - Anyone with an ordinary review link can read the items in it. Lock it with a recipient code if that matters. A link can expire, but copies can't be recalled.
 - Closing the tab ends the draft. There are no accounts and no sync between devices.
 - AI checks are limited to five a minute per network. If you see a wait message, local checks still work.
-- Local checks know common English, Hindi and Hinglish terms. Words they didn't read are underlined, and likely requests among them are listed before the price.
+- Local checks know common English, Hindi and Hinglish terms. Words they didn't read are underlined, and likely requests among them become questions. Sometimes that asks about an ordinary remark.
 
 ## Roadmap
 
