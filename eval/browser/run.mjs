@@ -73,7 +73,8 @@ async function refusal() {
   const note = page.locator(".reply .receipt-result");
   await note.waitFor();
   const { y, height } = await note.boundingBox();
-  if (y < 0 || y + height > page.viewportSize().height) throw new Error(`the reason is off screen, at ${Math.round(y)}`);
+  // Scrolling to a fractional position can leave part of a pixel over the edge.
+  if (y < -1 || y + height > page.viewportSize().height + 1) throw new Error(`the reason is off screen, from ${y} to ${y + height}`);
   return note.innerText();
 }
 async function locally(text, p = page) {
