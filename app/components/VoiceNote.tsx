@@ -59,8 +59,8 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
     if (review && used) report.current?.({transcript:used, cues:review.cues, play});
   }, [id]);
   useEffect(() => {
-    if (note) keepState(id, {language, isSample, review, added, used});
-  }, [id, note, language, isSample, review, added, used]);
+    if (note && !tooBig) keepState(id, {language, isSample, review, added, used});
+  }, [id, note, tooBig, language, isSample, review, added, used]);
 
   function discard() {
     selection.current++;
@@ -81,7 +81,11 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
   function open(file: File) {
     const current = selection.current;
     setNote({file, url:URL.createObjectURL(file)});
-    void keepAudio(id, file, ()=>selection.current === current).then(kept=>{ if (selection.current === current) setTooBig(!kept); });
+    void keepAudio(id, file, ()=>selection.current === current).then(kept=>{
+      if (kept || selection.current !== current) return;
+      forgetVoice(id);
+      setTooBig(true);
+    });
   }
 
   async function choose(file?: File) {
