@@ -800,6 +800,7 @@ function wav(volume = 3000) {
   head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34); head.write("data", 36); head.writeUInt32LE(data.length, 40);
   return Buffer.concat([head, data]);
 }
+const replay = (value) => page.locator(".item").filter({ has: page.locator(".item-value", { hasText: new RegExp(`^${value}$`) }) }).getByRole("button", { name: /^Replay/ });
 const voice = (name, buffer) => page.locator("#request-voice").setInputFiles({ name, mimeType: "audio/wav", buffer });
 await check("Voice note · transcript goes in the box, can be edited, then checked", async () => {
   await fresh();
@@ -816,8 +817,39 @@ await check("Voice note · transcript goes in the box, can be edited, then check
   await shot("10-voice-note");
   await page.locator("#request").fill("Website chahiye with login. Maybe blog later. 5 pages.");
   await button("Check locally").click();
-  await button("Replay spoken evidence").first().click();
+  // Typed words have no moment in the recording. Spoken ones play from theirs.
+  same(await replay("5 pages").count(), 0);
+  await replay("blog").click();
+  await page.waitForFunction(() => document.querySelector(".voice audio").currentTime >= 0.5);
   return same(await shown(), "confirmed 5 pages; confirmed login; confirmed website; unclear blog");
+});
+await check("Voice note · a later note is compared, and each change plays its own moment", async () => {
+  await locally(`${N}5 pages.`);
+  await button("Save as version 1").click();
+  const changes = step("step-changes");
+  await page.locator("#later-voice").setInputFiles({ name: "later.wav", mimeType: "audio/wav", buffer: wav() });
+  await button("I have permission, transcribe").click();
+  await changes.getByLabel("Review transcript").fill("Website chahiye with login and gallery. Maybe blog later.");
+  await button("Use reviewed transcript").click();
+  await button("Find changes locally").click();
+  await page.locator(".change-list").waitFor();
+  const row = (text) => page.locator(".change-group li", { hasText: text }).getByRole("button", { name: /^Replay/ });
+  same(await row("Features · gallery").innerText(), "Replay 0:00 in the voice note · corrected in the transcript");
+  await row("Features · blog").click();
+  await page.waitForFunction(() => document.querySelector("#step-changes audio").currentTime >= 0.5);
+  await changes.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await shot("voice-changes");
+  await button("Copy change-order message").click();
+  const order = await page.evaluate(() => navigator.clipboard.readText());
+  if (!order.includes('Features · gallery (your voice note, 0:00: "Website chahiye with login and gallery")')) throw new Error(order);
+  // Agreed changes keep their evidence in the decisions, until the recording is discarded.
+  await button("Client agreed: save version 2").click();
+  await page.locator(".saved-version summary").filter({ hasText: "Version 2" }).waitFor(); await openSteps();
+  same(await replay("gallery").count(), 1);
+  same(await replay("5 pages").count(), 0);
+  await changes.getByRole("button", { name: "Discard recording" }).click();
+  same(await page.getByRole("button", { name: /^Replay/ }).count(), 0);
+  return order.split("\n")[3];
 });
 await check("Voice note · cancel keeps the recording local, corrections reach the draft", async () => {
   await fresh();

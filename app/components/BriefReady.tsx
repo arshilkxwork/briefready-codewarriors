@@ -86,6 +86,9 @@ function freshChecklist(result: AnalyzeResponse): EditableChecklist {
 export default function BriefReady() {
   const [replay, setReplay] = useState(false);
   const [playback,setPlayback] = useState<Playback | null>(null);
+  // The voice note added under "Track scope changes". Its words join the request once agreed.
+  const [laterPlayback,setLaterPlayback] = useState<Playback | null>(null);
+  const playbacks = useMemo(() => [playback, laterPlayback].filter((p) => p !== null), [playback, laterPlayback]);
   const [audioReset,setAudioReset] = useState(0);
   function clearAudio() { setPlayback(null); setAudioReset(n=>n+1); }
   const [text, setText] = useState("");
@@ -787,7 +790,7 @@ export default function BriefReady() {
               <ReviewStep id="step-decisions" title="1 · Review decisions" startOpen>
                 <ReviewList
                   items={result.items}
-                  playback={playback && !stale && analyzedText.includes(playback.transcript) ? playback : null}
+                  playbacks={playbacks}
                   source={analyzedText}
                   missing={result.missingFields}
                   isProject={result.requestType === "project"}
@@ -887,7 +890,8 @@ export default function BriefReady() {
                   </ReviewStep>
 
                   <ReviewStep id="step-changes" title="5 · Track scope changes" startOpen={!!baseline || !!followUp.message}>
-                    <ScopeChanges items={result.items} price={price} proposed={proposed} baseline={baseline} onBaseline={saveScope} followUp={followUp} onFollowUp={setFollowUp} />
+                    <ScopeChanges items={result.items} price={price} proposed={proposed} baseline={baseline} onBaseline={saveScope} followUp={followUp} onFollowUp={setFollowUp}
+                      playback={laterPlayback} onPlayback={setLaterPlayback} />
                   </ReviewStep>
                   </>)}
                 </>

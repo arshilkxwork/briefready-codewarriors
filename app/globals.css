@@ -1208,7 +1208,8 @@ a.btn {
 .change-group ul { list-style: none; margin: 0; padding: 0; }
 .change-group li { padding: 5px 0; }
 .change-group q { display: block; color: var(--ink-soft); }
-.change-group .group-note { display: block; }
+.change-group .group-note, .change-group .replay { display: block; }
+.replay { padding: 4px 0; text-align: left; }
 .change-price { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
 .change-price h3 { margin: 0 0 6px; font-size: 1.1rem; }
 .change-price input { padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; width: 9rem; max-width: 100%; }

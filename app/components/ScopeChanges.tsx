@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FollowUp } from "@/lib/storedDraft";
 import type { ReviewItem } from "@/lib/contracts";
 import { changeCount, changeOrderText, compareScope, laterMessage, nextVersion, saveVersion, scopeLine, scopeText, unmatched, type Baseline, type ScopeDiff } from "@/lib/changes";
@@ -8,16 +8,18 @@ import { MAX_INPUT_CHARS } from "@/lib/contracts";
 import { budgetLimit, checkExtra, priceLabel, statedBudget } from "@/lib/quote";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { localAnalysis } from "@/lib/local";
+import { clock, evidenceIn } from "@/lib/evidence";
 import CopyButton from "./CopyButton";
-import VoiceNote from "./VoiceNote";
+import VoiceNote, { Replay, type Playback } from "./VoiceNote";
 
 // The project line added to the message needs some room under the length limit.
 const MAX_LATER = MAX_INPUT_CHARS - 500;
 type Compared = { diff: ScopeDiff; by: "ai" | "local"; message: string; clientName: string | null; note: string; rest: string[] };
 
-export default function ScopeChanges({ items, price, proposed, baseline, onBaseline, followUp, onFollowUp }: {
+export default function ScopeChanges({ items, price, proposed, baseline, onBaseline, followUp, onFollowUp, playback, onPlayback }: {
   items: ReviewItem[]; price: string; proposed: number; baseline: Baseline | null; onBaseline: (next: Baseline | null, message?: string, extra?: string) => void;
   followUp: FollowUp; onFollowUp: (change: FollowUp) => void;
+  playback: Playback | null; onPlayback: (next: Playback | null) => void;
 }) {
   const {message, comparison, price: extra = "", time = ""} = followUp;
   // Recompute the diff from the stored analysis. This restores object identity
@@ -30,6 +32,15 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
       by: result.source.kind === "local" ? "local" : "ai", message, note, clientName: later.clientName,
       rest: unmatched(result, later.text, later.start)};
   }, [baseline, comparison, message]);
+  const heard = useMemo(() => playback && evidenceIn(playback, message), [playback, message]);
+  const momentOf = (quote: string) => {
+    const at = message.indexOf(quote);
+    return heard && at >= 0 ? heard(at, at + quote.length) : null;
+  };
+  const replay = (quote?: string) => {
+    const moment = quote && momentOf(quote);
+    return playback && moment ? <Replay moment={moment} play={playback.play} /> : null;
+  };
   const setMessage = (message: string) => { setRepeated(false); onFollowUp({message}); };
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -110,9 +121,9 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
   const extraCheck = checkExtra({ limit, limitText: budget ? scopeText(budget) : "", price, extra });
   const terms = { price: priceLabel(extra, limit?.currency) ?? "", time: time.trim() };
 
-  const group = (title: string, kind: string, rows: { text: string; quote?: string; note?: string | null }[]) => rows.length > 0 && <section className={`change-group change-${kind}`}>
+  const group = (title: string, kind: string, rows: { text: string; quote?: string; note?: ReactNode }[]) => rows.length > 0 && <section className={`change-group change-${kind}`}>
     <h3>{title} <span className="count">{rows.length}</span></h3>
-    <ul>{rows.map((r, i) => <li key={i}><strong>{r.text}</strong>{r.quote && <q>{r.quote}</q>}{r.note && <span className="group-note">{r.note}</span>}</li>)}</ul>
+    <ul>{rows.map((r, i) => <li key={i}><strong>{r.text}</strong>{r.quote && <q>{r.quote}</q>}{replay(r.quote)}{r.note && <span className="group-note">{r.note}</span>}</li>)}</ul>
   </section>;
 
   return <div className="changes">
@@ -122,7 +133,7 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
       {baseline.extras?.map((e) => <p key={e.version}>Agreed for version {e.version}: {[e.price && `${e.price} extra`, e.time].filter(Boolean).join(", ")}</p>)}
       <button type="button" className="link-btn" onClick={() => { running.current?.abort(); onBaseline(null); }}>Forget version {baseline.version}</button>
     </details>
-    <VoiceNote id="later-voice" disabled={busy} onText={(t) => setMessage(message.trim() ? `${message.trimEnd()}\n${t}` : t)} />
+    <VoiceNote id="later-voice" disabled={busy} onPlayback={onPlayback} onText={(t) => setMessage(message.trim() ? `${message.trimEnd()}\n${t}` : t)} />
     <label htmlFor="later" className="field-label">Client&apos;s later message</label>
     <textarea id="later" rows={4} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)}
       placeholder={"For example: Please also add a gallery, drop the login, and make it 7 pages."} />
@@ -152,7 +163,7 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
         <p id="extra-check" role="status" className={extraCheck.problem ? "extra-problem" : "group-note"}>{extraCheck.text}</p>
       </section>}
       {(n > 0 || diff.open.length > 0) && <div className="row-actions">
-        <CopyButton variant="primary" label="Copy change-order message" getText={() => changeOrderText(baseline, diff, terms)} />
+        <CopyButton variant="primary" label="Copy change-order message" getText={() => changeOrderText(baseline, diff, terms, (quote) => { const moment = momentOf(quote); return moment && clock(moment.start); })} />
         {n > 0 && <button type="button" className="btn btn-secondary" onClick={() => { onBaseline(nextVersion(baseline, diff, new Date(), terms), message, terms.price); }}>
           Client agreed: save version {baseline.version + 1}</button>}
       </div>}
