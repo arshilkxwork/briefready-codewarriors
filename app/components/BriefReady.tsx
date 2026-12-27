@@ -33,7 +33,7 @@ import {
 } from "@/lib/templates";
 import ReviewStep from "./ReviewStep";
 import { defaultClient, parseThread } from "@/lib/threads";
-import { readAnalysis } from "@/lib/http";
+import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { scopeCoverage } from "@/lib/coverage";
 import { SKIPPED_RULE } from "@/lib/skipped";
 import { localAnalysis } from "@/lib/local";
@@ -119,6 +119,8 @@ export default function BriefReady() {
   // Blocks a second request while one is in flight, even between renders.
   const pending = useRef<AbortController | null>(null);
   const inFlight = useRef(false);
+  // The message whose first AI try was too slow. Trying it again waits longer.
+  const slow = useRef<string | null>(null);
 
   const thread = useMemo(() => parseThread(text), [text]);
   const clientName = thread.isThread
@@ -290,7 +292,8 @@ export default function BriefReady() {
     inFlight.current = true;
     const controller = new AbortController();
     pending.current = controller;
-    const timeout = window.setTimeout(() => controller.abort("timeout"), 55000);
+    const first = slow.current !== src;
+    const timeout = window.setTimeout(() => controller.abort("timeout"), first ? FIRST_WAIT_MS : FULL_WAIT_MS);
     setPhase("loading");
     setStep(0);
     setError(null);
@@ -322,16 +325,18 @@ export default function BriefReady() {
         else fallback(json.error);
         return;
       }
+      slow.current = null;
       applyResult(json, src, { kind: "live", model: json.source.model }, !!opts.keepEdits);
     } catch (err) {
       if (controller.signal.reason === "local") {
         applyResult(localAnalysis(src, client), src, {kind:"local"}, !!opts.keepEdits);
         return;
       }
+      if (controller.signal.reason === "timeout" && first) slow.current = src;
       const timedOut = controller.signal.reason === "timeout" || (err instanceof Error && err.name === "TimeoutError");
       fallback({
         code: timedOut ? "timeout" : "provider_error",
-        message: timedOut ? "The server took too long. Retry or check locally." : "Couldn't reach BriefReady's server. Check your connection and try again.",
+        message: timedOut ? first ? `No answer after ${FIRST_WAIT_MS / 1000} seconds. Recheck with AI to wait longer.` : "Still no answer after a longer wait. Try again later." : "Couldn't reach BriefReady's server. Check your connection and try again.",
         retryAfterSeconds: null,
       });
     } finally {
@@ -633,7 +638,7 @@ export default function BriefReady() {
             {!sameClient && " The client changed. Rechecking will discard the previous edits."}
           </p>}
           {error && (origin.kind === "local" || origin.kind === "saved") && <p className="unread" role="status">
-            <strong>AI unavailable. {origin.kind === "saved" ? "Showing a saved AI answer for this example." : "Showing a local draft."}</strong> {error.message}
+            <strong>{error.code === "timeout" ? "AI is slow right now." : "AI unavailable."} {origin.kind === "saved" ? "Showing a saved AI answer for this example." : "Showing a local draft."}</strong> {error.message}
           </p>}
           <p className={`source-banner source-${origin.kind}`}>
             {origin.kind === "live" ? "Live analysis · " + origin.model + " · Checked against the original text."
@@ -642,7 +647,7 @@ export default function BriefReady() {
               : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."
               : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
           </p>
-          {origin.kind === "local" && !stale && !(baseline && baseline.version > 1) && <div className={`recheck${fellToLocal ? " unread" : ""}`}>
+          {(origin.kind === "local" || (origin.kind === "saved" && error?.code === "timeout")) && !stale && !(baseline && baseline.version > 1) && <div className={`recheck${fellToLocal ? " unread" : ""}`}>
             {fellToLocal && <p role="status"><strong>This recheck used local rules, not AI.</strong> The example&apos;s answer was saved earlier and doesn&apos;t cover the new reply. Local rules can miss unusual wording.</p>}
             {recheckWithAI}
           </div>}

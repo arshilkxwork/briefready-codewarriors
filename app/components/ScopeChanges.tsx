@@ -5,7 +5,7 @@ import type { FollowUp } from "@/lib/storedDraft";
 import type { ReviewItem } from "@/lib/contracts";
 import { changeCount, changeOrderText, compareScope, laterMessage, nextVersion, saveVersion, scopeLine, unmatched, type Baseline, type ScopeDiff } from "@/lib/changes";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
-import { readAnalysis } from "@/lib/http";
+import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { localAnalysis } from "@/lib/local";
 import CopyButton from "./CopyButton";
 import VoiceNote from "./VoiceNote";
@@ -32,6 +32,8 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
   const setMessage = (message: string) => onFollowUp({message});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  // The message whose first AI try was too slow. Trying it again waits longer.
+  const [slow, setSlow] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
 
@@ -53,7 +55,9 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
     running.current?.abort();
     running.current = null;
     setBusy(false);
-    onFollowUp({message});
+    const first = slow !== message;
+    // Local results stay up while the AI gets a longer second try.
+    if (first || how === "local") onFollowUp({message});
     if (!message.trim()) return setProblem("Paste the client's later message first.");
     if (message.trim().length > MAX_LATER) return setProblem(`That message is over ${MAX_LATER.toLocaleString("en-IN")} characters. Paste the part that changes the work.`);
     setProblem("");
@@ -63,18 +67,27 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
     if (how === "local") return show(localAnalysis(later.text, later.clientName));
     const controller = new AbortController();
     running.current = controller;
+    const late = AbortSignal.timeout(first ? FIRST_WAIT_MS : FULL_WAIT_MS);
     setBusy(true);
     try {
       const res = await fetch("/api/analyze", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: later.text, clientName: later.clientName }),
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(55_000)]),
+        signal: AbortSignal.any([controller.signal, late]),
       });
       const data = await readAnalysis(res);
       if (controller.signal.aborted) return;
+      if (late.aborted) throw late.reason;
       if ("error" in data) show(localAnalysis(later.text, later.clientName), `AI unavailable, so local rules compared this. ${data.error.message}`);
-      else show(data);
+      else {
+        setSlow(null);
+        show(data);
+      }
     } catch {
-      if (!controller.signal.aborted) show(localAnalysis(later.text, later.clientName), "Couldn't reach BriefReady's server, so local rules compared this.");
+      if (controller.signal.aborted) return;
+      if (late.aborted) setSlow(message);
+      show(localAnalysis(later.text, later.clientName), !late.aborted ? "Couldn't reach BriefReady's server, so local rules compared this."
+        : first ? `AI is slow right now. No answer after ${FIRST_WAIT_MS / 1000} seconds, so local rules compared this. Try AI again to wait longer.`
+        : "AI still gave no answer after a longer wait, so local rules compared this.");
     } finally {
       if (running.current === controller) {
         running.current = null;
@@ -102,7 +115,7 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
     <textarea id="later" rows={4} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)}
       placeholder={"For example: Please also add a gallery, drop the login, and make it 7 pages."} />
     <div className="row-actions">
-      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void compare("ai")}>{busy ? "Comparing…" : "Find changes with AI"}</button>
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void compare("ai")}>{busy ? "Comparing…" : slow === message && message ? "Try AI again" : "Find changes with AI"}</button>
       <button type="button" className="btn btn-secondary" onClick={() => void compare("local")}>Find changes locally</button>
     </div>
     <p role="status" className={problem ? "voice-error" : undefined}>{problem || (busy ? "Reading the message and checking every quote…"

@@ -21,7 +21,7 @@ These are suggested speaking parts. Rehearse each once without notes and once wi
 
 **Can the checker turn a guess into a fact?** Trace `localProposals` or model output through `buildAnalysis` in [pipeline.ts](../lib/pipeline.ts), then `checkProposals` in [checker.ts](../lib/checker.ts). Show the quote lookup, the downgrade rules in [triggers.ts](../lib/triggers.ts), then `assertNotRaised`. The invariant prevents raising a proposal’s status. A wrong proposal can still pass. A new client reply supplies new evidence.
 
-**What happens if AI fails?** Show [model.ts](../lib/model.ts). The configured Groq path tries its backup on capacity limits or after an 8-second stall. An optional Workers AI fallback handles selected temporary failures. Claude is a separate configuration when Groq is absent. The UI can use local checks. The browser test with a stand-in never establishes live model quality.
+**What happens if AI fails?** Show [model.ts](../lib/model.ts). The configured Groq path tries its backup on capacity limits or after an 8-second stall. An optional Workers AI fallback handles selected temporary failures. Claude is a separate configuration when Groq is absent. The page switches to local checks after 8 seconds and offers a longer AI try. The browser test with a stand-in never establishes live model quality.
 
 **Is client approval legally verified or private?** No. A signed link and its receipt show which lines were sent, which answers came back and when, and an edited copy is refused. Nothing checks who answered, and it isn't an e-signature. The selected text travels in the link, so anyone holding it can read it. Share only non-sensitive fields. The client must return the reply through a trusted channel. No message is sent automatically.
 
