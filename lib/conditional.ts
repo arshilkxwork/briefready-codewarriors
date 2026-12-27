@@ -1,3 +1,5 @@
+import { hinglish } from "./hindi";
+import { limitIn } from "./precision";
 import { amount } from "./quote";
 
 const MONEY = String.raw`(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d(?:[\d,]*\d)?(?:\.\d+)?\s*(?:k|thousand|haz+a+r|lakhs?|lacs?|l|crores?|cr)?(?![\p{L}\p{N}%])`;
@@ -20,4 +22,24 @@ export function conditionalAmounts(text: string): { low: Part; high: Part; condi
     return [{ low: { text: a, start: m.index, end: m.index + a.length }, high: { text: b, start: at, end: at + b.length }, condition: m[condition].trim() }];
   });
   return [...read(HIGHER_FIRST_RE, 2, 3), ...read(CONDITION_FIRST_RE, 3, 2)];
+}
+
+// "App max 70k" limits the app. Only plain budget words around the amount make it the limit for the whole job.
+const BUDGET_WORDS = new Set(("a absolute absolutely above all at be below beyond budget but can cannot cant cap cost cross do dont even exceed exceeding final fits for go going gst hard have i in incl including inclusive is it k limit "
+  + "max maximum more most my never no not of on only our over overall pay please price rs inr usd eur gbp rupees spend stretch than that the this to total totally under up upper upto us we will within wont would everything project job whole "
+  + "aur and lekin par se zyada jyada zada upar nahi nahin nhi nai na mat tak ke k andar hai hain h ja jaa sakte sakta sakti jayenge jaunga jana de denge dena dunga paunga payenge bhi isse usse hamara mera kul lakh lakhs lac lacs thousand hazaar hazar crore cr l").split(" "));
+export const limitsWholeBudget = (clause: string) => (hinglish(clause).toLowerCase().replace(/['’]/g, "").match(/\p{L}+/gu) ?? []).every((w) => BUDGET_WORDS.has(w));
+
+// "Around 60k, can't cross 70k" quoted as one budget: a target, then the limit.
+export function targetAndLimit(text: string): { target: Part; limit: Part & { amount: string } } | null {
+  const [a, b, more] = Array.from(text.matchAll(new RegExp(String.raw`(?<![\p{L}\p{N}.,])${MONEY}`, "giu")));
+  if (!a || !b || more) return null;
+  const [low, top] = [a, b].map((m) => amount(m[0].trim()));
+  const end = a.index + a[0].trimEnd().length;
+  const kind = limitIn(text.slice(end))?.kind;
+  // "40k to 50k max" is a range with a limit on it.
+  if (!low || !top || top.cents <= low.cents || low.cents * 2 < top.cents || (kind !== "at_most" && kind !== "below") || /^\s*(?:[-–—]|to\b|se\b)/i.test(text.slice(end))) return null;
+  const start = end + /^[\s,;.(]*(?:(?:but|and|aur|lekin|par)\s+)?/i.exec(text.slice(end))![0].length;
+  if (!limitsWholeBudget(text.slice(start))) return null;
+  return { target: { text: a[0].trim(), start: a.index, end }, limit: { text: text.slice(start), start, end: text.length, amount: b[0].trim() } };
 }

@@ -4,7 +4,7 @@ import { currencyIn } from "./currency";
 // an item away. It never raises a status.
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
-import { conditionalAmounts } from "./conditional";
+import { conditionalAmounts, limitsWholeBudget, targetAndLimit } from "./conditional";
 import { firmAfter, limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit, withoutCoin } from "./precision";
 import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./aside";
 import { isServiceTerm, mislabelledService } from "./costly";
@@ -395,6 +395,16 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       return drop(`The client offers ${q(stepUp.high.text)} only ${q(stepUp.condition)}.`);
     }
 
+    const both = p.field === "budget" && p.polarity === "include" && !narrowed && new Set(vNums).size === 2 ? targetAndLimit(quote) : null;
+    const aim = both && holds(both.target) && holds({ text: both.limit.amount }) ? both.target.text : null;
+    if (both && aim) {
+      value = both.limit.amount;
+      range = { start: range.start + both.limit.start, end: range.start + both.limit.end };
+      quote = original.slice(range.start, range.end);
+      vNums = valueNumbers(value);
+      located = null;
+    }
+
     if (located) usedStarts.add(located.start);
 
     const bounds = msg ? { start: msg.start, end: msg.end } : { start: 0, end: original.length };
@@ -430,7 +440,8 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     };
 
     const reasons: string[] = [];
-    if (narrowed) item.qualifier = "none";
+    if (narrowed || aim) item.qualifier = "none";
+    if (aim) reasons.push(`the client is aiming for ${q(aim)}`);
     if (stepUp) reasons.push(`${q(stepUp.high.text)} only ${q(stepUp.condition)}`);
     if (services.has(p)) {
       item.rulesApplied.push("service-term");
@@ -808,6 +819,11 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
         if (!loc) continue;
         const r = toOriginalRange(masked, loc.start, loc.end);
         if (!r || (r.start === range.start && r.end === range.end)) continue;
+        const offer = p.field === "budget" && speaker === "client" && thread.isThread && r.start < range.start ? messageAt(thread, r.start) : null;
+        if (offer && speakerRole(thread, offer.name, clientName) === "builder") {
+          dropped.push(answeredPrice({ value: unmaskString(masked, s.value), quote: original.slice(r.start, r.end), proposedStatus: p.proposedStatus }, value));
+          continue;
+        }
         hist.push({
           value: unmaskString(masked, s.value),
           quote: original.slice(r.start, r.end),
@@ -818,7 +834,9 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       }
       if (hist.length > 0) {
         const earlier = hist.every((h) => h.sourceStart < range.start);
-        if (correction && earlier) {
+        if (!correction && p.field === "budget" && limitsWholeBudget(context) && hist.every((h) => isTargetFor(h, sentenceAround(original, h.sourceStart, h.sourceEnd), item, h.sourceStart < range.start))) {
+          reasons.push(`the client is aiming for ${hist.map((h) => q(h.quote)).join(", ")}`);
+        } else if (correction && earlier) {
           item.history.push(...hist);
           item.rulesApplied.push("correction-verified");
           reasons.push(`corrected with ${q(correction.text)}; earlier ${hist.map((h) => q(h.quote)).join(", ")} replaced`);
@@ -936,12 +954,11 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
   // "You: 12k" then "Client: 10k final": the client answered that price with their own.
   for (let i = working.length - 1; i >= 0; i--) {
     const { item } = working[i];
-    if (item.field !== "budget" || !item.rulesApplied.includes("speaker")) continue;
+    if (item.field !== "budget" || item.speaker !== "builder" || !item.rulesApplied.includes("speaker")) continue;
     const answer = working.find((w) => w.item.field === "budget" && w.item.polarity === "include" && w.item.speaker === "client" && w.item.sourceStart > item.sourceEnd);
     if (!answer) continue;
     working.splice(i, 1);
-    dropped.push({ field: item.field, value: item.value, quote: item.quote, proposedStatus: item.proposedStatus,
-      reason: `The client answered this price with ${q(answer.item.value)}.` });
+    if (!dropped.some((d) => d.field === "budget" && d.quote === item.quote)) dropped.push(answeredPrice(item, answer.item.value));
   }
   labelComponents(working, original);
   let items = mergeDuplicates(working.filter(({ item }) => item.field !== "deliverable" ||
@@ -1258,6 +1275,22 @@ function mergeDuplicates(list: Working[]): Working[] {
 
 // Two different values for a single-value field (pages, deadline, budget):
 // a later explicit correction wins; otherwise both become one Unclear conflict.
+const answeredPrice = (offer: Pick<ReviewItem, "value" | "quote" | "proposedStatus">, answer: string): DroppedProposal =>
+  ({ field: "budget", value: offer.value, quote: offer.quote, proposedStatus: offer.proposedStatus, reason: `The client answered this price with ${q(answer)}.` });
+
+// "Around 60k, can't cross 70k" fits together. "Max 70k", then later "budget is 60k",
+// may be a change, so an amount after the limit has to read as a target. In "logo 10k,
+// max 70k" and "40k advance, max 70k" the first amount is only part of the price.
+const PART_PAID_RE = /\b(?:advance|upfront|deposit|token|instal+ments?)\b/i;
+const TARGET_RE = /\b(?:around|about|approx\w*|roughly|nearly|ideally|target(?:ing)?|aim(?:ing)?|prefer\w*|hoping|lagbhag|kareeb|karib)\b|~/i;
+function isTargetFor(target: { value: string; quote: string }, context: string, limit: ReviewItem, before: boolean): boolean {
+  if (limit.qualifier !== "at_most" && limit.qualifier !== "below") return false;
+  const [aims, tops] = [target.value, limit.value].map(numbersIn);
+  const money = [target, limit].map((x) => currencyIn(x.quote) || currencyIn(x.value)).filter(Boolean);
+  return aims.length > 0 && tops.length > 0 && Math.max(...aims) < Math.max(...tops) && Math.max(...aims) * 2 >= Math.max(...tops) && !PART_PAID_RE.test(context) && new Set(money).size < 2 && !money.includes("mixed")
+    && !limitIn(target.quote) && TAX_ON_TOP_RE.test(target.value) === TAX_ON_TOP_RE.test(limit.value) && (before || TARGET_RE.test(context));
+}
+
 function resolveConflicts(list: Working[]): Working[] {
   let out = [...list];
   for (const field of SINGLE_VALUE_FIELDS) {
@@ -1273,6 +1306,15 @@ function resolveConflicts(list: Working[]): Working[] {
       .sort((a, b) => a.order - b.order);
     const values = new Set(group.map((w) => normalizeValue(field, w.item.value) + (w.item.qualifier in limitLabels ? w.item.qualifier : "")));
     if (group.length < 2 || values.size < 2 || group.every(w => w.component)) continue;
+
+    const ceilings = field === "budget" && group.every((w) => w.item.status === "Confirmed" && w.item.speaker === "client" && !w.component && !w.hasCorrectionMarker)
+      ? group.filter((w) => w.item.qualifier in limitLabels) : [];
+    const targets = group.filter((w) => w !== ceilings[0]);
+    if (ceilings.length === 1 && limitsWholeBudget(ceilings[0].context) && targets.every((w) => isTargetFor(w.item, w.context, ceilings[0].item, w.order < ceilings[0].order))) {
+      ceilings[0].item.reason += `; the client is aiming for ${targets.map((w) => q(w.item.quote)).join(", ")}`;
+      out = out.filter((w) => !targets.includes(w));
+      continue;
+    }
 
     const last = group[group.length - 1];
     const earlier = group.slice(0, -1);
