@@ -28,7 +28,7 @@ export const TENTATIVE_PATTERNS: Trigger[] = [
   { re: /\bsome\s*time\b/i, label: "sometime" },
   { re: /\bcould\s+be\b/i, label: "could be" },
   { re: /\bnice\s+to\s+have\b/i, label: "nice to have" },
-  { re: /\bwould\s+be\s+(?:nice|great|good|awesome|cool)\b/i, label: "would be nice" },
+  { re: /\bwould\s+(?:also\s+|really\s+)?be\s+(?:nice|great|good|awesome|cool)\b/i, label: "would be nice" },
   { re: /\bnot\s+(?:now|decided)\b|\bundecided\b|\btbd\b|\bconfused\s+about\b/i, label: "not decided" },
   { re: /\b(?:only\s+if|depends?\s+on)\b/i, label: "depends on" },
   { re: /\bif\s+(?:i|we)\s+(?:get|find|have)\s+(?:the\s+)?(?:time|budget|money)\b/i, label: "if there is time" },
