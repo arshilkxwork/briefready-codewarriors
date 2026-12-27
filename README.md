@@ -92,7 +92,7 @@ All of these messages are synthetic, and we wrote many of them while fixing the 
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
 
-An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, with openai/gpt-oss-120b as its rate-limit backup. The result names the model that answered. A model name starting with `@cf/` identifies a Cloudflare fallback. Each new request starts with Groq. Claude is the fallback when no Groq key is set. The [live pilot](docs/plain-comparison.md) compared two workflows on the same model. Cross-provider accuracy remains unmeasured.
+An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, with openai/gpt-oss-120b as its backup when the main model is full or stalls. The result names the model that answered. A model name starting with `@cf/` identifies a Cloudflare fallback. Each new request starts with Groq. Claude is the fallback when no Groq key is set. The [live pilot](docs/plain-comparison.md) compared two workflows on the same model. Cross-provider accuracy remains unmeasured.
 
 ## Run locally
 

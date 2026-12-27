@@ -17,6 +17,8 @@ type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 const EFFORTS: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 // Stays inside the route's 60-second limit, with one schema retry and no transport retries.
 const TIMEOUT_MS = 20_000;
+// Groq usually answers in one or two seconds. After this long the backup is asked instead.
+const STALL_MS = 8_000;
 // All Groq and Cloudflare attempts and waits together, below the browser's 55-second limit.
 const GROQ_BUDGET_MS = 48_000;
 // A longer wait than this is shown to the user instead.
@@ -87,7 +89,7 @@ export async function callModel(maskedText: string, opts: CallOptions = {}): Pro
   return strip(await callOnce(client, maskedText, opts));
 }
 
-type Attempt = ModelResult & { schemaFailure?: boolean; busy?: boolean; transient?: boolean };
+type Attempt = ModelResult & { schemaFailure?: boolean; busy?: boolean; transient?: boolean; stalled?: boolean; declined?: boolean };
 
 function strip(r: Attempt): ModelResult {
   if (r.ok) return r;
@@ -168,23 +170,32 @@ function groqModels(opts: CallOptions): string[] {
   return opts.mode === "baseline" || backup === "off" || backup === main ? [main] : [main, backup];
 }
 
-// Main model, then the backup if the main one is full, then one short wait.
+// Main model, then the backup if the main one is full or stalls, then one short wait.
 async function callGroq(key: string, maskedText: string, opts: CallOptions, deadline: number): Promise<Attempt> {
-  const call = (model: string) =>
-    callGroqOnce(key, maskedText, opts, model, Math.min(TIMEOUT_MS, Math.max(1, deadline - Date.now())));
+  const call = (model: string, limit = TIMEOUT_MS) =>
+    callGroqOnce(key, maskedText, opts, model, Math.min(limit, Math.max(1, deadline - Date.now())));
 
   let soonest: { model: string; result: Attempt; seconds: number } | null = null;
-  for (const model of groqModels(opts)) {
-    let result = await call(model);
-    if (!result.ok && result.schemaFailure) result = await call(model);
+  let stalled: Attempt | null = null;
+  const models = groqModels(opts);
+  for (const model of models) {
+    const hasBackup = model !== models[models.length - 1];
+    const limit = hasBackup ? STALL_MS : TIMEOUT_MS;
+    let result = await call(model, limit);
+    if (!result.ok && result.schemaFailure) result = await call(model, limit);
     if (result.ok) return result;
+    if (result.stalled && hasBackup) {
+      stalled = result;
+      continue;
+    }
     // The backup is a bonus: if it fails for its own reasons, report that the main model is full.
     if (!result.busy) {
       if (soonest) {
         if (result.transient || result.code === "timeout") break;
         return { ...soonest.result, busy: false };
       }
-      return result;
+      // A refusal is an answer. Any other backup failure leaves the stall as the problem.
+      return stalled && !result.declined ? stalled : result;
     }
     const seconds = result.retryAfterSeconds ?? Infinity;
     if (!soonest || seconds < soonest.seconds) soonest = { model, result, seconds };
@@ -273,12 +284,12 @@ export async function callGroqOnce(key: string, maskedText: string, opts: CallOp
     const data = await response.json() as { model?: string; usage?: unknown; choices?: Array<{ finish_reason?: string; message?: { content?: unknown; refusal?: unknown } }> };
     const choice = data?.choices?.[0];
     if (choice?.message?.refusal || choice?.finish_reason === "content_filter") {
-      return { ok: false, code: "provider_error", message: "The AI declined this request, so nothing was confirmed.", retryAfterSeconds: null };
+      return { ok: false, declined: true, code: "provider_error", message: "The AI declined this request, so nothing was confirmed.", retryAfterSeconds: null };
     }
     if (choice?.finish_reason === "length" || typeof choice?.message?.content !== "string") return { ...invalid(), schemaFailure: true };
     return parseOutput(choice.message.content, typeof data.model === "string" ? data.model : model, data.usage);
   } catch (err) {
-    if (signal.aborted) return { ok: false, code: "timeout", message: "The AI took too long to answer. Try again or check locally.", retryAfterSeconds: null };
+    if (signal.aborted) return { ok: false, stalled: true, code: "timeout", message: "The AI took too long to answer. Try again or check locally.", retryAfterSeconds: null };
     if (err instanceof SyntaxError) return { ...invalid(), schemaFailure: true };
     return { ok: false, transient: true, code: "provider_error", message: "Couldn't reach Groq. Try again shortly or check locally.", retryAfterSeconds: null };
   }
