@@ -642,6 +642,15 @@ await check("Voice note · wrong, empty and oversized files, and no network", as
 
 // ------------------------------------------------ page layout and exports
 
+await check("A request the rules missed is named beside the verdict", async () => {
+  await locally(`${N}Donation page is a must. We run a dental clinic.`);
+  const line = await page.locator(".blocked-check").innerText();
+  same(line, "Not in the brief: “Donation page is a must”. Check with the client whether this is part of the work.");
+  await shot("missed-request");
+  await locally(`${N}Login is a must. We run a dental clinic.`);
+  same(await page.locator(".blocked-check").count(), 0);
+  return line;
+});
 await check("Step pills open and reach each step", async () => {
   await locally(`${N}Maybe login later.`);
   const pills = page.getByRole("navigation", { name: "Steps" }).getByRole("link");

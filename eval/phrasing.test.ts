@@ -1,6 +1,6 @@
 // Requests written after the first release, to catch wording the original set missed.
 import { expect, it } from "vitest";
-import { localAnalysis, unreadSentences } from "../lib/local";
+import { localAnalysis, missedRequests, unreadSentences } from "../lib/local";
 import { buildAnalysis, prepare } from "../lib/pipeline";
 import { buildBrief, buildChecklist, expandReply, replyHint } from "../lib/templates";
 import type { Proposal } from "../lib/schema";
@@ -271,4 +271,34 @@ it("keeps product counts, 'only' and hearsay apart", () => {
   const site = [p("deliverable", "website", "website")];
   expect(run("Someone told me a website costs 1 lakh, is that true? I need a 4 page website.", site)[0].status).toBe("Confirmed");
   expect(run("My partner wants an app. The app should be blue.", [p("deliverable", "app", "app")])[0].status).toBe("Unclear");
+});
+
+const missed = (text: string) => {
+  const r = localAnalysis(text);
+  return missedRequests(text, r.items, r.thread.clientName);
+};
+it.each([
+  ["Please redesign our NGO site. Donation page is a must. Around 10 pages.", ["Donation page is a must."]],
+  ["Need a website for my gym. A BMI calculator should be there. Trainers need their own profile pages.", ["A BMI calculator should be there.", "Trainers need their own profile pages."]],
+  ["Website chahiye. Countdown timer zaroori hai. Budget 30k.", ["Countdown timer zaroori hai."]],
+  ["वेबसाइट चाहिए। दान पेज ज़रूरी है। बजट 40k.", ["दान पेज ज़रूरी है।"]],
+  ["Priya: Need a website.\nPriya: Cake customiser is a must.\nYou: You should also have a loyalty programme.", ["Cake customiser is a must."]],
+])("lists requests that no item covers: %s", (text, expected) => {
+  expect(missed(text)).toEqual(expected);
+});
+it.each([
+  ["an introduction", "Hello, we run a dental clinic. Need a website."],
+  ["a request to talk or for a quote", "Need a website. I need to discuss the timeline. We need a quote from you."],
+  ["the old site", "Need a website. Our old site had a donation page and we needed it."],
+  ["a remark", "Need a website. Timing is very important to us. Please add it."],
+  ["an answer to our question", "Need a website.\n\nClient's reply:\nQ: Do you want the app included?\nA: No, not needed."],
+  ["something an item covers", "Need a website. Login is a must. Budget is not decided yet."],
+])("doesn't list %s as a missed request", (_, text) => {
+  expect(missed(text)).toEqual([]);
+});
+it("stops listing a request once an item covers it", () => {
+  const text = "Need a website. Donation page is a must.";
+  const { items } = localAnalysis(text);
+  const added = { ...items[0], id: "later", field: "feature" as const, value: "donation page", quote: "donation page", sourceStart: 900, sourceEnd: 913 };
+  expect(missedRequests(text, [...items, added])).toEqual([]);
 });
