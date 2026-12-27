@@ -89,7 +89,7 @@ npm run build
 npm run eval:offline
 ```
 
-2,478 unit tests pass, and 111 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Combined test run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52133729121)
+2,495 unit tests pass, and 111 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
 
 Every push also runs main's own tests against the new code, compares the results for more than 2,500 messages with main, and looks for committed keys and known vulnerabilities. [How the checks work](.github/workflows/merge-safety.yml)
 
@@ -114,7 +114,7 @@ What testing found:
 - Anyone with an ordinary review link can read the items in it. Lock it with a recipient code if that matters. A link can expire, but copies can't be recalled.
 - Closing the tab ends the draft. There are no accounts and no sync between devices.
 - AI checks are limited to five a minute per network. If you see a wait message, local checks still work.
-- Local checks know common English, Hindi and Hinglish terms. Words they didn't read are underlined.
+- Local checks know common English, Hindi and Hinglish terms. Words they didn't read are underlined, and likely requests among them are listed before the price.
 
 ## Roadmap
 

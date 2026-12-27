@@ -27,3 +27,6 @@ export function blockedPromises(result: AnalyzeResponse): { blocked: string[]; c
   const check = result.dropped.filter((d) => d.proposedStatus === "Confirmed" && d.mislabelled && fresh(d.field, d.value));
   return { blocked, check };
 }
+
+// The banner already asks the freelancer to check these words.
+export const mislabelledQuotes = (result: AnalyzeResponse) => blockedPromises(result).check.map((d) => d.quote.trim()).filter(Boolean);

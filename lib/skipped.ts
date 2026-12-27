@@ -17,7 +17,7 @@ export const SKIPPED_RULE = "model-skipped";
 const EASY_TO_MISS_RE = new RegExp(`^(?:${LANGUAGES}|${PAGE_PER_ITEM})$`, "i");
 const SCOPE = ["deliverable", "feature"];
 
-function sameThing(a: ReviewItem, b: ReviewItem): boolean {
+export function sameThing(a: ReviewItem, b: ReviewItem): boolean {
   if (a.field !== b.field && !(SCOPE.includes(a.field) && SCOPE.includes(b.field))) return false;
   // A second page count, budget or date could look like a conflict the client never wrote.
   if (!SCOPE.includes(a.field)) return true;
