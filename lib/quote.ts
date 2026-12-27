@@ -58,6 +58,34 @@ export function checkPrice(limit: Limit, text: string): { fits: boolean | null; 
 }
 export const comparePrice = (limit: Limit, text: string) => checkPrice(limit, text).message;
 
+// "8k" as the client will read it, in their own currency if they named one.
+export function priceLabel(text: string, currency = ""): string | null {
+  const price = amount(text);
+  return price && (price.currency || currency) + (price.cents / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+}
+export function addPrices(price: string, extra: string): string | null {
+  const a = amount(price), b = amount(extra);
+  if (!a || !b || (a.currency && b.currency && a.currency !== b.currency)) return null;
+  return priceLabel(String((a.cents + b.cents) / 100), a.currency || b.currency);
+}
+
+// What an extra price for changed work does to the limit the client gave.
+export function checkExtra(at: { limit: Limit | null; limitText: string; price: string; extra: string }): { problem: boolean; text: string } {
+  if (!at.extra.trim()) return { problem: false, text: "Optional. The client then agrees to the work and its price together." };
+  const extra = amount(at.extra);
+  if (!extra) return { problem: true, text: "Enter one positive amount, such as 8000 or 8k." };
+  if (at.limit?.currency && extra.currency && extra.currency !== at.limit.currency) return { problem: true, text: "Use the client’s currency. No conversion is applied." };
+  if (!at.limit) return { problem: false, text: "The client gave no single limit to check this against." };
+  const kind = isStated(at.limit.edge) ? "budget" : "limit";
+  if (!at.price.trim()) return { problem: false, text: `Enter your price under “Safe to quote?” to check the new total against the client’s ${kind} (${at.limitText}).` };
+  const total = addPrices(at.price, at.extra);
+  if (!total) return { problem: true, text: "Your price under “Safe to quote?” can’t be added to this. Check both amounts." };
+  const { fits, over } = checkPrice(at.limit, total);
+  const label = priceLabel(total, at.limit.currency);
+  return fits ? { problem: false, text: `Your new total is ${label}. It fits the client’s ${kind} (${at.limitText}).` }
+    : { problem: true, text: `Your new total is ${label}. It ${over ? "is above" : "breaks"} the client’s ${kind} (${at.limitText}). Agree a new one before you start.` };
+}
+
 export type Verdict = { level: "stop" | "ask" | "go"; word: string; detail: string };
 const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 

@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FollowUp } from "@/lib/storedDraft";
 import type { ReviewItem } from "@/lib/contracts";
-import { changeCount, changeOrderText, compareScope, laterMessage, nextVersion, saveVersion, scopeLine, unmatched, type Baseline, type ScopeDiff } from "@/lib/changes";
+import { changeCount, changeOrderText, compareScope, laterMessage, nextVersion, saveVersion, scopeLine, scopeText, unmatched, type Baseline, type ScopeDiff } from "@/lib/changes";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
+import { budgetLimit, checkExtra, priceLabel, statedBudget } from "@/lib/quote";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { localAnalysis } from "@/lib/local";
 import CopyButton from "./CopyButton";
@@ -14,11 +15,11 @@ import VoiceNote from "./VoiceNote";
 const MAX_LATER = MAX_INPUT_CHARS - 500;
 type Compared = { diff: ScopeDiff; by: "ai" | "local"; message: string; clientName: string | null; note: string; rest: string[] };
 
-export default function ScopeChanges({ items, proposed, baseline, onBaseline, followUp, onFollowUp }: {
-  items: ReviewItem[]; proposed: number; baseline: Baseline | null; onBaseline: (next: Baseline | null, message?: string) => void;
+export default function ScopeChanges({ items, price, proposed, baseline, onBaseline, followUp, onFollowUp }: {
+  items: ReviewItem[]; price: string; proposed: number; baseline: Baseline | null; onBaseline: (next: Baseline | null, message?: string, extra?: string) => void;
   followUp: FollowUp; onFollowUp: (change: FollowUp) => void;
 }) {
-  const {message, comparison} = followUp;
+  const {message, comparison, price: extra = "", time = ""} = followUp;
   // Recompute the diff from the stored analysis. This restores object identity
   // for changed/dropped items and never repeats a provider call on reload.
   const seen = useMemo<Compared | null>(() => {
@@ -61,13 +62,13 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
     setBusy(false);
     const first = slow !== message;
     // Local results stay up while the AI gets a longer second try.
-    if (first || how === "local") onFollowUp({message});
+    if (first || how === "local") onFollowUp({message, price:extra, time});
     if (!message.trim()) return setProblem("Paste the client's later message first.");
     if (message.trim().length > MAX_LATER) return setProblem(`That message is over ${MAX_LATER.toLocaleString("en-IN")} characters. Paste the part that changes the work.`);
     setProblem("");
     const later = laterMessage(baseline, message);
     const show = (result: ReturnType<typeof localAnalysis>, note = "") =>
-      onFollowUp({message, comparison:{result, note}});
+      onFollowUp({message, price:extra, time, comparison:{result, note}});
     if (how === "local") return show(localAnalysis(later.text, later.clientName));
     const controller = new AbortController();
     running.current = controller;
@@ -102,6 +103,12 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
 
   const diff = seen?.diff;
   const n = diff ? changeCount(diff) : 0;
+  // The new message can move the limit too, so read it from the version that would be saved.
+  const next = diff && n > 0 ? nextVersion(baseline, diff).items.map((i) => ({ ...i, status: "Confirmed" }) as ReviewItem) : [];
+  const limit = budgetLimit(next) ?? statedBudget(next);
+  const budget = next.find((i) => i.field === "budget");
+  const extraCheck = checkExtra({ limit, limitText: budget ? scopeText(budget) : "", price, extra });
+  const terms = { price: priceLabel(extra, limit?.currency) ?? "", time: time.trim() };
 
   const group = (title: string, kind: string, rows: { text: string; quote?: string; note?: string | null }[]) => rows.length > 0 && <section className={`change-group change-${kind}`}>
     <h3>{title} <span className="count">{rows.length}</span></h3>
@@ -112,6 +119,7 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
     <details className="saved-version">
       <summary>Version {baseline.version} saved {new Date(baseline.savedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} · {baseline.items.length} agreed {baseline.items.length === 1 ? "item" : "items"}</summary>
       <ul>{baseline.items.map((i, k) => <li key={k}>{scopeLine(i)}</li>)}</ul>
+      {baseline.extras?.map((e) => <p key={e.version}>Agreed for version {e.version}: {[e.price && `${e.price} extra`, e.time].filter(Boolean).join(", ")}</p>)}
       <button type="button" className="link-btn" onClick={() => { running.current?.abort(); onBaseline(null); }}>Forget version {baseline.version}</button>
     </details>
     <VoiceNote id="later-voice" disabled={busy} onText={(t) => setMessage(message.trim() ? `${message.trimEnd()}\n${t}` : t)} />
@@ -133,9 +141,19 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
       {group("Still open", "open", diff.open.map((o) => ({ text: scopeLine(o.item), quote: o.from === "new message" ? o.item.quote : undefined, note: o.why })))}
       {seen.rest.length > 0 && <p className="group-note">Words not matched to any item: {seen.rest.slice(0, 8).map((w) => `“${w}”`).join(", ")}{seen.rest.length > 8 && ` and ${seen.rest.length - 8} more`}. Check they don&apos;t ask for something.</p>}
       {diff.same.length > 0 && <p className="group-note">Already in version {baseline.version}: {diff.same.map(scopeLine).join(", ")}</p>}
+      {n > 0 && <section className="change-price">
+        <h3>Price these changes</h3>
+        <div className="row-actions">
+          <label>Extra price <input inputMode="decimal" autoComplete="off" value={extra} maxLength={30} placeholder="8000 or 8k" aria-describedby="extra-check"
+            onChange={(e) => onFollowUp({ ...followUp, price: e.target.value })} /></label>
+          <label>Extra time <input autoComplete="off" value={time} maxLength={40} placeholder="3 days"
+            onChange={(e) => onFollowUp({ ...followUp, time: e.target.value })} /></label>
+        </div>
+        <p id="extra-check" role="status" className={extraCheck.problem ? "extra-problem" : "group-note"}>{extraCheck.text}</p>
+      </section>}
       {(n > 0 || diff.open.length > 0) && <div className="row-actions">
-        <CopyButton variant="primary" label="Copy change-order message" getText={() => changeOrderText(baseline, diff)} />
-        {n > 0 && <button type="button" className="btn btn-secondary" onClick={() => { onBaseline(nextVersion(baseline, diff), message); }}>
+        <CopyButton variant="primary" label="Copy change-order message" getText={() => changeOrderText(baseline, diff, terms)} />
+        {n > 0 && <button type="button" className="btn btn-secondary" onClick={() => { onBaseline(nextVersion(baseline, diff, new Date(), terms), message, terms.price); }}>
           Client agreed: save version {baseline.version + 1}</button>}
       </div>}
     </div>}

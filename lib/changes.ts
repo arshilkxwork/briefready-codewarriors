@@ -11,7 +11,9 @@ import { FIELD_LABELS, formatValue } from "./templates";
 import { defaultClient, parseThread } from "./threads";
 
 export type ScopeItem = Pick<ReviewItem, "field" | "value" | "quote" | "qualifier" | "polarity">;
-export type Baseline = { version: number; savedAt: string; items: ScopeItem[]; open: ScopeItem[] };
+// What the freelancer asked for the changes in one version, as the client read it.
+export type Terms = { price: string; time: string };
+export type Baseline = { version: number; savedAt: string; items: ScopeItem[]; open: ScopeItem[]; extras?: (Terms & { version: number })[] };
 
 export type Added = { item: ScopeItem; near: string | null };
 export type Changed = { before: ScopeItem; after: ScopeItem };
@@ -216,7 +218,7 @@ export function changeCount(diff: ScopeDiff): number {
 }
 
 // What the freelancer pastes back. It asks; it never says the change is agreed.
-export function changeOrderText(baseline: Baseline, diff: ScopeDiff): string {
+export function changeOrderText(baseline: Baseline, diff: ScopeDiff, terms: Terms = { price: "", time: "" }): string {
   const out = [`Change request for version ${baseline.version} of the brief`, ""];
   let n = 0;
   const section = (title: string, lines: string[]) => {
@@ -227,14 +229,18 @@ export function changeOrderText(baseline: Baseline, diff: ScopeDiff): string {
   section("CHANGED", diff.changed.map((c) => `${scopeLine(c.before)} becomes ${scopeLine(c.after)} ${said(c.after.quote)}`));
   section("DROPPED", diff.dropped.map((d) => `${scopeLine(d.before)} ${said(d.quote)}`));
   section("STILL OPEN", diff.open.map((o) => `${scopeLine(o.item)}${o.from === "new message" ? ` ${said(o.item.quote)}` : ""}`));
-  out.push(changeCount(diff)
+  const asked = [terms.price && "price", terms.time && "time"].filter(Boolean).join(" and ");
+  if (changeCount(diff) && asked) {
+    out.push(...[terms.price && `Extra price for these changes: ${terms.price}`, terms.time && `Extra time: ${terms.time}`].filter(Boolean), "");
+    out.push(`These changes aren't part of the agreed scope yet. Please confirm the numbered lines and the extra ${asked} before I start on them.`);
+  } else out.push(changeCount(diff)
     ? "These changes aren't part of the agreed scope yet. Please confirm the numbered lines, and I'll tell you if the price or date changes."
     : "Nothing has changed in the agreed scope. Please settle the open lines above.");
   return out.join("\n");
 }
 
 // After the client agrees, the changes become the next version.
-export function nextVersion(baseline: Baseline, diff: ScopeDiff, now = new Date()): Baseline {
+export function nextVersion(baseline: Baseline, diff: ScopeDiff, now = new Date(), terms: Terms = { price: "", time: "" }): Baseline {
   const gone = new Set([...diff.dropped.map((d) => d.before), ...diff.changed.map((c) => c.before)]);
   return {
     version: baseline.version + 1,
@@ -246,5 +252,8 @@ export function nextVersion(baseline: Baseline, diff: ScopeDiff, now = new Date(
       ...diff.added.map((a) => a.item),
     ],
     open: diff.open.map((o) => o.item),
+    ...((terms.price || terms.time || baseline.extras) && {
+      extras: [...(baseline.extras ?? []), ...(terms.price || terms.time ? [{ version: baseline.version + 1, ...terms }] : [])],
+    }),
   };
 }

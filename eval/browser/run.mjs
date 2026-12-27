@@ -562,6 +562,35 @@ await check("Scope changes · AI that confirms everything still leaves a maybe o
   await button("Client agreed: save version 2").click();
   return page.locator(".saved-version summary").innerText();
 });
+await check("Scope changes · an extra price is checked, sent with the change order and kept", async () => {
+  await locally(`${N}5 pages. Budget under ₹50k.`);
+  await page.locator("#quote-price").fill("45000");
+  await button("Save as version 1").click();
+  await page.locator("#later").fill("Please also add a gallery.");
+  await button("Find changes locally").click();
+  await page.getByLabel("Extra price").fill("eight");
+  same(await page.locator("#extra-check").innerText(), "Enter one positive amount, such as 8000 or 8k.");
+  await page.getByLabel("Extra price").fill("8k");
+  await page.getByLabel("Extra time").fill("3 days");
+  const warning = await page.locator("#extra-check").innerText();
+  await page.locator(".change-price").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await shot("9b-price-a-change");
+  await button("Copy change-order message").click();
+  const sent = await page.evaluate(() => navigator.clipboard.readText());
+  if (!sent.includes("Extra price for these changes: ₹8,000\nExtra time: 3 days\n")) throw new Error(sent);
+  await page.reload();
+  await page.locator(".change-price").waitFor();
+  same(await page.getByLabel("Extra price").inputValue(), "8k");
+  await button("Client agreed: save version 2").click();
+  await page.locator(".saved-version summary", { hasText: "Version 2" }).waitFor();
+  await page.locator(".saved-version summary").click();
+  same(await page.locator(".saved-version p").innerText(), "Agreed for version 2: ₹8,000 extra, 3 days");
+  // The new total is the price from now on.
+  same(await page.locator("#quote-price").inputValue(), "₹53,000");
+  same(await page.locator(".verdict strong").innerText(), "Blocked");
+  same(await page.locator("#later").inputValue(), "");
+  return warning;
+});
 await check("Scope changes · local rules can take over from a slow AI", async () => {
   await locally("Need a website. 5 pages with login. Budget under 50k.");
   await button("Save as version 1").click();
