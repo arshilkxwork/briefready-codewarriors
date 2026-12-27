@@ -54,7 +54,8 @@ export async function POST(request: Request) {
   const limit = limiter.check(clientKey(request.headers));
   if (!limit.ok) return fail("rate_limited", `Too many recordings in the last minute. Try again in ${limit.retryAfterSeconds} seconds.`, 429, limit.retryAfterSeconds);
 
-  const result = await transcribe(audio, checked.kind);
+  const language = request.headers.get("x-speech-language");
+  const result = await transcribe(audio, checked.kind, language === "hi" || language === "en" ? language : undefined);
   if (!result.ok) return fail(result.code, result.message, STATUS[result.code], result.retryAfterSeconds);
-  return Response.json({ text: result.text, model: result.model, unsure: result.unsure }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ text: result.text, model: result.model, unsure: result.unsure, cues: result.cues }, { headers: { "Cache-Control": "no-store" } });
 }

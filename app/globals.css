@@ -1195,3 +1195,8 @@ a.btn {
   .print-original { white-space: pre-wrap; }
   .print-foot { margin-top: 16pt; font-size: 9pt; }
 }
+
+.voice .voice-row, .voice-evidence { margin-block: .65rem; }
+.voice-evidence { max-height: 13rem; overflow: auto; }
+.voice-cue { display: block; padding: .5rem; text-align: left; overflow-wrap: anywhere; }
+.voice textarea { display: block; width: 100%; margin-block: .4rem; }

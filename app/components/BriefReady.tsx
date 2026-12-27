@@ -7,6 +7,7 @@ import PrintBrief from "./PrintBrief";
 import ReceiptResult, { type ReceiptState } from "./ReceiptResult";
 import ScopeChanges from "./ScopeChanges";
 import StepNav, { openStep } from "./StepNav";
+import type { Playback } from "./VoiceNote";
 import VoiceNote from "./VoiceNote";
 import { replyBody } from "@/lib/approval";
 import { checkReceipt, hasReceipt, withoutReceipt } from "@/lib/approval";
@@ -79,6 +80,9 @@ function freshChecklist(result: AnalyzeResponse): EditableChecklist {
 
 export default function BriefReady() {
   const [replay, setReplay] = useState(false);
+  const [playback,setPlayback] = useState<Playback | null>(null);
+  const [audioReset,setAudioReset] = useState(0);
+  function clearAudio() { setPlayback(null); setAudioReset(n=>n+1); }
   const [text, setText] = useState("");
   const [clientChoice, setClientChoice] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -337,6 +341,7 @@ export default function BriefReady() {
   }
 
   function runSample(s: Sample) {
+    clearAudio();
     setText(s.text);
     setClientChoice(s.clientName ?? null);
     setReply("");
@@ -477,7 +482,7 @@ export default function BriefReady() {
             aria-describedby="request-meta privacy-note"
             spellCheck={false}
           />
-          <VoiceNote id="request-voice" disabled={phase === "loading"} onText={(t) => {
+          <VoiceNote key={audioReset} onPlayback={setPlayback} id="request-voice" disabled={phase === "loading"} onText={(t) => {
             setText((old) => (old.trim() ? `${old.trimEnd()}\n${t}` : t));
             if (phase === "error") { setError(null); setPhase("idle"); }
             inputRef.current?.focus();
@@ -525,6 +530,7 @@ export default function BriefReady() {
                 className="btn btn-quiet"
                 onClick={() => {
                   draft.current++;
+                  clearAudio();
                   setText("");
                   setReply("");
                   setAnalyzedText("");
@@ -687,6 +693,8 @@ export default function BriefReady() {
               <ReviewStep id="step-decisions" title="1 · Review decisions">
                 <ReviewList
                   items={result.items}
+                  playback={playback && !stale && analyzedText.includes(playback.transcript) ? playback : null}
+                  source={analyzedText}
                   missing={result.missingFields}
                   isProject={result.requestType === "project"}
                   selected={selected}
