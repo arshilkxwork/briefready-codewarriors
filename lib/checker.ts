@@ -4,7 +4,7 @@ import { currencyIn } from "./currency";
 // an item away. It never raises a status.
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
-import { limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit } from "./precision";
+import { firmAfter, limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit, withoutCoin } from "./precision";
 import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./aside";
 import { isServiceTerm, mislabelledService } from "./costly";
 import { listRuling } from "./lists";
@@ -590,7 +590,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
 
     // "before 10 Jan" is not "10 Jan": keep the word with the date.
     const dateWord = p.field === "deadline"
-      ? /\b(before|after)\s+$/i.exec(clause.pre) ?? /^(before|after)\b/i.exec(quote) : null;
+      ? /\b(before|after)\s+$/i.exec(clause.pre) ?? /\b(before|after)\s+(?=\d|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))/i.exec(quote) ?? /^(before|after)\b/i.exec(quote) : null;
     if (dateWord && !/\b(?:before|after)\b/i.test(value)) {
       item.value = `${dateWord[1].toLowerCase()} ${value}`;
     }
@@ -625,7 +625,10 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     const evidence = numeric && vNums.length === 1
       ? precisionContext(nearPre, quote, clause.post, vNums[0])
       : exclusionText;
-    const limit = numeric ? limitIn(evidence) : null;
+    // The words that close a budget can follow "but" or a full stop.
+    const amountEnd = range.start + Math.max(0, quote.toLowerCase().indexOf(value.toLowerCase())) + value.length;
+    const firm = p.field === "budget" && item.polarity === "include" && vNums.length === 1 ? firmAfter(original.slice(Math.min(amountEnd, range.end), bounds.end)) : null;
+    const limit = (numeric ? limitIn(evidence) : null) ?? firm;
     // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
     if (contrast?.excluded) {
       item.polarity = "exclude";
@@ -715,7 +718,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       lower("duration-unit", "The duration needs its unit");
     }
     if (p.field === "budget" && item.status === "Confirmed" && vNums.length) {
-      const currency = currencyIn(evidence);
+      const currency = currencyIn(withoutCoin(evidence));
       if (Math.max(...numbersIn(evidence)) !== Math.max(...numbersIn(value)) ||
           currency === "mixed" || currency !== currencyIn(value)) {
         lower("amount-unit", "Check the currency and scale in " + q(evidence));
