@@ -1119,6 +1119,7 @@ a.btn {
 .blocked p { margin: 0; }
 .blocked-line > strong { font-size: 1.12rem; }
 .blocked .link-btn { color: inherit; }
+.blocked .blocked-check { margin-top: .5rem; }
 .blocked .prompt-compare { margin-top: .6rem; }
 .blocked .prompt-compare h3 { font-size: 1rem; margin: 0; }
 .blocked .group-note { color: inherit; }

@@ -1,4 +1,5 @@
 import type { ReviewItem } from "./contracts";
+import { hasHindi, hinglish, readHindi } from "./hindi";
 import { parseThread } from "./threads";
 
 // A long quote can contain several unrelated requirements. Count only
@@ -7,7 +8,23 @@ const word = /[\p{L}\p{N}\p{M}]+/gu;
 const filler = /^(?:a|an|the|for|to|i|we|my|our|with|and|or|of|on|in|please|need|want|build|add|make|create|should|must|is|be|it|client|aur|chahiye|hai|ek|मुझे|एक|चाहिए)$/i;
 const limit = /^(?:under|over|max|maximum|min|minimum|within|at|least|most|below|above|tak)$/i;
 
-export function scopeCoverage(text: string, items: ReviewItem[]) {
+type Coverage = { matched: number; total: number; gaps: { start: number; end: number }[] };
+
+// The AI may name "वेब साइट" website, so Hindi script is compared in its Hinglish reading.
+export function scopeCoverage(source: string, found: ReviewItem[]): Coverage {
+  if (!hasHindi(source)) return cover(source, found);
+  const read = readHindi(source);
+  const move = <T extends { value: string; quote: string; sourceStart: number; sourceEnd: number }>(x: T): T => {
+    const sourceStart = read.fromSource(x.sourceStart);
+    const quote = hinglish(x.quote);
+    return { ...x, value: hinglish(x.value), quote, sourceStart, sourceEnd: sourceStart + quote.length };
+  };
+  const result = cover(read.text, found.map((i) => ({ ...move(i), history: i.history.map(move) })),
+    (start, end) => { const at = read.toSource(start, end); return filler.test(source.slice(at.start, at.end)); });
+  return { ...result, gaps: result.gaps.map((g) => { const at = read.toSource(g.start, g.end); return { start: at.start, end: at.end }; }) };
+}
+
+function cover(text: string, items: ReviewItem[], skip: (start: number, end: number) => boolean = () => false): Coverage {
   // Times and names in a pasted chat aren't scope.
   const labels = parseThread(text).messages.map(m => [m.lineStart, m.start]);
   // Neither are our own words in a pasted client review.
@@ -15,11 +32,11 @@ export function scopeCoverage(text: string, items: ReviewItem[]) {
   const evidence = items.map(item => ({
     item, words: new Set(item.value.toLowerCase().match(word) ?? []),
   }));
-  const gaps: { start: number; end: number }[] = [];
+  const gaps: Coverage["gaps"] = [];
   let total = 0, matched = 0;
   for (const m of text.matchAll(word)) {
     const token = m[0].toLowerCase();
-    if (filler.test(token) || labels.some(([from, to]) => m.index >= from && m.index < to)) continue;
+    if (filler.test(token) || skip(m.index, m.index + m[0].length) || labels.some(([from, to]) => m.index >= from && m.index < to)) continue;
     total++;
     const start = m.index, end = start + m[0].length;
     const covered = evidence.some(({item, words}) => {

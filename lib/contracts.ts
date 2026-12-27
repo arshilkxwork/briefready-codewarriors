@@ -70,6 +70,8 @@ export type DroppedProposal = {
   quote: string;
   proposedStatus: Status | string;
   reason: string;
+  // The quote is real, but the name or field the AI gave it doesn't fit.
+  mislabelled?: boolean;
 };
 
 export type Question = {

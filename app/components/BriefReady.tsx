@@ -9,8 +9,7 @@ import ScopeChanges from "./ScopeChanges";
 import StepNav, { openStep } from "./StepNav";
 import type { Playback } from "./VoiceNote";
 import VoiceNote from "./VoiceNote";
-import { replyBody } from "@/lib/approval";
-import { checkReceipt, hasReceipt, withoutReceipt } from "@/lib/approval";
+import { beforeReview, checkReceipt, hasReceipt, replyBody, withoutReceipt } from "@/lib/approval";
 import { versionDraft } from "@/lib/versionDraft";
 import type { Baseline } from "@/lib/changes";
 import { proposalLines } from "@/lib/proposals";
@@ -373,8 +372,8 @@ export default function BriefReady() {
     const link = issued.current;
     if (!link || link.id !== checked.receipt.id || checked.receipt.version !== (baseline?.version ?? 1))
       return setReceipt({kind:"different"});
-    addReply(replyBody(reply));
-    setReceipt({kind:"valid", receipt:checked.receipt, protectedLink:link.protectedLink});
+    addReply(withoutReceipt(replyBody(reply)));
+    setReceipt({kind:"valid", receipt:checked.receipt, before:beforeReview(reply), protectedLink:link.protectedLink});
   }
 
   function addReply(reply: string) {

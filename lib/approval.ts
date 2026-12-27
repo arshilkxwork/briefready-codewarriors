@@ -49,9 +49,11 @@ export function readSigned(hash: string): SignedReview | null {
 
 // ------------------------------------------------------------ receipts
 
-const RECEIPT_RE = /^[ \t]*Receipt code: br1\.([0-9a-f]{12})\.(\d{1,6})\.(\d{13})\.([0-9a-f]{64})[ \t]*$/im;
-const TITLE_LINES = /^[ \t]*Approval receipt[ \t]+·.*$/gim;
-const RECEIPT_LINES = /^[ \t]*(?:Receipt code: .*|Approval receipt[ \t]+· .*)(?:\r?\n|$)/gim;
+const START = "My scope review";
+const CODE = /^Receipt code: br1\.([0-9a-f]{12})\.(\d{1,6})\.(\d{13})\.([0-9a-f]{64})$/i;
+const TITLE = /^Approval receipt · /i;
+// Only lines BriefReady writes. "Receipt code: 4471 is my bank slip" is the client's own.
+const RECEIPT_LINES = /^[ \t]*(?:Receipt code: br1\.[0-9a-f.]*|Approval receipt[ \t]+·[ \t]+version \d+[ \t]+·[ \t]+[\d-]+ [\d:]+ UTC)[ \t]*(?:\r?\n|$)/gim;
 
 // The line people read, above the code that proves it.
 export const receiptTitle = (r: Receipt) => `Approval receipt · version ${r.version} · ${stamp(r.at)}`;
@@ -63,11 +65,27 @@ export function stamp(ms: number): string {
 }
 
 // The reply as the client's chat app may have changed it: spaces and blank lines don't count.
-export function replyBody(reply: string): string {
-  const from = reply.indexOf("My scope review");
-  if (from < 0) return "";
-  return withoutReceipt(reply.slice(from)).split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+const tidy = (text: string) => text.split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+
+// The receipt is the last code and the title right above it. Every other line is
+// part of the signed answers, so an added or edited one no longer fits the code.
+function readReply(reply: string): { before: string; body: string; title: string | null; receipt: Receipt | null } {
+  const from = reply.indexOf(START);
+  if (from < 0) return { before: reply.trim(), body: "", title: null, receipt: null };
+  const lines = tidy(reply.slice(from));
+  const at = lines.map((l) => CODE.test(l)).lastIndexOf(true);
+  const m = at < 0 ? null : CODE.exec(lines[at])!;
+  const title = at > 0 && TITLE.test(lines[at - 1]) ? lines[at - 1] : null;
+  return {
+    before: reply.slice(0, from).trim(),
+    body: (m ? [...lines.slice(0, title ? at - 1 : at), ...lines.slice(at + 1)] : lines).join("\n"),
+    title,
+    receipt: m && { id: m[1], version: Number(m[2]), at: Number(m[3]), sig: m[4] },
+  };
 }
+export const replyBody = (reply: string) => readReply(reply).body;
+// Anything above the review wasn't signed. The app shows it and leaves it out.
+export const beforeReview = (reply: string) => readReply(reply).before;
 // The lines the client was shown, read back out of their reply.
 export function replyLines(reply: string): string[] {
   const lines: string[] = [];
@@ -77,10 +95,6 @@ export function replyLines(reply: string): string[] {
     lines.push(m[2]);
   }
   return lines;
-}
-export function readReceipt(reply: string): Receipt | null {
-  const m = RECEIPT_RE.exec(reply);
-  return m ? { id: m[1], version: Number(m[2]), at: Number(m[3]), sig: m[4] } : null;
 }
 export const hasReceipt = (reply: string) => /^[ \t]*Receipt code:/im.test(reply);
 // A receipt's date and code aren't requirements, so they never reach the checker.
@@ -117,16 +131,17 @@ export async function checkLink(review: SignedReview): Promise<Reply<object>> {
   return hash ? call({ action: "check", hash, ...facts(review) }) : { ok: false, reason: "offline" };
 }
 export async function getReceipt(review: SignedReview, reply: string): Promise<Reply<{ receipt: Receipt }>> {
-  const [hash, answers] = await Promise.all([linesHash(review.lines), sha256(replyBody(reply))]).catch(() => []);
+  const [hash, answers] = await Promise.all([linesHash(review.lines), sha256(tidy(reply).join("\n"))]).catch(() => []);
   return hash && answers ? call({ action: "receipt", hash, answers, ...facts(review) }) : { ok: false, reason: "offline" };
 }
 export async function checkReceipt(reply: string): Promise<Reply<{ receipt: Receipt }>> {
-  const receipt = readReceipt(reply);
+  const { before, title, receipt } = readReply(reply);
   const lines = replyLines(reply);
   if (!receipt || !lines.length) return { ok: false, reason: "changed" };
   // Only the code is signed, so the date and version people read have to agree with it.
-  const titles = (reply.match(TITLE_LINES) ?? []).map((t) => t.replace(/\s+/g, " ").trim());
-  if (titles.some((t) => t !== receiptTitle(receipt))) return { ok: false, reason: "changed" };
+  if (title && title !== receiptTitle(receipt)) return { ok: false, reason: "changed" };
+  // A second receipt above the review could be mistaken for the real one.
+  if (tidy(before).some((l) => TITLE.test(l) || hasReceipt(l))) return { ok: false, reason: "changed" };
   const [hash, answers] = await Promise.all([linesHash(lines), sha256(replyBody(reply))]).catch(() => []);
   if (!hash || !answers) return { ok: false, reason: "offline" };
   const res = await call<object>({ action: "check-receipt", hash, answers, ...receipt });

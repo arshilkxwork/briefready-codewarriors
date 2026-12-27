@@ -110,3 +110,26 @@ it("keeps text but never offers invalid or incomplete time links",()=>{
   expect(readTranscript({segments:[{text:"OK",start:0,end:1},{text:"No login",start:3,end:2}]}))
     .toEqual({text:"OK No login",unsure:false});
 });
+
+// Text and times are what the live service returned on 27 December 2026.
+it.each([
+  ["ten seconds of silence", "Thank you.", 0, 29.98], ["the same with the Hindi setting", "झाल झाल", 0, 29.98], ["background noise", ".", 0, 6],
+])("hears no speech in %s", (_, text, start, end) => {
+  expect(readTranscript({ text, segments: [{ text, start, end, no_speech_prob: 0, avg_logprob: -0.2 }] }).text).toBe("");
+});
+it.each([["Thank you.", 0, 0.58], ["Thank you.", 0, 3.68], ["वेबसाइट चाहिए", 0, 2], ["Okay, bye.", 12, 19]])("keeps a real “%s”", (text, start, end) => {
+  expect(readTranscript({ text, segments: [{ text, start, end }] })).toEqual({ text, unsure: false, cues: [{ text, start, end }] });
+});
+it("keeps the request and drops only the words made up over the silence after it", () => {
+  const segments = [{ text: "Need a website.", start: 0, end: 2 }, { text: "Thank you.", start: 30, end: 59.98 }];
+  expect(readTranscript({ segments })).toEqual({ text: "Need a website.", unsure: false, cues: [segments[0]] });
+});
+it("keeps a longer line with odd timing but says it was hard to hear", () => {
+  expect(readTranscript({ segments: [{ text: "Need a five page website", start: 0, end: 29.98 }] })).toMatchObject({ text: "Need a five page website", unsure: true });
+});
+it("answers silence with a clear message, not a transcript", async () => {
+  groq.mockResolvedValue(Response.json({ text: "Thank you.", segments: [{ text: "Thank you.", start: 0, end: 29.98 }] }));
+  const res = await send(OGG);
+  expect(res.status).toBe(422);
+  expect((await res.json()).error).toMatchObject({ code: "no_speech", message: expect.stringContaining("No speech was heard") });
+});

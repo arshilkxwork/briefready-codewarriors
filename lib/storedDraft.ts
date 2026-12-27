@@ -22,7 +22,7 @@ const analysis = z.object({
     missingFields: z.array(field),
     questions: z.array(z.object({id:text, field, itemId:text.nullable(), text, options:strings, allowsFreeText:z.boolean()})),
     requestType: z.enum(["project","no-clear-deliverable"]),
-    dropped: z.array(z.object({field:text, value:text, quote:text, proposedStatus:text, reason:text})),
+    dropped: z.array(z.object({field:text, value:text, quote:text, proposedStatus:text, reason:text, mislabelled:z.boolean().optional()})),
     thread: z.object({isThread:z.boolean(), speakers:strings, clientName:text.nullable()}),
     maskedText:text, source:z.object({kind:z.enum(["live","sample","local"]),model}),
   });

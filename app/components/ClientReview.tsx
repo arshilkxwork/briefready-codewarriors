@@ -108,23 +108,26 @@ export function ClientReview({ items, brief, checklist, version, onIssue }: { on
       <CopyButton label="Copy proposals" getText={() => "Proposed for your review\n" + proposals.join("\n")} /></>}
     <section className="share-link">
       <h3>Create a client review link</h3>
-      <p>Choose what to share. Lines marked “To confirm” are still unclear, so the client can settle them.</p>
+      <p>Tick the lines to share, then create the link. Lines marked “To confirm” are still unclear, so the client can settle them.</p>
+      {lines.length > 1 && <p><button type="button" className="link-btn" onClick={()=>setSelected(included.length === lines.length ? [] : lines)}>
+        {included.length === lines.length ? "Clear all lines" : `Tick all ${lines.length} lines`}</button></p>}
       {lines.map(line=><p key={line}><label><input type="checkbox" checked={selected.includes(line)}
         onChange={e=>setSelected(e.target.checked ? [...selected,line] : selected.filter(l=>l!==line))}/> {line}</label></p>)}
       {!lines.length && <p>Add a proposal first.</p>}
-      {included.length > 0 && !plain && <p>Shorten the selected items or share fewer at once.</p>}
-      {plain && <div className="recipient-option">
+      {included.length > 0 && !plain && <p id="link-hint" role="alert">Shorten the selected items or share fewer at once.</p>}
+      {lines.length > 0 && <div className="recipient-option">
         <label><input type="checkbox" checked={privateLink} disabled={busy}
           onChange={e=>{ setPrivateLink(e.target.checked); setFailure(""); setMade(null); }}/> Require a separate recipient code</label>
         <p className="group-note">Send the code through a second channel you already trust, such as the client&apos;s known phone number. A forwarded link alone won&apos;t open. This checks access to both channels, not legal identity.</p>
       </div>}
       {failure && <p role="alert">{failure}</p>}
-      {plain && <div className="row-actions">
+      {lines.length > 0 && <div className="row-actions">
         <label htmlFor="link-days">Link works for</label>
         <select id="link-days" value={days} onChange={e=>setDays(Number(e.target.value))}>
           {EXPIRY_DAYS.map(d=><option key={d} value={d}>{d} days</option>)}
         </select>
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={()=>void create()}>{busy ? "Signing…" : "Create signed link"}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !plain} aria-describedby={plain ? undefined : "link-hint"} onClick={()=>void create()}>{busy ? "Signing…" : "Create signed link"}</button>
+        {!included.length && <span id="link-hint" className="group-note">Tick at least one line first.</span>}
       </div>}
       {link && <div className={`link-made${link.expires ? "" : " link-unsigned"}`}>
         <p role="status">{link.expires ? `Signed link for version ${version}. It stops working on ${stamp(link.expires)}.`
