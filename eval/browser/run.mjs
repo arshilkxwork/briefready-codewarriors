@@ -641,6 +641,14 @@ await check("The banner never boasts about something the client asked for", asyn
   await shot("14-check-label");
   return look;
 });
+await check("The banner agrees with the verdict when something is unclear", async () => {
+  // The app is weighed but not counted as held back, because the client was describing an old one.
+  await locally("I had an app made last year. Now I need a website.");
+  same((await page.locator(".verdict span").innerText()).trim(), "1 unclear item could change the work");
+  same(await page.locator(".blocked-line > strong").innerText(), "1 item needs the client’s answer");
+  await shot("14-banner-agrees");
+  return page.locator(".blocked-line > span").innerText();
+});
 await check("A Hindi request keeps the website, gallery, budget and “no login”", async () => {
   await fresh();
   await page.locator("#request").fill("दुकान के लिए एक वेब साइट चाहिए विद गैलरी, बजट 20,000 रुपए है, लोगिन नहीं चाहिए।");
