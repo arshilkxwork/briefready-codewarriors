@@ -124,6 +124,28 @@ describe("payment terms and decision dates", () => {
 
 describe("words that cost more than the price shows", () => {
   const kinds = (text: string) => costlyTerms(text).map((c) => `${c.kind}: ${c.quote}`);
+  it.each([
+    ["Need a website. We can pay upto 60k all inclusive.", "all inclusive"],
+    ["Need a website. Budget is Rs. 60,000 all-inclusive.", "all-inclusive"],
+    ["Need a website. Budget 60k. All inclusive.", "All inclusive"],
+    ["Need a website. 60k all in, please.", "all in"],
+    ["Need a website. 60 हज़ार all inclusive.", "all inclusive"],
+    ["Website chahiye, 40k mein sab kuch included.", "sab kuch included"],
+    ["Need a website. The price is 50k including everything.", "including everything"],
+  ])("asks what an all-inclusive price covers: %s", (text, quote) => {
+    expect(kinds(text)).toEqual([`extra-cost: ${quote}`]);
+  });
+  it.each([
+    "Need a website for our all-inclusive resort. Budget 60k.",
+    "Need a website for an all inclusive holiday company, budget 60k.",
+    "Need a website for all inclusive tours. Budget 60k.",
+    "Need a website. 60k, not all inclusive.",
+    "Need a website. My last developer charged 60k all inclusive.",
+    "Need a website with all in one place. Budget 60k.",
+    "We need a school site that is all inclusive for children of every ability. Budget 60k.",
+  ])("doesn't warn: %s", (text) => {
+    expect(kinds(text)).toEqual([]);
+  });
   it("warns about open-ended work and extra costs, in the client's words", () => {
     expect(kinds("Need a website, 50k including hosting and unlimited revisions.")).toEqual(["extra-cost: including hosting", "open-ended: unlimited revisions"]);
     expect(kinds("Hosting and domain included. As many changes as I want, lifetime support.")).toEqual(["extra-cost: Hosting and domain included", "open-ended: As many changes", "open-ended: lifetime support"]);
