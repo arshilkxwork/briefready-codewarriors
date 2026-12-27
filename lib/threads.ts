@@ -135,6 +135,14 @@ export function speakerRole(
 const ACCEPTANCE_RE =
   /^\s*(?:yes|yeah|yep|yup|ok(?:ay)?|sure|haan?|ha+n|ji|ji haan|chalega|chal jayega|theek hai|thik hai|thik h|done|go ahead|sounds good|perfect|fine|agreed|that works|works for me|kar do|karo|bilkul|absolutely|great)\b/i;
 
+// "Yes add it", "ok include that too", "haan daal do". Anything after it, such as
+// "later" or "if it's cheap", is not a plain yes.
+const DO_IT = String.raw`(?:please\s+)?(?:(?:add|include|do|keep|put)\s+(?:it|that|this|them)(?:\s+in)?|go\s+for\s+it|(?:i|we)\s+(?:want|need|would\s+like|['’]?d\s+like)\s+(?:it|that|this|them)|(?:add|include|daal|dal|laga|rakh)\s+(?:kar\s+)?(?:do|dena|dijiye|dijiyega)|(?:bhi\s+)?chahiye|of\s+course|definitely|zaroor)(?:\s+(?:too|also|as\s+well|bhi))?`;
+const DO_IT_RE = new RegExp(String.raw`^[\s,!.]*${DO_IT}(?=[\s,!.]|$)`, "i");
+// "Ok add it" answers "Should I skip the gallery?" with a no.
+const WANTS_IT_RE = /\b(?:add|include|keep|put|want|need|like|daal|dal|laga|rakh|chahiye)\b/i;
+const LEAVE_OUT_RE = /\b(?:skip|remove|drop|omit|exclude|cancel|scrap|delete|avoid|leave|without|no|not|don['’]?t|instead|hata|hatao|nikal|nahi[n]?|bina|mat|chhod)\b/i;
+
 function approvesSubject(text: string, name: string) {
   const action = /^(?:please )?(?:use|add|include|approve|go ahead with|let['’]s use) (?:an? |the )?/;
   const rest = text.replace(ACCEPTANCE_RE, "").replace(/^[\s,!.]+|[\s!.]+$/g, "");
@@ -169,7 +177,9 @@ export function findAcceptance(
       return approvesSubject(text, name) ? reply : null;
     }
     if (!immediate || ambiguous || !ACCEPTANCE_RE.test(text)) continue;
-    const rest = text.replace(ACCEPTANCE_RE, "").trim();
+    const after = text.replace(ACCEPTANCE_RE, "");
+    if (WANTS_IT_RE.test(after) && LEAVE_OUT_RE.test(suggestion.text)) continue;
+    const rest = after.replace(DO_IT_RE, "").trim();
     if (/^[\s,!.]*(?:(?:chalega|chal jayega|the+k hai|go ahead|please|sounds good|that works|works for me|kar do|do it|proceed|sure|yes|fine|ok(?:ay)?|great|perfect|done|ji|haan|bilkul|no problem|thanks|thank you|bro|bhai|sir)[\s,!]*){0,3}[.!]*$/.test(rest)
         && !TENTATIVE_PATTERNS.some(p => p.re.test(text))) return reply;
   }

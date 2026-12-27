@@ -141,6 +141,9 @@ const ASKS_RE = /\b(?:must|needs?|needed|wants?|should|requires?|required|mandat
 // "I need to discuss this", "send me a quote" and "please add it" name no work.
 const NOT_WORK_RE = /^\s*not\s+(?:needed|required|necessary|important)\b|\b(?:want|need|add|include)\s+(?:it|this|that|them)\b(?!\s+to\b)|\b(?:needs?|wants?|have|has|should|must)\s+(?:to\s+)?(?:talk|speak|discuss|know|think|decide|ask|confirm|meet|check|understand|hire|start|hurry|see)\b|\b(?:a|an|the|your)\s+(?:quote|quotation|estimate|call|meeting|reply|answer|freelancer|developer|designer)\b|\b(?:this|that|it)(?:\s+is|['’]s)\s+(?:very\s+|really\s+|so\s+)?(?:important|necessary)\b|\bimportant\s+(?:to|for)\s+(?:us|me)\b/i;
 
+// Does this ask for work, or is it "I need to discuss this" or how things are today?
+export const asksForWork = (read: string) => ASKS_RE.test(read) && !NOT_WORK_RE.test(read) && !firstMatch(BACKGROUND_PATTERNS, read);
+
 // Requests that no item covers, such as "Donation page is a must". Neither the
 // local patterns nor the AI knows every kind of page or feature.
 export function missedRequests(text: string, items: ReviewItem[], clientName?: string | null): string[] {
@@ -153,7 +156,7 @@ export function missedRequests(text: string, items: ReviewItem[], clientName?: s
     const said = speaker ? text.slice(Math.max(start, speaker.start), end).trim() : sentence;
     if (/^\s*A:/.test(said) && SHORT_ANSWER_RE.test(said.replace(/^\s*A:\s*/, ""))) return [];
     const read = hinglish(said);
-    if (!ASKS_RE.test(read) || NOT_WORK_RE.test(read) || firstMatch(BACKGROUND_PATTERNS, read)) return [];
+    if (!asksForWork(read)) return [];
     // A later message or a client reply may have added it by name.
     const has = words(said);
     return named.some((w) => w.every((x) => has.has(x))) ? [] : [said];
