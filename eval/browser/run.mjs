@@ -46,6 +46,8 @@ const shot = async (name, p = page) => {
   await p.waitForTimeout(200);
   await p.screenshot({ path: `${shots}/${name}.png` });
 };
+// Only the first step starts open. A visitor opens the others from the step links.
+const openSteps = (p = page) => p.locator("details.review-step").evaluateAll((all) => all.forEach((d) => { d.open = true; }));
 const button = (name, p = page) => p.getByRole("button", { name, exact: true });
 const ready = (p) => p.waitForFunction(() => Object.keys(document.querySelector("#request") ?? {}).some((k) => k.startsWith("__reactProps")));
 const fresh = async (p = page) => {
@@ -66,6 +68,7 @@ async function locally(text, p = page) {
   await p.locator("#request").fill(text);
   await button("Check locally", p).click();
   await p.locator(".results").waitFor();
+  await openSteps(p);
   return shown(p);
 }
 
@@ -125,7 +128,7 @@ await check("Masking preview hides the whole address and keeps the login", async
 await check("Reload keeps the draft, and Clear removes it for good", async () => {
   const before = await locally(`${N}Blog bhi chahiye.`);
   await page.reload();
-  await page.locator(".results").waitFor();
+  await page.locator(".results").waitFor(); await openSteps(page);
   same(await shown(), before);
   await button("Clear").click();
   await page.reload();
@@ -157,7 +160,7 @@ await check("Quote Check · strict limit, invalid price, client decision and exp
   await page.locator("#request").fill(message);
   await shot("demo-01-request");
   await button("Check locally").click();
-  await page.locator(".results").waitFor();
+  await page.locator(".results").waitFor(); await openSteps(page);
   await shot("demo-02-results");
   const price = page.locator("#quote-price");
   const status = page.locator(".quote-check [role=status]");
@@ -206,7 +209,7 @@ await check("Check with AI · a model that confirms everything is corrected", as
   await fresh();
   await page.locator("#request").fill(text);
   await button("Check with AI").click();
-  await page.locator(".source-live").waitFor();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
   await shot("1-ai-check");
   return same(await shown(), "confirmed website; unclear app; unclear whatsapp button");
 });
@@ -214,7 +217,7 @@ await check("Check with AI · skip nahi keeps the login, skip karo doesn't keep 
   await fresh();
   await page.locator("#request").fill(`${N}Login skip nahi, dark mode skip karo.`);
   await button("Check with AI").click();
-  await page.locator(".source-live").waitFor();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
   await shot("1b-skip-nahi");
   return same(await shown(), "confirmed login; confirmed website; unclear dark mode");
 });
@@ -222,7 +225,7 @@ await check("Check with AI · fix it isn't a requirement", async () => {
   await fresh();
   await page.locator("#request").fill("We had a website built for 80k in 2021. We need a new app. Please fix it.");
   await button("Check with AI").click();
-  await page.locator(".source-live").waitFor();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
   await shot("1c-fix-it");
   return same(await shown(), "confirmed app; unclear fix it; unclear website");
 });
@@ -230,13 +233,13 @@ await check("Check with AI · a refused feature is never confirmed as wanted", a
   await fresh();
   await page.locator("#request").fill(`${N}Login mat skip karo, blog bhi nahi.`);
   await button("Check with AI").click();
-  await page.locator(".source-live").waitFor();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
   const items = await shown();
   if (items.split("; ").includes("confirmed blog") || !items.split("; ").includes("confirmed login")) throw new Error(items);
   await fresh();
   await page.locator("#request").fill(text);
   await button("Check with AI").click();
-  await page.locator(".source-live").waitFor();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
   return items;
 });
 await check("Client approves only the WhatsApp button, and only that is confirmed", async () => {
@@ -259,6 +262,7 @@ await check("Client approves only the WhatsApp button, and only that is confirme
   return same(await shown(), "confirmed website; confirmed whatsapp button; unclear app");
 });
 await check("Download brief", async () => {
+  await openSteps();
   const [file] = await Promise.all([page.waitForEvent("download"), button("Download brief").click()]);
   return same(file.suggestedFilename(), "project-brief.txt");
 });
@@ -397,6 +401,7 @@ await check("Private review · a forwarded link needs the separate code and retu
   await client.close();
   await page.bringToFront();
   await page.reload();
+  await page.locator(".results").waitFor(); await openSteps();
   await page.locator("#reply").fill(reply);
   await button("Add reply and check again").click();
   await page.locator(".receipt-ok").filter({hasText:"separate code"}).waitFor();
@@ -432,7 +437,7 @@ await check("Scope changes · version 1, a later message, and the change order",
   const message = await page.evaluate(() => navigator.clipboard.readText());
   for (const part of ["Change request for version 1", 'ADDED\n1. Features · gallery (you wrote: "Please also add a gallery")', "DROPPED\n3. Features · login"]) if (!message.includes(part)) throw new Error(message);
   await page.reload();
-  await page.locator(".saved-version").waitFor();
+  await page.locator(".saved-version").waitFor(); await openSteps();
   return seen;
 });
 await check("Scope changes · AI that confirms everything still leaves a maybe open", async () => {
@@ -467,7 +472,7 @@ await check("Agreed changes survive refresh, update the share lines and print th
   await button("Client agreed: save version 2").click();
   await page.locator(".saved-version summary").filter({hasText:"Version 2"}).waitFor();
   await page.reload();
-  await page.locator(".saved-version").waitFor();
+  await page.locator(".saved-version").waitFor(); await openSteps();
   const share = await page.locator(".share-link label").allTextContents();
   for (const expected of ["Pages · 7 pages","Features · gallery","Not included · login","To confirm · Features · cart"])
     if (!share.some(s=>s.trim() === expected)) throw Error(share.join(" / "));
@@ -492,7 +497,7 @@ await check("Scope changes · relative total, replay and explicit exception", as
   same(await page.locator(".change-changed li strong").innerText(),"Pages · 5 pages → Pages · 7 pages");
   await button("Client agreed: save version 2").click();
   await page.reload();
-  await page.locator(".saved-version").waitFor();
+  await page.locator(".saved-version").waitFor(); await openSteps();
   // The print sheet also contains the calculation. Assert the visible
   // decision row specifically, and confirm no model request is started.
   const calculation = page.locator("#step-decisions .item-why").filter({hasText:"5 + 2 = 7 pages"});
@@ -610,11 +615,36 @@ await check("Step pills open and reach each step", async () => {
   }
   return names.map((n) => n.replace(/\s+/g, " ")).join(" | ");
 });
+await check("Results open short, with one next action and work in progress left open", async () => {
+  const opened = () => page.locator("details.review-step[open]").evaluateAll((all) => all.map((d) => d.id).join());
+  await fresh();
+  await page.locator("#request").fill(`${N}Contact form. 5 pages. Budget under ₹50k. Maybe a blog.`);
+  await button("Check locally").click();
+  await page.locator(".results").waitFor();
+  same(await opened(), "step-decisions");
+  same(await page.locator("#step-decisions h3").allInnerTexts().then((all) => all.map((t) => t.split(/\s/)[0]).join()), "Unclear,Missing,Confirmed");
+  const row = page.locator(".group-confirmed .item").first();
+  same(await row.locator(".item-why").count(), 0);
+  await row.locator(".item-main").click();
+  same(await row.locator(".item-why").count(), 1);
+  const screens = await page.locator(".results").evaluate((el) => el.getBoundingClientRect().height / innerHeight);
+  await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
+  await shot("17-short-results");
+  await page.locator(".next-action button").click();
+  await page.locator("#step-ask #reply").waitFor();
+  same(await opened(), "step-decisions,step-ask");
+  await page.locator(".step-nav a", { hasText: "Changes" }).click();
+  await button("Save as version 1").click();
+  await page.reload();
+  await page.locator(".saved-version").waitFor();
+  same(await opened(), "step-decisions,step-changes");
+  return `${screens.toFixed(1)} screens`;
+});
 await check("What the checks blocked is shown at the top", async () => {
   await fresh();
   await page.locator("#request").fill(text);
   await button("Check with AI").click();
-  await page.locator(".source-live").waitFor();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
   const line = await page.locator(".blocked-line > strong").innerText();
   await button("Compare with a plain prompt").waitFor();
   await button("See before and after").click();
@@ -628,7 +658,7 @@ await check("The banner never boasts about something the client asked for", asyn
     await fresh();
     await page.locator("#request").fill(words);
     await button("Check with AI").click();
-    await page.locator(".source-live").waitFor();
+    await page.locator(".source-live").waitFor(); await openSteps(page);
     return page.locator(".blocked-line > strong").innerText();
   };
   same(await ask("Bhai ek online store banana hai sarees ke liye, razorpay chahiye"), "Nothing had to be held back");
@@ -653,12 +683,12 @@ await check("A Hindi request keeps the website, gallery, budget and “no login�
   await fresh();
   await page.locator("#request").fill("दुकान के लिए एक वेब साइट चाहिए विद गैलरी, बजट 20,000 रुपए है, लोगिन नहीं चाहिए।");
   await button("Check with AI").click();
-  await page.locator(".source-live").waitFor();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
   const live = same(await shown(), "confirmed 20,000 रुपए; confirmed gallery; confirmed website; confirmed, excluded no login");
   await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
   await shot("15-hindi");
   await button("Check locally").click();
-  await page.locator(".source-local").waitFor();
+  await page.locator(".source-local").waitFor(); await openSteps(page);
   return `${live} / ${await shown()}`;
 });
 await check("Create signed link is visible before a line is ticked", async () => {
@@ -729,13 +759,13 @@ await check("Markdown copy and the print sheet", async () => {
 await check("A reply to an example says it used local rules and offers AI", async () => {
   await fresh();
   await page.locator(".sample").first().click();
-  await page.locator(".results").waitFor();
+  await page.locator(".results").waitFor(); await openSteps(page);
   await page.locator("#reply").fill("Please add a gallery.");
   await button("Add reply and check again").click();
   const note = await page.locator(".recheck p").innerText();
   await shot("13-recheck-notice");
   await button("Recheck with AI").click();
-  await page.locator(".source-live").waitFor();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
   same(await page.locator(".recheck").count(), 0);
   return note;
 });

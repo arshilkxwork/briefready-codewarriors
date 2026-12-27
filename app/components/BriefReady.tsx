@@ -650,6 +650,11 @@ export default function BriefReady() {
 
           {result.requestType === "project" && <>
             <QuoteCheck key={analyzedText} items={result.items} text={analyzedText} missing={result.missingFields.length} proposed={proposed} stale={stale} />
+            {!stale && <p className="next-action">
+              {result.questions.length > 0
+                ? <button type="button" className="btn btn-primary" onClick={() => openStep("step-ask")}>Next: ask the client {result.questions.length} {result.questions.length === 1 ? "question" : "questions"}</button>
+                : <button type="button" className="btn btn-primary" onClick={() => openStep("step-share")}>Next: get the client&apos;s approval</button>}
+            </p>}
             <BlockedBanner key={analyzedText + clientName + origin.kind} result={result} text={analyzedText} live={origin.kind === "live" && !stale} onShow={() => openStep("step-checks")} />
             <StepNav steps={[
               { id: "step-decisions", label: "Decisions", count: unclear },
@@ -698,7 +703,7 @@ export default function BriefReady() {
             </aside>
 
             <div className="work-pane">
-              <ReviewStep id="step-decisions" title="1 · Review decisions">
+              <ReviewStep id="step-decisions" title="1 · Review decisions" startOpen>
                 <ReviewList
                   items={result.items}
                   playback={playback && !stale && analyzedText.includes(playback.transcript) ? playback : null}
@@ -719,7 +724,7 @@ export default function BriefReady() {
               </details>
               {result.requestType === "project" ? (
                 <>
-                  <ReviewStep id="step-edit" title="2 · Edit the brief">
+                  <ReviewStep id="step-edit" title="2 · Edit the brief" startOpen={proposed > 0}>
                     <p className="group-note">
                       Filled from Confirmed items only. Everything else reads “{TBC}”. Your changes are marked and
                       copied as Proposed, never as the client&apos;s words.
@@ -793,7 +798,7 @@ export default function BriefReady() {
                     <p className="group-note">Export PDF opens your print window. Choose “Save as PDF” there.</p>
                   </ReviewStep>
 
-                  <ReviewStep id="step-changes" title="5 · Track scope changes">
+                  <ReviewStep id="step-changes" title="5 · Track scope changes" startOpen={!!baseline || !!followUp.message}>
                     <ScopeChanges items={result.items} proposed={proposed} baseline={baseline} onBaseline={saveScope} followUp={followUp} onFollowUp={setFollowUp} />
                   </ReviewStep>
                   </>)}

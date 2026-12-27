@@ -1126,6 +1126,8 @@ a.btn {
 .blocked .group-note { color: inherit; }
 .blocked .pair section { background: var(--paper); color: var(--ink); }
 
+.next-action { margin: 0 0 1rem; }
+
 .step-nav { position: sticky; top: 0; z-index: 5; background: var(--ground); padding: 8px 0; margin-bottom: 10px; }
 .step-nav ul { list-style: none; display: flex; gap: 8px; margin: 0; padding: 2px; overflow-x: auto; }
 .step-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border: 1px solid var(--ink); border-radius: 20px; background: var(--paper); font-weight: 700; text-decoration: none; white-space: nowrap; }
