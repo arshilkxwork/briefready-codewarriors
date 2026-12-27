@@ -1,12 +1,10 @@
 "use client";
-import { useState } from "react";
 import type { ReviewItem } from "@/lib/contracts";
 import { budgetLimit, comparePrice, quoteVerdict, statedBudget } from "@/lib/quote";
 import { costlyTerms } from "@/lib/costly";
 import { formatValue } from "@/lib/templates";
 
-export default function QuoteCheck({ items, text, missing, proposed, stale }: { items: ReviewItem[]; text: string; missing: number; proposed: number; stale: boolean }) {
-  const [price, setPrice] = useState("");
+export default function QuoteCheck({ items, text, missing, proposed, stale, price, onPrice }: { items: ReviewItem[]; text: string; missing: number; proposed: number; stale: boolean; price: string; onPrice: (price: string) => void }) {
   const firm = budgetLimit(items);
   const limit = firm ?? statedBudget(items);
   const budget = items.find(i => i.field === "budget");
@@ -24,8 +22,8 @@ export default function QuoteCheck({ items, text, missing, proposed, stale }: { 
       <label htmlFor="quote-price">Your price{limit.tax && ` before ${limit.tax}`} · Client {firm ? "limit" : "budget"} {formatValue(budget)}</label>
       <div className="row-actions">
         <input id="quote-price" inputMode="decimal" autoComplete="off" value={price} maxLength={30}
-          placeholder="Your price" onChange={e => setPrice(e.target.value)} />
-        <button type="button" className="btn btn-secondary" onClick={()=>setPrice(String(limit.cents/100))}>Try {firm && "exactly "}{limit.currency}{(limit.cents/100).toLocaleString("en-IN")}</button>
+          placeholder="Your price" onChange={e => onPrice(e.target.value)} />
+        <button type="button" className="btn btn-secondary" onClick={()=>onPrice(String(limit.cents/100))}>Try {firm && "exactly "}{limit.currency}{(limit.cents/100).toLocaleString("en-IN")}</button>
       </div>
       <p role="status">{price.trim() ? comparePrice(limit, price) : "Use the same currency as the original request."}</p>
     </>}

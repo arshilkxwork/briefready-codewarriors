@@ -64,6 +64,8 @@ const STEPS = [
 ];
 
 const STORE_KEY = "briefready:v2";
+// A request that hasn't been checked yet, so there is no draft to keep it in.
+const TYPED_KEY = "briefready:typed";
 const FIRST_SAMPLES = 4;
 
 function waitText(seconds: number): string {
@@ -96,6 +98,7 @@ export default function BriefReady() {
   const [generatedBrief, setGeneratedBrief] = useState<EditableBrief>([]);
   const [checklist, setChecklist] = useState<EditableChecklist>([]);
   const [reply, setReply] = useState("");
+  const [price, setPrice] = useState("");
   const [sentQuestions, setSentQuestions] = useState<Question[]>([]);
   const [showMasked, setShowMasked] = useState(false);
   const [followUp, setFollowUp] = useState<FollowUp>({message:""});
@@ -159,9 +162,11 @@ export default function BriefReady() {
     restored.current = true;
     try {
       const raw = sessionStorage.getItem(STORE_KEY);
-      if (!raw) return;
-      const s = StoredDraft.parse(JSON.parse(raw));
+      // Read now: the save below runs before an updater might, and clears it.
+      const typed = sessionStorage.getItem(TYPED_KEY) ?? "";
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from sessionStorage
+      if (!raw) return setText((now) => now || typed);
+      const s = StoredDraft.parse(JSON.parse(raw));
       setText(s.text);
       setClientChoice(s.clientName);
       setAnalyzedText(s.analyzedText);
@@ -172,6 +177,8 @@ export default function BriefReady() {
       setChecklist(s.checklist);
       setBaseline(s.baseline ?? null);
       setFollowUp(s.followUp ?? {message:""});
+      setReply(s.reply ?? "");
+      setPrice(s.price ?? "");
       setPhase("done");
       try {
         const link = JSON.parse(sessionStorage.getItem("briefready:issued") ?? "null");
@@ -184,13 +191,22 @@ export default function BriefReady() {
 
   useEffect(() => {
     if (phase !== "done" || !result || !origin) return;
-    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp };
+    const s: Stored = { text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price };
     try {
       sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
     } catch {
       // storage full or disabled: edits still live in memory
     }
-  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp]);
+  }, [phase, text, analyzedText, clientName, result, origin, brief, generatedBrief, checklist, baseline, followUp, reply, price]);
+
+  useEffect(() => {
+    try {
+      if (text && !result) sessionStorage.setItem(TYPED_KEY, text);
+      else sessionStorage.removeItem(TYPED_KEY);
+    } catch {
+      // storage full or disabled: the text is still in the box
+    }
+  }, [text, result]);
 
   useEffect(() => {
     if (phase !== "loading") return;
@@ -216,10 +232,11 @@ export default function BriefReady() {
       ];
     }
     draft.current++;
-    // A saved version belongs to one project. Only a new project clears it.
+    // A saved version and a price belong to one project. Only a new project clears them.
     if ((!keepEdits && !sameRequest(analyzedText, src)) || (result && result.thread.clientName !== res.thread.clientName)) {
       setBaseline(null);
       setFollowUp({message:""});
+      setPrice("");
     }
     if (!keepEdits) setReceipt(null);
     if (src !== analyzedText) forgetIssue();
@@ -563,6 +580,7 @@ export default function BriefReady() {
                   clearAudio();
                   setText("");
                   setReply("");
+                  setPrice("");
                   setAnalyzedText("");
                   setClientChoice(null);
                   setBrief([]);
@@ -684,7 +702,7 @@ export default function BriefReady() {
           {receipt?.kind === "valid" && receiptResult}
 
           {result.requestType === "project" && <>
-            <QuoteCheck key={analyzedText} items={result.items} text={analyzedText} missing={result.missingFields.length} proposed={proposed} stale={stale} />
+            <QuoteCheck price={price} onPrice={setPrice} items={result.items} text={analyzedText} missing={result.missingFields.length} proposed={proposed} stale={stale} />
             {!stale && <p className="next-action">
               {result.questions.length > 0
                 ? <button type="button" className="btn btn-primary" onClick={() => openStep("step-ask")}>Next: ask the client {result.questions.length} {result.questions.length === 1 ? "question" : "questions"}</button>

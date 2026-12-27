@@ -18,6 +18,21 @@ function split(line: string) {
 }
 const UNCHECKED: Seal[] = ["offline", "not_configured", "rate_limited"];
 
+// Unsent answers stay in this tab, so a refresh doesn't lose them. They belong to one link.
+type Kept = { answers: Record<number,string>; note: string; receipt: Receipt | null };
+const keptKey = (opened: Opened) => "briefready:answers:" + (opened.signed?.id ?? JSON.stringify(opened.lines));
+function readKept(opened: Opened): Kept {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(keptKey(opened)) ?? "null");
+    if (kept) return {
+      answers: Object.fromEntries(Object.entries(kept.answers).filter(([i,a]) => opened.lines[Number(i)] && CHOICES.some(c => c === a))) as Kept["answers"],
+      note: typeof kept.note === "string" ? kept.note : "",
+      receipt: typeof kept.receipt?.sig === "string" && Number.isSafeInteger(kept.receipt.at) ? kept.receipt : null,
+    };
+  } catch { /* Nothing usable was kept. */ }
+  return { answers: {}, note: "", receipt: null };
+}
+
 export default function ClientPage() {
   const [locked,setLocked] = useState("");
   const [code,setCode] = useState("");
@@ -29,22 +44,33 @@ export default function ClientPage() {
   const [busy,setBusy] = useState(false);
   const [problem,setProblem] = useState("");
   const [attempt,setAttempt] = useState(0);
+  function open(next: Opened) {
+    const kept = readKept(next);
+    setOpened(next);
+    setSeal(next.signed ? "checking" : "unsigned");
+    setAnswers(kept.answers);
+    setNote(kept.note);
+    setReceipt(kept.receipt);
+    setProblem("");
+  }
   useEffect(() => {
     function read() {
       setLocked(window.location.hash.startsWith("#private=") ? window.location.hash : "");
       setCode("");
       const signed = readSigned(window.location.hash);
-      setOpened({ signed, lines: signed ? signed.lines : readReview(window.location.hash) });
-      setSeal(signed ? "checking" : "unsigned");
-      setAnswers({});
-      setNote("");
-      setReceipt(null);
-      setProblem("");
+      open({ signed, lines: signed ? signed.lines : readReview(window.location.hash) });
     }
     read();
     window.addEventListener("hashchange",read);
     return () => window.removeEventListener("hashchange",read);
   },[]);
+  useEffect(() => {
+    if (!opened) return;
+    try {
+      if (note || Object.keys(answers).length) sessionStorage.setItem(keptKey(opened), JSON.stringify({ answers, note, receipt }));
+      else sessionStorage.removeItem(keptKey(opened));
+    } catch { /* Storage is full or off: the answers are still on the page. */ }
+  },[opened, answers, note, receipt]);
   const signed = opened?.signed ?? null;
   useEffect(() => {
     if (!signed) return;
@@ -60,10 +86,8 @@ export default function ClientPage() {
     setBusy(false);
     if (window.location.hash !== locked) return;
     if (!review) return setProblem("Check your code and link with the sender. Nothing was opened.");
-    setProblem("");
     setCode("");
-    setSeal("checking");
-    setOpened({signed:review, lines:review.lines});
+    open({signed:review, lines:review.lines});
     setLocked("");
   }
   if (locked) return <main className="page shared-review">
