@@ -110,6 +110,86 @@ describe("when a Groq model is full", () => {
   });
 });
 
+describe("when the main Groq model stalls", () => {
+  const MAIN = "openai/gpt-oss-20b", BACKUP = "openai/gpt-oss-120b";
+  const good = () => completion(JSON.stringify(proposal));
+  // Only the listed models hang; the rest answer from the queue.
+  function stall(hanging: string[], ...responses: Response[]) {
+    vi.useFakeTimers();
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const c = new AbortController();
+      setTimeout(() => c.abort(new DOMException("late", "TimeoutError")), ms);
+      return c.signal;
+    });
+    const request = setup();
+    request.mockImplementation((_url: string, o: RequestInit) => hanging.includes(JSON.parse(o.body as string).model)
+      ? new Promise((_, reject) => o.signal!.addEventListener("abort", () => reject(o.signal!.reason)))
+      : Promise.resolve(responses.shift()));
+    return request;
+  }
+  const models = (request: ReturnType<typeof setup>) => request.mock.calls.map(([, o]) => JSON.parse(o.body).model);
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("asks the backup after 8 seconds, with the same masked text", async () => {
+    const request = stall([MAIN], good());
+    const pending = callModel("Need a website for [PERSON_1]");
+    await vi.advanceTimersByTimeAsync(7_900);
+    expect(models(request)).toEqual([MAIN]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect((await pending).ok).toBe(true);
+    expect(models(request)).toEqual([MAIN, BACKUP]);
+    expect(request.mock.calls[1][1].body).toContain("[PERSON_1]");
+  });
+  it("reports a timeout once the backup has had 20 seconds", async () => {
+    const request = stall([MAIN, BACKUP]);
+    let done = false;
+    const pending = callModel("website").finally(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(27_900);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await pending).toMatchObject({ ok: false, code: "timeout" });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+  it("gives the only model its full 20 seconds", async () => {
+    for (const opts of [{ mode: "baseline" as const }, { model: MAIN }]) {
+      const request = stall([MAIN]);
+      let done = false;
+      const pending = callModel("website", opts).finally(() => { done = true; });
+      await vi.advanceTimersByTimeAsync(19_900);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await pending).toMatchObject({ ok: false, code: "timeout" });
+      expect(models(request)).toEqual([MAIN]);
+      vi.restoreAllMocks();
+    }
+  });
+  it("waits for a full backup when it frees up soon", async () => {
+    const request = stall([MAIN], new Response("PRIVATE TEXT", { status: 429, headers: { "retry-after": "2" } }), good());
+    const pending = callModel("website");
+    await vi.advanceTimersByTimeAsync(10_100);
+    expect((await pending).ok).toBe(true);
+    expect(models(request)).toEqual([MAIN, BACKUP, BACKUP]);
+  });
+  it("still reports the stall when the backup isn't available on the account", async () => {
+    for (const status of [403, 404, 500]) {
+      stall([MAIN], new Response("PRIVATE TEXT", { status }));
+      const pending = callModel("website");
+      await vi.advanceTimersByTimeAsync(8_100);
+      expect(await pending).toMatchObject({ ok: false, code: "timeout" });
+      vi.restoreAllMocks();
+    }
+  });
+  it("doesn't pass a request the backup declined to another provider", async () => {
+    const request = stall([MAIN], Response.json({ choices: [{ finish_reason: "content_filter" }] }), good());
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "a".repeat(32));
+    vi.stubEnv("CLOUDFLARE_AI_TOKEN", "cf-test");
+    const pending = callModel("website");
+    await vi.advanceTimersByTimeAsync(8_100);
+    expect(await pending).toMatchObject({ ok: false, code: "provider_error" });
+    expect(models(request)).toEqual([MAIN, BACKUP]);
+  });
+});
+
 describe("optional Cloudflare fallback", () => {
   const account = "a".repeat(32);
   function configured(...responses: Response[]) {
