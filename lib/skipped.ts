@@ -1,18 +1,20 @@
 // The model sometimes leaves out an opinion ("My trainer thinks we need an app")
 // or a "maybe", or lists the login from "swap the login for Google sign-in" without
 // the sign-in. The local patterns look for those and add them back. An added item
-// is always Unclear, and the model's own items are never changed.
+// is always Unclear, even a plain request such as "Hindi and English both", and the model's own items are never changed.
 
 import { normalizeValue, replacementIn } from "./checker";
 import type { AnalyzeResponse, ReviewItem } from "./contracts";
 import { localProposals } from "./local";
 import { missingFields } from "./missing";
+import { LANGUAGES, PAGE_PER_ITEM } from "./named";
 import { buildAnalysis, type Prepared } from "./pipeline";
 import { swapsIn } from "./swaps";
 import { buildQuestions } from "./templates";
 
 export const SKIPPED_RULE = "model-skipped";
 
+const EASY_TO_MISS_RE = new RegExp(`^(?:${LANGUAGES}|${PAGE_PER_ITEM})$`, "i");
 const SCOPE = ["deliverable", "feature"];
 
 function sameThing(a: ReviewItem, b: ReviewItem): boolean {
@@ -35,7 +37,8 @@ export function addSkipped(prep: Prepared, analysis: AnalyzeResponse): AnalyzeRe
       reason: `Unclear: named as the replacement in “${s.text}”; the AI left this out, so our rules added it` }];
   });
   const added = local
-    .filter((i) => i.status === "Unclear" && ["attributed", "tentative"].includes(i.qualifier) && !i.rulesApplied.includes("background"))
+    .filter((i) => (i.status === "Unclear" && ["attributed", "tentative"].includes(i.qualifier) && !i.rulesApplied.includes("background"))
+      || (i.status === "Confirmed" && i.polarity === "include" && i.speaker === "client" && EASY_TO_MISS_RE.test(i.value)))
     // "Ho jaye to accha hai" is politeness, not a look-and-feel request.
     .filter((i) => i.field !== "style")
     .filter((i) => !spans.some((s) => s.sourceStart < i.sourceEnd && s.sourceEnd > i.sourceStart))
@@ -44,8 +47,9 @@ export function addSkipped(prep: Prepared, analysis: AnalyzeResponse): AnalyzeRe
     .map((i): ReviewItem => ({
       ...i,
       id: `skipped-${i.id}`,
+      status: "Unclear",
       proposedStatus: "Unclear",
-      reason: `${i.reason}; the AI left this out, so our rules added it`,
+      reason: `${i.reason.replace(/^Confirmed\b/, "Unclear")}; the AI left this out, so our rules added it`,
       rulesApplied: [...i.rulesApplied, SKIPPED_RULE],
     }))
     .filter((i) => !replacements.some((r) => r.id === i.id))

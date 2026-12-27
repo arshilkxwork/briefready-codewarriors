@@ -1,15 +1,16 @@
 "use client";
 import type { ReviewItem } from "@/lib/contracts";
 import { budgetLimit, comparePrice, quoteVerdict, statedBudget } from "@/lib/quote";
-import { costlyTerms } from "@/lib/costly";
+import { costlyTerms, paymentTerms } from "@/lib/costly";
 import { formatValue } from "@/lib/templates";
 
-export default function QuoteCheck({ items, text, missing, proposed, stale, price, onPrice }: { items: ReviewItem[]; text: string; missing: number; proposed: number; stale: boolean; price: string; onPrice: (price: string) => void }) {
+export default function QuoteCheck({ items, text, clientName, missing, proposed, stale, price, onPrice }: { items: ReviewItem[]; text: string; clientName?: string | null; missing: number; proposed: number; stale: boolean; price: string; onPrice: (price: string) => void }) {
   const firm = budgetLimit(items);
   const limit = firm ?? statedBudget(items);
   const budget = items.find(i => i.field === "budget");
   const open = items.find(i => i.status === "Unclear" && (i.field === "feature" || i.field === "deliverable") && !i.rulesApplied.includes("background"));
   const costly = costlyTerms(text);
+  const terms = paymentTerms(text, clientName);
   const verdict = quoteVerdict({ limit, limitText: budget ? formatValue(budget) : "", price, proposed, missing, stale,
     unclear: items.filter(i => i.status === "Unclear").length,
     openEnded: costly.filter(c => c.kind === "open-ended").map(c => c.quote) });
@@ -31,6 +32,7 @@ export default function QuoteCheck({ items, text, missing, proposed, stale, pric
       <p><strong>Can cost more than the price shows</strong></p>
       <ul>{costly.map(c => <li key={c.quote}>“{c.quote}” · {c.advice}</li>)}</ul>
     </div>}
+    {terms.length > 0 && <p><strong>How the client wants to pay</strong> · {terms.map(t => `“${t}”`).join(", ")}. The brief doesn’t include this, so agree it with your price.</p>}
     {open && <p><strong>Before you quote</strong> · Including “{open.value}” now could commit you to unapproved work. Ask first.</p>}
   </section>;
 }

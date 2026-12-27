@@ -7,6 +7,7 @@ import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speak
 import { firmAfter, limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit, withoutCoin } from "./precision";
 import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./aside";
 import { isServiceTerm, mislabelledService } from "./costly";
+import { countsPerItem } from "./named";
 import { listRuling } from "./lists";
 import { ownAdvice, pastProject, revisedLater } from "./past";
 import { clientWording } from "./sameWords";
@@ -576,6 +577,8 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     const otherUnit = p.field === "pages"
       ? /\d\s+((?:products?|items?|images?|photos?|pictures?|users?|people|members?|days?|weeks?|months?|posts?|videos?|copies|orders?)\b)/i.exec(quote + clause.post) : null;
     if (otherUnit && !/\bpages?\b/i.test(quote)) lower("other-unit", `it counts ${otherUnit[1].toLowerCase()}, not pages`);
+
+    if (p.field === "pages" && countsPerItem(quote)) lower("other-unit", "it asks for a page for each one, not a total");
 
     // "2000 each" is a rate, not the budget.
     const afterAmount = quote.replace(/^.*\d[\d,.]*\s*(?:k|thousand|haz+a+r|lakh|lac|l|cr|crore)?\b/i, "") + clause.post;
