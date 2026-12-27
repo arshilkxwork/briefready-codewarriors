@@ -1,6 +1,7 @@
 // Words that can cost more than the price shows. The client did ask for these, so
 // their status doesn't change. The freelancer sees a warning before quoting.
 import { hinglish } from "./hindi";
+import { parseThread } from "./threads";
 import { BACKGROUND_PATTERNS, OTHER_PRICE_PATTERNS, firstMatch } from "./triggers";
 
 export type CostlyTerm = { quote: string; kind: "open-ended" | "extra-cost"; advice: string };
@@ -55,4 +56,16 @@ export function mislabelledService(field: string, value: string, quote: string, 
   if (field !== "definitionOfDone" || FINISH_RE.test(quote)) return false;
   const at = text.indexOf(quote);
   return at < 0 || !FINISH_RE.test(text.slice(0, at).split(/[.!?;,\n]/).pop() + quote + text.slice(at + quote.length).split(/[.!?;,\n]/)[0]);
+}
+
+const PART = String.raw`(?:half|full|quarter|aadha|pura|\d+\s*%)`;
+const PAID_RE = new RegExp(String.raw`\b(?:${PART}\s+(?:(?:of\s+)?(?:the\s+)?(?:payment|amount|money|paisa|paise)\s+)?(?:(?:is|in|as)\s+)?(?:up\s?front|advance|now|pehle)|(?:rest|balance|remaining|baaki|(?:the\s+)?other\s+half|half)\s+(?:(?:amount|payment)\s+)?(?:(?:on|after|upon|at)\s+(?:delivery|completion|launch|approval|handover)|later|baad\s+(?:mein|me))|(?:pay|payment)\s+(?:\w+\s+){0,3}(?:up\s?front|in\s+advance|after\s+(?:delivery|completion|launch|approval|handover)|in\s+(?:\d+|two|three)\s+(?:parts|instal?lments))|no\s+advance(?:\s+payment)?(?=\s*$))\b`, "i");
+const NOT_TO_YOU_RE = /\b(?:customers?|users?|guests?|patients?|students?|buyers?|members?|visitors?|bookings?|orders?|options?|features?|last|previous|old|earlier)\b/i;
+// "I'll pay 8k, half upfront." The brief has no line for this, so it goes beside the price.
+export function paymentTerms(text: string, clientName?: string | null): string[] {
+  const thread = parseThread(text);
+  const said = thread.isThread ? thread.messages.filter((m) => !clientName || m.name === clientName).map((m) => m.text) : [text];
+  const found = said.flatMap((part) => part.split(/[.!?;\n]/)).filter((s) => !/^\s*Q:/.test(s) && !NOT_TO_YOU_RE.test(s))
+    .flatMap((s) => s.split(",")).map((s) => s.replace(/\s+/g, " ").trim()).filter((s) => PAID_RE.test(s));
+  return [...new Set(found)];
 }

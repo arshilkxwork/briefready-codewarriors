@@ -30,6 +30,7 @@ For each item return:
 
 Be complete. Before answering, check that you listed:
 - every vague or look-and-feel word as its own item: "modern", "simple", "clean", "professional" → field style; "quickly", "asap", "soon", "jaldi", "urgent" → field deadline. Quote just that word.
+- languages ("Hindi and English both") and pages asked for by what they cover ("a page for each of our 4 doctors") → field feature. These are plain requests: Confirmed, unless the client is unsure. The 4 is not a page count.
 - every thing being built, every feature, every page count, every platform, and every exclusion.
 - everything that is only tentative, doubted ("not sure about that"), asked about, or suggested by someone else ("my cousin suggested online ordering"). These are the most important items to list: propose them as Unclear, never leave them out.
 - for contentOwner, a value that says who provides what, e.g. "client provides the logo".

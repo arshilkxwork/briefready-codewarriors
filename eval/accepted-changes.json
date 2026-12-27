@@ -58,5 +58,29 @@
       "Confirmed | feature | login | include | none"
     ],
     "reason": "\"By March\" is a due date that local checks used to miss."
+  },
+  {
+    "text": "Need a website. I had asked for a blog. Make it bilingual.",
+    "now": [
+      "Confirmed | deliverable | website | include | none",
+      "Confirmed | feature | blog | include | none",
+      "Confirmed | feature | bilingual | include | none"
+    ],
+    "reason": "“Make it bilingual” is a direct request that the local patterns used to miss."
+  },
+  {
+    "text": "Need a website. Make it bilingual.",
+    "now": [
+      "Confirmed | deliverable | website | include | none",
+      "Confirmed | feature | bilingual | include | none"
+    ],
+    "reason": "“Make it bilingual” is a direct request that the local patterns used to miss."
+  },
+  {
+    "text": "Make it bilingual",
+    "now": [
+      "Confirmed | feature | bilingual | include | none"
+    ],
+    "reason": "“Make it bilingual” is a direct request that the local patterns used to miss."
   }
 ]
