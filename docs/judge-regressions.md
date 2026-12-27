@@ -16,7 +16,7 @@ Base: `689d4da` (merged PR #71). This review branch finishes existing functional
 | Restaurant reservation, today's specials, screen reader, wheelchair accessibility | Extract feature wording; no deadline from the possessive “today's”. |
 | Browsing websites without requesting work | No clear project. |
 | “Keep everything except guest checkout” | Drop the saved checkout; preserve unrelated decisions. |
-| “We want 2 more pages” | Add two to an exact saved count; ambiguous, repeated or unsupported relative requests stay open. |
+| “We want 2 more pages” | Add two to an exact saved count; ambiguous, repeated or unsupported relative requests stay open. Accepted totals show the arithmetic and the replaced source count; rechecking unchanged text preserves the agreed snapshot. |
 | “Deadline moved back by two weeks” | Ask for the new calendar date, rather than invent it. |
 | Voice transcript correction | Copy a text-only review request; edit corrected wording before inserting it. No automatic sharing. |
 
@@ -24,7 +24,7 @@ Base: `689d4da` (merged PR #71). This review branch finishes existing functional
 
 ```text
  Test Files  55 passed (55)
-      Tests  2173 passed (2173)
+      Tests  2174 passed (2174)
 1867 messages compared, 8 changed, 0 unsafe
 ```
 
@@ -71,7 +71,9 @@ PASS  call from another site: HTTP 403
 all passed
 ```
 
-Browser CI uses Chrome with simulated AI and speech; the new browser assertions cover missing scope, mismatched currencies, the exact strict boundary with a fully specified brief, relative changes, refresh, replay, and copying a transcript for correction. Check [the PR and its CI](https://github.com/arshilkxwork/briefready-codewarriors/pulls) before merging. The previous [green CI run on PR #71](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52080567445) is historical.
+The [green Chrome and merge-safety CI run on fb50957](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52084453686) passed 87 browser and 12 HTTP checks (99 total). Browser CI uses simulated AI and speech; the new browser assertions cover missing scope, mismatched currencies, the exact strict boundary with a fully specified brief, relative changes, refresh, replay, and copying a transcript for correction. The follow-up commit adds the unchanged-recheck guard and tests. Check [PR #72 and its latest CI](https://github.com/arshilkxwork/briefready-codewarriors/pull/72) before merging. [Exact browser output from the first green review-branch run](evidence/round3-judge-ci.txt). The previous [green CI run on PR #71](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52080567445) is historical.
+
+[Complete quote at ₹49,999](evidence/round3-quote-complete.png) · [Exact boundary rejected with missing details](evidence/round3-quote-blocked.png) (browser captures at fb50957; not live AI).
 
 ## Limits still open
 

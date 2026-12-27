@@ -4,6 +4,8 @@ import { budgetLimit, checkPrice, quoteVerdict, amount } from "../lib/quote";
 import { buildAnalysis, prepare } from "../lib/pipeline";
 import type { Proposal } from "../lib/schema";
 import { compareScope, laterMessage, nextVersion, saveVersion } from "../lib/changes";
+import { versionDraft } from "../lib/versionDraft";
+import { scopeCoverage } from "../lib/coverage";
 
 const fixture = (field: Proposal["field"], value: string, quote = value, polarity: Proposal["polarity"] = "include", proposedStatus: Proposal["proposedStatus"] = "Confirmed"): Proposal => ({
   field, value, quote, polarity, proposedStatus, qualifier:"none", supersedes:[], note:"",
@@ -124,6 +126,19 @@ describe("saved scope safety",()=>{
     }
     const ranged=saveVersion(localAnalysis("Need a website. At least 5 pages.").items)!;
     expect(diff("We want 2 more pages.",ranged).open[0].item.field).toBe("pages");
+  });
+  it("explains an agreed derived total, links the replaced count and accounts for the exact delta",()=>{
+    const text="Need a website. 5 pages.";
+    const original=localAnalysis(text);
+    const b=saveVersion(original.items)!;
+    const message="We want 2 more pages.";
+    const v2=nextVersion(b,diff(message,b));
+    const d=versionDraft(v2,original,text,message);
+    const page=d.result.items.find(i=>i.field==="pages")!;
+    expect(page.reason).toContain("5 + 2 = 7 pages");
+    expect(page.history).toContainEqual(expect.objectContaining({quote:"5 pages",reason:"superseded"}));
+    expect(d.text.slice(page.sourceStart,page.sourceEnd)).toBe(message);
+    expect(scopeCoverage(d.text,d.result.items).gaps).toHaveLength(0);
   });
   it("does not pretend relative date changes are a new calendar date",()=>{
     const d=diff("Actually the deadline moved back by two weeks.");

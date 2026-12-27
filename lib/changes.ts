@@ -60,16 +60,21 @@ const LIMITS = ["below", "at_most", "above", "at_least", "approximate"];
 const exact = (i: ScopeItem) => key(i) + (LIMITS.includes(i.qualifier) ? i.qualifier : "");
 const comparable = (a: Field, b: Field) => a === b || (THINGS.includes(a) && THINGS.includes(b));
 
+// The same bounded parser also explains the derived total after acceptance.
+export function relativePageDelta(message: string): number | null {
+  const m = /^(?:(?:please|we want|we need|i want|i need)\s+)?(?:(\d{1,3})\s+(more|extra|additional|fewer|less)\s+pages?|(?:add|increase by|reduce by|remove)\s+(\d{1,3})\s+pages?)\s*[.!]?$/i.exec(message.trim());
+  return m ? Number(m[1] ?? m[3]) * (/fewer|less|reduce by|remove/i.test(message) ? -1 : 1) : null;
+}
+
 export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: string, start: number): ScopeDiff {
   const diff: ScopeDiff = { added: [], changed: [], dropped: [], open: [], same: [] };
   const settled = new Set<ScopeItem>();
   const add = (list: { item: ScopeItem }[], item: ScopeItem) => list.some((x) => key(x.item) === key(item) && comparable(x.item.field, item.field));
 
   const message = text.slice(start).trim();
-  const relative = /^(?:(?:please|we want|we need|i want|i need)\s+)?(?:(\d{1,3})\s+(more|extra|additional|fewer|less)\s+pages?|(?:add|increase by|reduce by|remove)\s+(\d{1,3})\s+pages?)\s*[.!]?$/i.exec(message);
-  if (relative) {
+  const delta = relativePageDelta(message);
+  if (delta !== null) {
     const before = baseline.items.filter(i => i.field === "pages" && i.polarity === "include");
-    const delta = Number(relative[1] ?? relative[3]) * (/fewer|less|reduce by|remove/i.test(message) ? -1 : 1);
     const base = before[0];
     const total = base && /^\d+$/.test(base.value) ? Number(base.value) + delta : 0;
     const exactBase = before.length === 1 && base.qualifier === "none" && !baseline.open.some(i => i.field === "pages");

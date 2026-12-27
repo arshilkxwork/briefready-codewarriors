@@ -1,4 +1,4 @@
-import type { Baseline } from "./changes";
+import { relativePageDelta, type Baseline } from "./changes";
 import type { AnalyzeResponse, ReviewItem, Status } from "./contracts";
 import { missingFields } from "./missing";
 import { prepare } from "./pipeline";
@@ -18,10 +18,20 @@ export function versionDraft(next: Baseline, previous: AnalyzeResponse, original
     // An earlier source might have been edited out. Never point at unrelated text.
     const quote = start < 0 ? "" : scope.quote;
     const sourceStart = Math.max(0, start);
+    const oldPages = previous.items.filter(i=>i.field==="pages" && i.status==="Confirmed" && i.polarity==="include");
+    const old = oldPages[0];
+    const delta = relativePageDelta(message);
+    const derived = scope.field==="pages" && status==="Confirmed" && scope.polarity==="include" && oldPages.length===1
+      && old.qualifier==="none" && /^\d+$/.test(old.value) && delta!==null && delta!==0
+      && Number(old.value)+delta===Number(scope.value) && quote===message.trim()
+      && original.slice(old.sourceStart,old.sourceEnd)===old.quote;
+    const math = derived ? `${old.value} ${delta! < 0 ? "−" : "+"} ${Math.abs(delta!)} = ${scope.value} pages. ` : "";
     return {
       ...scope, id: `v${next.version}-${index}`, status, proposedStatus: status,
-      speaker: "client", history: [], rulesApplied: [], quote, sourceStart, sourceEnd: sourceStart + quote.length,
-      reason: status === "Confirmed" ? `Saved as agreed in version ${next.version}.` : "Still open after the change request.",
+      speaker: "client",
+      history: derived ? [...old.history, {value:old.value,quote:old.quote,sourceStart:old.sourceStart,sourceEnd:old.sourceEnd,reason:"superseded"}] : [],
+      rulesApplied: derived ? ["relative-page-total"] : [], quote, sourceStart, sourceEnd: sourceStart + quote.length,
+      reason: status === "Confirmed" ? `${math}Saved as agreed in version ${next.version}.` : "Still open after the change request.",
     };
   });
   const missing = missingFields(items, "project");

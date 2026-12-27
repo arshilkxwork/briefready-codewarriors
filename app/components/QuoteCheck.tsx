@@ -14,6 +14,7 @@ export default function QuoteCheck({ items, missing, proposed, stale }: { items:
   return <section className={`step quote-check verdict-${verdict.level}`} aria-label="Before quoting">
     <h2>Safe to quote?</h2>
     <p className="verdict" aria-live="polite"><strong>{verdict.word}</strong> <span>{verdict.detail}</span></p>
+    {verdict.word === "Safe" && <p className="group-note">Safe for the captured scope only. Review the original for missed requirements before quoting.</p>}
     {missing > 0 && limit && <p className="verdict-missing">{missing} {missing === 1 ? "detail is" : "details are"} still missing from the message.</p>}
     {limit && budget && <>
       <label htmlFor="quote-price">Your price · Client limit {formatValue(budget)}</label>

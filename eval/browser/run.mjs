@@ -493,6 +493,11 @@ await check("Scope changes · relative total, replay and explicit exception", as
   await button("Client agreed: save version 2").click();
   await page.reload();
   await page.locator(".saved-version").waitFor();
+  await page.getByText(/5 \+ 2 = 7 pages/).waitFor();
+  await button("Check locally").click();
+  await page.getByText(/5 \+ 2 = 7 pages/).waitFor();
+  await button("Check with AI").click();
+  await page.getByText(/5 \+ 2 = 7 pages/).waitFor();
   await page.locator("#later").fill("We want 2 more pages.");
   await button("Find changes locally").click();
   await page.getByText(/This relative message already set/).waitFor();
@@ -662,6 +667,7 @@ await check("Quote verdict · missing details prevent a Safe verdict", async () 
   await page.locator("#quote-price").fill("49999");
   const incomplete = (await page.locator(".verdict").innerText()).replace(/\s+/g," ");
   if (!incomplete.startsWith("Ask first") || !incomplete.includes("missing")) throw Error(incomplete);
+  await shot("quote-ask-missing");
   await page.locator("#quote-price").fill("50000");
   same((await page.locator(".verdict").innerText()).replace(/\s+/g," "), "Blocked ₹50,000 breaks the client’s limit (under ₹50k)");
   await shot("quote-missing");

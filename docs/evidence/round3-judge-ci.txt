@@ -1,0 +1,22 @@
+GitHub Actions: https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52084453686/job/161048578598
+Commit: fb50957 | Chrome with stand-in models | 27 Dec 2026
+87 browser and 12 HTTP checks passed; output excerpt (timestamps retained):
+2026-12-27T08:56:34.3913064Z PASS  Scope changes · no network falls back to local rules and says so
+2026-12-27T08:56:34.3913940Z         Couldn't reach BriefReady's server, so local rules compared this.
+2026-12-27T08:56:35.2275498Z PASS  Agreed changes survive refresh, update the share lines and print the same brief
+2026-12-27T08:56:35.2277176Z          Project · website /  Pages · 7 pages /  Features · gallery /  Not included · login /  Budget · under 50k /  To confirm · Features · cart /  Require a separate recipient code / Link works for
+2026-12-27T08:56:35.9750276Z PASS  Scope changes · relative total, replay and explicit exception
+2026-12-27T08:56:35.9751464Z         Features · checkout
+--
+2026-12-27T08:56:36.8681184Z PASS  Voice note · cancel keeps the recording local, corrections reach the draft
+2026-12-27T08:56:37.2880449Z PASS  Voice note · silence isn't turned into words
+--
+2026-12-27T08:56:37.8924685Z PASS  Voice note · wrong, empty and oversized files, and no network
+2026-12-27T08:56:37.8925826Z         That isn't an audio file BriefReady can read. Use .ogg, .opus, .mp3, .m4a or .wav. / That file is empty. Choose the voice note again. / That recording is over the 4 MB limit. Send a shorter one, or type the part that matters.
+--
+2026-12-27T08:56:42.0415496Z PASS  Quote verdict · missing details prevent a Safe verdict
+2026-12-27T08:56:42.0416229Z         Ask first ₹49,999 fits, but 5 details are missing
+2026-12-27T08:56:42.2108788Z PASS  Quote verdict · explicit USD rejects a rupee quote
+2026-12-27T08:56:42.2109649Z         Use the client’s currency. No conversion is applied.
+2026-12-27T08:56:42.6418519Z PASS  Quote verdict · blocked, ask first, safe
+2026-12-27T08:56:42.6419589Z         Enter your price to check it against the client’s limit (under ₹50k) / Blocked ₹50,000 breaks the client’s limit (under ₹50k) / Safe ₹49,999 fits (under ₹50k) and 0 unapproved items
