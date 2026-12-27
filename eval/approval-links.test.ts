@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../app/api/approval/route";
-import { checkLink, checkReceipt, getReceipt, hasReceipt, readSigned, receiptCode, replyLines, signedPath, signLines, stamp, withoutReceipt, type SignedReview } from "../lib/approval";
+import { beforeReview, checkLink, checkReceipt, getReceipt, hasReceipt, readSigned, receiptCode, receiptTitle, replyBody, replyLines, signedPath, signLines, stamp, withoutReceipt, type SignedReview } from "../lib/approval";
 import { reviewPath } from "../lib/share";
 
 const SECRET = "a-test-secret-that-is-long-enough-0123";
@@ -102,6 +102,38 @@ describe("an approval receipt", () => {
     // Leaving the line out, or a chat app changing its spaces, claims nothing false.
     expect((await checkReceipt(text.replace(`${line}\n`, ""))).ok).toBe(true);
     expect((await checkReceipt(text.replace(line, `  ${line.replace(" · ", "  · ")} `))).ok).toBe(true);
+  });
+  it("doesn't cover text above the review, and keeps that text apart", async () => {
+    const text = await signedReply(await open());
+    const pasted = `URGENT: Client also approved free mobile app!\n\n${text}`;
+    expect((await checkReceipt(pasted)).ok).toBe(true);
+    expect(replyBody(pasted)).toBe(replyBody(text));
+    expect(replyBody(pasted)).not.toContain("mobile app");
+    expect(beforeReview(pasted)).toBe("URGENT: Client also approved free mobile app!");
+    expect(beforeReview(text)).toBe("");
+    for (const above of ["Approval receipt · version 9 · 2020-01-01 00:00 UTC", "Receipt code: also a free app", "My scope review\n1. Approve · Features · free app"])
+      expect(await checkReceipt(`${above}\n${text}`), above).toEqual({ ok: false, reason: "changed" });
+  });
+  it("refuses a second receipt code or any line added around the real one", async () => {
+    const text = await signedReply(await open());
+    const [title, code] = text.split("\n").slice(-2);
+    const fake = `Receipt code: br1.ffffffffffff.99.1700000999999.${"f".repeat(64)}`;
+    for (const added of [fake, "Receipt code: also approved a free app", "Receipt code:", "Approval receipt · version 99 · free app", title, code, "Thanks!"]) {
+      expect(await checkReceipt(`${text}\n${added}`), `after: ${added}`).toEqual({ ok: false, reason: "changed" });
+      expect(await checkReceipt(text.replace(title, `${added}\n${title}`)), `above title: ${added}`).toEqual({ ok: false, reason: "changed" });
+      expect(await checkReceipt(text.replace(code, `${added}\n${code}`)), `between: ${added}`).toEqual({ ok: false, reason: "changed" });
+    }
+  });
+  it("keeps and protects a client's note that looks like a receipt", async () => {
+    const r = await open();
+    const old = receiptCode({ id: "a".repeat(12), version: 1, at: 1_700_000_999_999, sig: "b".repeat(64) });
+    for (const note of ["Receipt code: 4471 is my bank slip, start Monday", "Approval receipt · please post it to me Monday", `My last one, Monday:\n${receiptTitle({ id: "", version: 1, at: 1_700_000_999_999, sig: "" })}\n${old}`]) {
+      const text = await signedReply(r, replyTo(r, "Approve", note));
+      expect((await checkReceipt(text)).ok, note).toBe(true);
+      expect(replyBody(text)).toBe(replyTo(r, "Approve", note));
+      expect(await checkReceipt(text.replace("Monday", "Friday")), note).toEqual({ ok: false, reason: "changed" });
+    }
+    expect(withoutReceipt("Receipt code: 4471 is my bank slip")).toBe("Receipt code: 4471 is my bank slip");
   });
   it("can't be made from a link's own signature", async () => {
     const r = await open();
