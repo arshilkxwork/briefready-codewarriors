@@ -830,6 +830,51 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     w.item.rulesApplied.push("correction-verified");
     w.item.reason = '“no wait” replaces ' + q(quote) + " with " + q(w.item.quote);
   }
+  // "Dark mode please. No wait, light theme only": a site has both only if the client says so.
+  for (const w of working) {
+    const side = themeOf(w.item);
+    if (!side || w.item.status !== "Confirmed") continue;
+    const earlier = working.filter(o => o.item.status === "Confirmed" && o.item.sourceEnd <= w.item.sourceStart &&
+      ![null, side].includes(themeOf(o.item))).sort((a, b) => b.item.sourceEnd - a.item.sourceEnd);
+    if (!earlier.length) continue;
+    const old = earlier[0];
+    const gap = original.slice(old.item.sourceEnd, w.item.sourceStart);
+    const after = original.slice(w.item.sourceEnd);
+    if (gap.length > 160 || BOTH_RE.test(gap) || BOTH_RE.test(/^[^.!?\n]{0,25}/.exec(after)![0])) continue;
+    const { value, quote, sourceStart, sourceEnd } = old.item;
+    if (CHANGED_MIND_RE.test(gap) || /^\s+instead\b(?!\s+of\b)/i.test(after)) {
+      w.item.history.push({ value, quote, sourceStart, sourceEnd, reason: "superseded" });
+      w.item.rulesApplied.push("correction-verified");
+      w.item.reason = `The client changed ${q(quote)} to ${q(w.item.quote)}`;
+      for (const { item } of earlier) {
+        item.status = "Unclear";
+        item.rulesApplied.push("replaced");
+      }
+    } else if (/^\s+only\b/i.test(after) || /\bonly\s+(?:an?\s+|the\s+)?$/i.test(gap)) {
+      for (const { item } of [...earlier, w]) {
+        item.status = "Unclear";
+        item.qualifier = "conflict";
+        item.reason = `Unclear: ${q(quote)} and ${q(w.item.quote)} disagree, with no correction word like “actually”`;
+      }
+    }
+  }
+  // "Gallery please. No wait, blog only" and "Login. No wait, remove it" leave the first one in doubt.
+  for (const { item } of working) {
+    if (!["feature", "platform", "style"].includes(item.field) || item.polarity !== "include" || item.status !== "Confirmed") continue;
+    const next = NO_WAIT_NEXT_RE.exec(original.slice(item.sourceEnd));
+    if (!next || BOTH_RE.test(next[2]) || /\b(?:add|plus|keep|same)\b/i.test(next[2])) continue;
+    const end = item.sourceEnd + next[0].length;
+    const from = end - next[2].length;
+    const later = working.filter(o => o.item !== item && o.item.field === item.field && o.item.polarity === "include" &&
+      o.item.sourceStart >= item.sourceEnd && o.item.sourceEnd > from && o.item.sourceEnd <= end);
+    const same = (o: ReviewItem) => normalizeValue(o.field, o.value) === normalizeValue(item.field, item.value);
+    if (later.some(o => same(o.item))) continue;
+    const nearest = !working.some(o => o.item !== item && o.item.sourceStart >= item.sourceEnd && o.item.sourceEnd <= from);
+    if (!later.some(o => o.item.status === "Confirmed") && !(nearest && UNDO_RE.test(next[2]))) continue;
+    item.status = "Unclear";
+    item.rulesApplied.push("correction-unverified");
+    item.reason = `Unclear: the client then said ${q("no wait, " + next[2].trim())}`;
+  }
   // A deliverable can coexist with others. Remove only the earlier source
   // explicitly replaced by a verified correction, before duplicate merging.
   const replaced = working.filter(w => w.item.field === "deliverable" &&
@@ -980,6 +1025,17 @@ function droppedLater(text: string, from: number, value: string): string | null 
 }
 
 const NO_WAIT_GAP_RE = /^([\s\S]{0,160}?)[\s,.;!…–—-]*\bno,?\s+wait\s*[,.…–—-]*\s*(?:(?:make\s+it|(?:(?:i|we)\s+)?(?:want|need))\s+)?(?:(?:an?|the)\s+)?$/i;
+
+// What follows "no wait" in the next breath. "No wait time" isn't a change of mind.
+const NO_WAIT_NEXT_RE = /^([^.!?\n]{0,60})[\s,.;!…–—-]*\bno,?\s+wait\b(?!\s*(?:times?|lists?|periods?)\b)[\s,.…–—-]*([^.!?\n]*)/i;
+const UNDO_RE = /^(?:please\s+)?(?:(?:remove|drop|skip|leave|cancel|scrap|forget|delete)\s+(?:it|that|this)\b|(?:(?:we|i)\s+)?don['’]?t\s+(?:need|want|add)\s+(?:it|that|this)\b)/i;
+const CHANGED_MIND_RE = /\b(?:no,?\s+wait|wait,?\s+no|nahin?,?\s+nahin?|actually|scratch\s+that|make\s+it|change\s+(?:it\s+)?to|let['’]?s\s+go\s+with)\b[\s,.…–—-]*[^.!?\n\d]{0,30}$/i;
+const BOTH_RE = /\b(?:both|also|too|bhi|dono|as\s+well|toggle|switch|option)\b/i;
+
+function themeOf(item: ReviewItem): string | null {
+  if (!["feature", "style"].includes(item.field) || item.polarity !== "include") return null;
+  return /^(dark|light)\s+(?:mode|theme)\b/i.exec(item.value)?.[1].toLowerCase() ?? null;
+}
 
 // If the offset is on an "A: …" line, the text of the "Q: …" line just above it.
 function questionForAnswer(text: string, offset: number): string | null {

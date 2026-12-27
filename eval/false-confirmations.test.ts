@@ -70,6 +70,39 @@ describe("no wait", () => {
     ["Need a website. No wait, also a logo.", ["+logo", "+website"]],
     ["Need a website. No wait, a logo too.", ["+logo", "+website"]],
   ])("keeps the project in %s", (text, want) => expect(local(text)).toEqual(want));
+  it.each([
+    "Need a website. Dark mode please. No wait, light theme only.",
+    "Need a website. Dark mode please. No, wait, light theme.",
+    "Need a website with dark mode, no wait, light theme",
+    "Need a website with dark mode. Actually we want a light theme.",
+    "Need a website. Dark mode chahiye. Nahi nahi, light theme.",
+    "Need a website. Dark mode. Light theme instead.",
+    "Need a website with dark mode. Dark mode is a must. No wait, light theme.",
+  ])("replaces the theme in %s", (text) => {
+    const { items } = localAnalysis(text);
+    expect(marks(items)).toEqual(["+light theme", "+website"]);
+    expect(items.find((i) => /light/i.test(i.value))?.history).toMatchObject([{ reason: "superseded" }]);
+  });
+  it.each([
+    ["Need a website. Dark mode. Light theme only.", ["+website", "?dark mode", "?light theme"]],
+    ["Need a website with dark mode and light mode.", ["+dark mode", "+light mode", "+website"]],
+    ["Need a website with dark mode. No wait, light mode too.", ["+dark mode", "+light mode", "+website"]],
+    ["Need a website with dark mode. Actually make it 7 pages. Light mode is there already.", ["+7", "+dark mode", "+light mode", "+website"]],
+  ])("doesn't guess the theme in %s", (text, want) => expect(local(text)).toEqual(want));
+  it.each([
+    ["Need a website. Gallery please. No wait, blog only.", ["+blog", "+website", "?gallery"]],
+    ["Need a website with login and gallery. No wait, just a blog.", ["+blog", "+website", "?gallery", "?login"]],
+    ["Need a website on WordPress. No wait, Shopify.", ["+shopify", "+website", "?wordpress"]],
+    ["Need a website with login. No wait, remove it.", ["+website", "?login"]],
+    ["Need a website with gallery and login. No wait, skip that.", ["+gallery", "+website", "?login"]],
+  ])("asks about the earlier item in %s", (text, want) => expect(local(text)).toEqual(want));
+  it.each([
+    ["Need a website. Gallery please. No wait, also a blog.", ["+blog", "+gallery", "+website"]],
+    ["Need a website. Gallery please. No wait, add a blog.", ["+blog", "+gallery", "+website"]],
+    ["Need a website with login. No wait, keep login.", ["+login", "+website"]],
+    ["Need a website with login. No wait time for users please.", ["+login", "+website"]],
+    ["Need a website with login, 5 pages. No wait, 7 pages.", ["+7", "+login", "+website"]],
+  ])("keeps the earlier item in %s", (text, want) => expect(local(text)).toEqual(want));
 });
 
 describe("Hinglish 'don't forget'", () => {
