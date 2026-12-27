@@ -2,13 +2,14 @@
 
 export type StepLink = { id: string; label: string; count?: number };
 
-// Opens the step if it's folded, then goes to it. Links still work without the script.
-export function openStep(id: string) {
+// Opens the step if it's folded, then goes to it, or to one box in it. Links still work without the script.
+export function openStep(id: string, box?: string) {
   const step = document.getElementById(id);
   if (!step) return;
   if (step instanceof HTMLDetailsElement) step.open = true;
-  step.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-  (step.querySelector("summary") ?? step).focus({ preventScroll: true });
+  const target = (box && document.getElementById(box)) || step;
+  target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: box ? "center" : "start" });
+  (box ? target : step.querySelector("summary") ?? step).focus({ preventScroll: true });
 }
 
 export default function StepNav({ steps }: { steps: StepLink[] }) {

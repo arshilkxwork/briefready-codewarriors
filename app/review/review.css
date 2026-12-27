@@ -5,6 +5,11 @@
 .shared-review .row-actions { gap: 6px 22px; margin-top: 0; }
 .shared-review textarea { display: block; width: 100%; margin-top: .4rem; }
 .shared-review label { cursor: pointer; padding: .4rem 0; }
+.shared-review > label, .shared-review form > label { display: block; margin-top: .8rem; }
+.shared-review > p { margin-top: .6rem; }
+.shared-review form .group-note { margin: .5rem 0 .9rem; }
+.shared-review > p + .row-actions { margin-top: .9rem; }
+.shared-review .receipt-result { margin-top: 1.2rem; }
 .shared-review pre { white-space: pre-wrap; font: inherit; }
 .shared-review h1 { margin: .5rem 0 .6rem; }
 .shared-review .chip { display: inline-block; vertical-align: .08em; margin-right: .2rem; }
@@ -19,9 +24,10 @@
 .receipt dt { font-size: .85rem; color: var(--ink-soft); }
 .receipt dd { margin: 0; font-weight: 700; }
 .receipt li { padding: .25rem 0; }
+.receipt p { margin: .6rem 0 0; }
 .receipt-note { white-space: pre-wrap; }
 .receipt-code { font-size: .78rem; color: var(--ink-soft); }
-.receipt-limits { font-size: .9rem; margin: 0; }
+.receipt-limits { font-size: .9rem; }
 .shared-review .row-actions + p { margin-top: .8rem; }
 
 .shared-review input[type=password], .shared-review input[type=text] {

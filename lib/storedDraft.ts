@@ -46,6 +46,11 @@ export const StoredDraft = z.object({
   reply: text.optional(),
   price: text.optional(),
   approvals: strings.optional(),
+  // The lines ticked for the client's link, and the link itself.
+  share: z.object({
+    selected: strings, days: z.number(), locked: z.boolean(),
+    made: z.object({ for: text, path: text.regex(/^\/review#/), expires: z.number().nullable(), why: text, code: text.optional() }).nullable(),
+  }).optional(),
   followUp: z.object({
     message: text,
     price: text.optional(),
@@ -55,6 +60,8 @@ export const StoredDraft = z.object({
 });
 export type Stored = z.infer<typeof StoredDraft>;
 export type FollowUp = NonNullable<Stored["followUp"]>;
+export type Share = NonNullable<Stored["share"]>;
+export const NEW_SHARE: Share = { selected: [], days: 7, locked: false, made: null };
 
 // A corrected or longer message keeps most of its words. A new client's doesn't.
 export function sameRequest(before: string, after: string): boolean {

@@ -190,6 +190,17 @@ describe("an approval kept with the brief", () => {
     expect((await checkReceipt(exported.slice(exported.indexOf("My scope review")))).ok).toBe(true);
     expect(approvalsText([], "https://example.org")).toBe("");
   });
+  it("can be checked from a printed brief, where the long code is broken over lines", async () => {
+    const text = await signedReply(await open());
+    const at = text.indexOf("Receipt code: ");
+    const wrapped = (every: number) => text.slice(0, at) + "Receipt code:\n" + text.slice(at + 14).replace(new RegExp(`.{${every}}`, "g"), "$&\n");
+    for (const every of [82, 40, 7]) {
+      expect(await checkReceipt(wrapped(every)), String(every)).toMatchObject({ ok: true, receipt: { version: 2 } });
+      expect(withoutReceipt(wrapped(every)), String(every)).toBe(withoutReceipt(text));
+    }
+    expect(await checkReceipt(`${wrapped(40)}\nadd a free app`)).toEqual({ ok: false, reason: "changed" });
+    expect(await checkReceipt(wrapped(40).replace(/[0-9a-f]\s*$/, ""))).toEqual({ ok: false, reason: "changed" });
+  });
   it("stays word for word in Markdown, whatever the client typed", async () => {
     const r = await open();
     const record = await signedReply(r, replyTo(r, "Approve", "See ```` this"));
