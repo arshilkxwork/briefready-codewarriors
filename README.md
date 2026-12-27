@@ -12,13 +12,15 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 
 ## New in Round 3
 
-Our Round 2 report promised three improvements. All three are in the app.
+**Try a change your client could actually make.** Paste “Need a website. 5 pages with login. Budget under 50k.” Choose **Check locally**, then **Changes → Save as version 1**. Paste “Add a gallery. Drop the login. Make it 7 pages now. Maybe a cart.” Compare locally and refresh. Once the client agrees, save version 2. Open **Share** and check for seven pages, gallery, excluded login and a cart still waiting for an answer.
 
-| Promised | What you can do now | What it doesn't do |
+[Product inventory, architecture and roadmap](docs/product.md) · [Round 2 promises, p. 4](docs/BriefReady-Round-2.pdf) · [Combined test run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52010495057)
+
+| Round 2 commitment | Round 3 delivery | Boundary |
 |---|---|---|
-| **Verified approvals** | Send a signed link that expires after 3, 7, 14 or 30 days. The client gets a dated receipt. If the link, an answer or the date is edited, BriefReady refuses it. | It doesn't check who opened the link. We promised verified recipients and haven't built that part. This isn't an e-signature. |
-| **Scope change tracker** | Save the agreed brief as version 1 and paste a later message. You see what was added, changed, dropped or left open, each with the client's sentence, and can copy a change-order message. | It doesn't price the extra work. |
-| **Voice notes** | Drop in a WhatsApp voice note in Hindi, English or Hinglish. Correct the transcript, then check it like a typed message. | Items link to words in the transcript, not to a moment in the recording. We haven't measured transcription accuracy. |
+| **Verified approvals** | Signed links expire after 3, 7, 14 or 30 days. Require a separate recipient code to encrypt a review. A dated receipt is checked against the latest link issued in this tab and the version. | The sender must use a second trusted channel. Possession of both factors does not certify a named identity. |
+| **Scope change tracker** | Compare added, changed, dropped and open items with the client's words. Refresh restores the draft comparison. After agreement the brief, checklist, price check, share options and exports update together. | The freelancer decides the fee and records the agreement. |
+| **Voice notes** | Choose the language, confirm permission and review the transcript before adding it. Replay matched segments and correct the words. | Recognition can reverse exclusions. [Three synthetic recordings and actual failures](docs/voice-checks.md). |
 
 The results page now opens with one verdict: **Blocked**, **Ask first** or **Safe**. Under it is the number of unconfirmed promises the checks stopped. Five buttons jump to each step, and the brief can be copied as Markdown or saved as a PDF.
 
@@ -58,7 +60,7 @@ Paste **Website for my cafe with menu and table reservation. Maybe add COD. Budg
 4. **Try to cheat.** Change “Not sure” to “Approve” in the copied reply before you paste it. BriefReady won't add it.
 5. **Change the scope.** Go to **Changes**, save version 1 and paste “Add a gallery. Drop the table reservation. Maybe a blog.”
 
-Anyone with the link can read the selected text, and it can stay in browser history. An edited copy of a signed link won't open. A link can't be cancelled before it expires, and nothing checks who the client is. Nothing sends automatically.
+For a private review, select **Require a separate recipient code** before creating the link. Save the code before leaving the page. Send the link in one channel and the code to a known client contact through another. Anyone who receives both can open the review. Ordinary links expose selected text in the address. Expiry blocks new receipts. It cannot remove copies already shared. Nothing sends automatically.
 
 ## What the checks changed
 
@@ -70,7 +72,7 @@ Run `npm ci`, then `node --import tsx eval/opinion-audit.ts`. To reproduce the o
 
 **Does “login skip nahi” drop the login?** It asks to keep it, but the local rules once confirmed it as excluded. Later reviews found several of these, including “login mat bhoolna” (don't forget the login) and “blog bhi nahi” (no blog either). The rules now read each item's own words, so “Login skip nahi, dark mode skip karo” keeps the login and drops dark mode. Wording that can mean either, such as “login skip nahi chahiye”, stays Unclear so the freelancer asks. [One test](eval/skip-nahi.test.ts) pairs every keep wording on its list with every drop wording, over 30,000 synthetic messages, and fails if any is confirmed the wrong way round. A typo such as “skip.nahi” is still read as skip.
 
-**Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The optional plain prompt at the top of the results uses an additional AI request and may agree with the checked result. The paired benchmark remains pending.
+**Recorded AI evidence.** Replaying eight archived Groq outputs removed one item and lowered zero statuses. This small replay cannot tell us how often checking improves a live model. The optional plain prompt at the top of the results uses an additional AI request and may agree with the checked result. The separate 50-request paired benchmark remains pending.
 
 ### Local patterns on synthetic requests
 
@@ -90,7 +92,7 @@ English covered 11/12 and Hinglish 9/10. The missed items were a QR code and a W
 | Additional challenges | 10 | 9/22 | 0/15 | 15/15 |
 | Reused fresh cases | 10 | 9/26 | 0/22 | 22/22 |
 
-All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. After the first release we wrote more synthetic messages with negated limits, price ranges and facts about other businesses. The first release confirmed several of them wrongly, such as “should not have more than 6 pages” read as over 6. Those cases are now in [phrasing tests](eval/phrasing.test.ts). They sit outside the scores above. We have no real requests, independent blind set, measured labeller agreement, or live provider and single-prompt scores yet.
+All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI-assisted. The rules were revised after seeing failures. These are repeatable software checks. After the first release we wrote more synthetic messages with negated limits, price ranges and facts about other businesses. The first release confirmed several of them wrongly, such as “should not have more than 6 pages” read as over 6. Those cases are now in [phrasing tests](eval/phrasing.test.ts). They sit outside the scores above. We have no real requests, independent blind set, measured labeller agreement, or completed 50-request live comparison. The [24-message pilot](docs/plain-comparison.md) used an earlier build.
 
 - **Status rules** match predictions one-to-one by field and normalized value. Wrong polarity or a lost qualifier counts as a false confirmation. Over-flagging counts missing or downgraded gold commitments. Coverage counts correct commitments.
 - **Threads** detected 5/5 labelled conflicts across 13 chats, with 0 false confirmations among 11 checked commitments. A delayed approval can name a specific feature or platform. Try “Yes, add a blog” after “Add a blog and newsletter?” Only the blog is approved. Ambiguous replies need review.
@@ -115,13 +117,15 @@ All [50 requests and reference labels](eval/synthetic.json) are synthetic and AI
 | Teaching examples | Handwritten mistakes | 7 status reductions and 2 removals across 9 examples. |
 | Recorded replay | 8 archived Groq openai/gpt-oss-20b outputs | 0 status reductions and 1 removal under current rules. |
 
-An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, with openai/gpt-oss-120b as its rate-limit backup. The result names the model that answered. A model name starting with `@cf/` identifies a Cloudflare fallback. Each new request starts with Groq. Claude is the fallback when no Groq key is set. No live provider comparison has been run; the archive remains labelled separately.
+An earlier Round 2 build used Claude. The live app runs openai/gpt-oss-20b on Groq with strict structured outputs, with openai/gpt-oss-120b as its rate-limit backup. The result names the model that answered. A model name starting with `@cf/` identifies a Cloudflare fallback. Each new request starts with Groq. Claude is the fallback when no Groq key is set. The [live pilot](docs/plain-comparison.md) compared two workflows on the same model. Cross-provider accuracy remains unmeasured.
 
 ## Run locally
 
 Use Node 22 LTS and npm. Local checks and the full test suite work without an API key. Every pull request runs all tests on Node 22 and 24. Run `npm test` for the current count or open the [latest verification runs](https://github.com/arshilkxwork/briefready-codewarriors/actions) for the results on GitHub.
 
 ~~~sh
+git clone https://github.com/arshilkxwork/briefready-codewarriors.git
+cd briefready-codewarriors
 npm ci
 npm test
 npm run lint
@@ -150,7 +154,7 @@ Every push to a branch runs [Merge safety](.github/workflows/merge-safety.yml). 
 
 ### Optional live measurement
 
-Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. Voice notes use the same Groq key. Set `BRIEFREADY_SIGNING_SECRET` to at least 32 random characters, for example from `openssl rand -hex 32`, to sign review links. Without it the links still work and are marked unsigned. To enable the optional backup, add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server. See [deployment, testing and rollback](docs/groq.md). Never commit keys. For a single-model score, set `BRIEFREADY_GROQ_BACKUP_MODEL=off` and leave the Cloudflare variables unset. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
+Use an authorized provider account and budget. Use a private .env.local based on .env.example. Set GROQ_API_KEY to use Groq; it takes precedence over Claude credentials. BRIEFREADY_GROQ_MODEL is optional. Voice notes use the same Groq key. Set `BRIEFREADY_SIGNING_SECRET` to at least 32 random characters, for example from `openssl rand -hex 32`, to sign review links. Without it ordinary links are marked unsigned and private links are disabled. For local signing only, run `BRIEFREADY_SIGNING_SECRET="$(openssl rand -hex 32)" npm run dev` in the project directory. Restarting with a new secret invalidates prior links. To enable the optional backup, add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server. See [deployment, testing and rollback](docs/groq.md). Never commit keys. For a single-model score, set `BRIEFREADY_GROQ_BACKUP_MODEL=off` and leave the Cloudflare variables unset. The evaluation makes a separate single-prompt call per request in addition to the structured call. Failures count against coverage.
 
 ~~~sh
 npm run eval -- --file eval/synthetic.json --set dev
@@ -162,7 +166,7 @@ For consented, redacted real examples use the ignored eval/requests.json. The ru
 
 ## Privacy and limits
 
-Local checks run in the tab. AI mode sends original text to the application server. Before contacting Groq or Anthropic, depending on server configuration, the server masks emails, phone numbers, links, handles, UPI IDs and common ID patterns. It also masks chat speakers’ names, some addresses, and names that follow a greeting, a label or a sign-off. A name in the middle of a sentence can get through. During a Groq outage or rate limit, Cloudflare may receive that same masked text. Detection is incomplete. A voice note goes to Groq as recorded, because names can't be masked in audio. Its transcript is masked like typed text when you check it with AI. Signing a link sends our server a fingerprint of the chosen lines, never the lines themselves. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
+Local checks run in the tab. AI mode sends original text to the application server. Before contacting Groq or Anthropic, depending on server configuration, the server masks emails, phone numbers, links, handles, UPI IDs and common ID patterns. It also masks chat speakers’ names, some addresses, and names that follow a greeting, a label or a sign-off. A name in the middle of a sentence can get through. During a Groq outage or rate limit, Cloudflare may receive that same masked text. Detection is incomplete. A voice note goes to Groq as recorded after the user confirms permission. Names cannot be masked in audio. Its transcript is masked like typed text when you check it with AI. Signing a link sends our server a fingerprint of the chosen lines, never the lines themselves. Remove secrets first. Provider retention settings are unverified. The app stores drafts in session storage. Clear removes the draft. Copied briefs include the unmasked request.
 
 The server checks origin, size and input length, returns no-store responses and applies per-instance limits. On 22 December we verified the saved production Vercel Firewall rule for POST /api/analyze. It allows 5 requests per IP per 60-second fixed window and returns 429 above the limit. The live site returned 429 above the limit the same day. Shared networks share the allowance. Groq has its own limit and can refuse checks sent at the same moment. Cross-instance enforcement has yet to be tested. That firewall rule doesn't cover the new voice and signing routes, which have per-instance limits only. See [release checks](docs/validation.md). Clients must approve final scope.
 
@@ -176,6 +180,16 @@ Arshil uploaded the initial app from a shared workspace in one commit. The log s
 | Arshil Khan | Model integration, evaluation and repository | Signed approvals, scope changes, voice notes, initial upload, checker and thread rules, Groq and Cloudflare support, price check, client link, Hinglish keep-or-drop rules, merge checks, evaluation, README |
 | Bhavya Nayal | Checker, triggers and thread rules | Rules for Hinglish exclusions, approximate amounts, features that can wait and more business types |
 | Vaidik Garg | Review UI, editing and accessibility | Brief download, WhatsApp button, keyboard shortcut, 404 page and review page title |
+
+## Product roadmap
+
+| Priority | Planned work | How we will decide |
+|---|---|---|
+| First 30 days | Observe freelancers with consent, test both language hints and collect independently labelled briefs | Publish exclusions, misses and completed journeys with denominators |
+| Days 31–90 | Pilot verified mail delivery, revocation and recoverable version history | Test forwarding, expiry and restoring work on another device |
+| Months 4–6 | Pilot shared projects with small studios | Track repeat use and rework before deciding on a paid plan |
+
+These are proposals for after the event. [Full implementation and release gates](docs/product.md).
 
 ## From Round 1 to Round 3
 

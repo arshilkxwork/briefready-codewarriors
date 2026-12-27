@@ -1,0 +1,161 @@
+PASS  home page: HTTP 200, has "See what they actually agreed to"
+PASS  client review page: HTTP 200, has "BriefReady"
+PASS  unknown page: HTTP 404
+PASS  reading the API: HTTP 405
+PASS  empty message: HTTP 400, has ""empty""
+PASS  broken JSON: HTTP 400, has ""bad_request""
+PASS  message over the limit: HTTP 413, has ""too_long""
+PASS  signing with a broken request: HTTP 400
+PASS  voice note that isn't audio: HTTP 400, has ""bad_audio""
+PASS  text is not a string: HTTP 400
+PASS  wrong content type: HTTP 415
+PASS  call from another site: HTTP 403
+PASS  Check locally · temporary exclusion
+        confirmed app; unclear no checkout
+PASS  Check locally · optional export and chat
+        confirmed dashboard; unclear chat button; unclear export to excel
+PASS  Check locally · approval pending
+        confirmed website; unclear payment gateway
+PASS  Check locally · keep blog
+        confirmed blog; confirmed website
+PASS  Check locally · staff exception
+        confirmed website; unclear no login
+PASS  Check locally · conditional checkout
+        confirmed app; unclear checkout; unclear login
+PASS  Check locally · page components
+        confirmed five public pages; confirmed two private pages; confirmed website
+PASS  Check locally · cost components
+        confirmed 15k for development; confirmed 40k for design; confirmed website
+PASS  Check locally · skip mat karna
+        confirmed dark mode; confirmed login; confirmed website
+PASS  Check locally · don't skip
+        confirmed blog; confirmed login; confirmed website
+PASS  Check locally · request under a heading
+        confirmed website; confirmed, excluded no blog
+PASS  Check locally · list after without
+        confirmed 5 pages; confirmed website; confirmed, excluded no blog; confirmed, excluded no login
+PASS  Check locally · request after no
+        confirmed blog; confirmed website; confirmed, excluded no login
+PASS  Check locally · mat skip karo
+        confirmed dark mode; confirmed login; confirmed website
+PASS  Check locally · mat avoid karo
+        confirmed dark mode; confirmed login; confirmed website
+PASS  Check locally · avoid one, keep the next
+        confirmed blog; confirmed website; confirmed, excluded no login
+PASS  Check locally · skip one, keep the next
+        confirmed blog; confirmed website; confirmed, excluded no login
+PASS  Check locally · bhi nahi
+        confirmed website; confirmed, excluded no blog
+PASS  Check locally · keep one, bhi nahi the next
+        confirmed login; confirmed website; confirmed, excluded no blog
+PASS  Check locally · chat spelling
+        confirmed login; confirmed website; confirmed, excluded no blog
+PASS  Check locally · an old app isn't promised
+        confirmed website; unclear app
+PASS  Check locally · an old price isn't the budget
+        confirmed landing page; unclear 80k; unclear website
+PASS  Check locally · my own advice isn't the client's
+        unclear app; unclear website
+PASS  Check locally · fix it means the new app
+        confirmed app; unclear 80k; unclear website
+PASS  Check locally · a new request after the old one
+        confirmed app; confirmed login; unclear 80k; unclear website
+PASS  Check locally · our own advice isn't the client's
+        unclear app; unclear website
+PASS  Check locally · the client's answer to advice
+        confirmed login; confirmed website; unclear blog
+PASS  Check locally · my earlier words are mine
+        confirmed blog; confirmed login; confirmed website
+PASS  Check locally · a dropped earlier wish
+        confirmed website; unclear blog
+PASS  Check locally · an earlier wish with another thing refused
+        confirmed blog; confirmed login; confirmed website; confirmed, excluded no cart
+PASS  Check locally · an earlier budget with a new wish
+        confirmed 50k; confirmed login; confirmed website
+PASS  Check locally · a rupee budget after the old project
+        confirmed website; confirmed ₹50,000; unclear app
+PASS  Check locally · skip nahi
+        confirmed login; confirmed website
+PASS  Check locally · skip nhi
+        confirmed login; confirmed website
+PASS  Check locally · skip na
+        confirmed login; confirmed website
+PASS  Check locally · skip nahi, then skip karo
+        confirmed login; confirmed website; confirmed, excluded no dark mode
+PASS  Check locally · skip karo na
+        confirmed website; confirmed, excluded no login
+PASS  Check locally · skip nahi chahiye
+        confirmed website; unclear login
+PASS  Check locally · bilkul nahi
+        confirmed website; confirmed, excluded no login
+PASS  Check locally · add karo after avoid
+        confirmed login; confirmed website; confirmed, excluded no blog
+PASS  Check locally · mat bhoolna
+        confirmed login; confirmed website
+PASS  Check locally · brother's opinion
+        confirmed website; unclear app
+PASS  Check locally · no wait
+        confirmed landing page
+PASS  Check locally · shop hours and a deadline
+        confirmed 15 jan; confirmed website
+PASS  Masking preview hides the whole address and keeps the login
+        Need a website. Need 5 login block. Shop in [ADDRESS_1].
+PASS  Reload keeps the draft, and Clear removes it for good
+        0 results
+PASS  Empty message
+        Paste a client request
+PASS  Message over the limit
+        That's over the length limit
+PASS  Not a request, and HTML in the message
+        This doesn't look like a project request
+PASS  Quote Check · strict limit, invalid price, client decision and export
+        ₹50,000 breaks this limit. The boundary itself is excluded. / ₹49,999 fits this limit. / confirmed login; confirmed website; confirmed, lower limit at least 5 pages; confirmed, upper limit under ₹50k; unclear app
+PASS  Check with AI · a model that confirms everything is corrected
+        confirmed website; unclear app; unclear whatsapp button
+PASS  Check with AI · skip nahi keeps the login, skip karo doesn't keep dark mode
+        confirmed login; confirmed website; unclear dark mode
+PASS  Check with AI · fix it isn't a requirement
+        confirmed app; unclear fix it; unclear website
+PASS  Check with AI · a refused feature is never confirmed as wanted
+        confirmed login; confirmed website; unclear blog
+PASS  Client approves only the WhatsApp button, and only that is confirmed
+        confirmed website; confirmed whatsapp button; unclear app
+PASS  Download brief
+        project-brief.txt
+PASS  Signed approval · link, chips, expiry and a dated receipt
+        Approval receipt · version 1 · 2026-12-26 20:10 UTC
+PASS  Signed approval · an edited reply isn't added
+        This reply doesn't match its receipt, so it wasn't added. Something was edited or cut off after the client answered. Ask them to send it again.
+PASS  Signed approval · the real reply is added and its receipt matches
+        Receipt matches. Version 1, answered 2026-12-26 20:10 UTC. The items and answers haven't been changed since.
+PASS  Signed link · an edited copy won't open, an unsigned one is marked
+PASS  Signed link · expired, and the server can't be reached
+PASS  Signing not available · the link still works and says it's unsigned
+        Signed links aren't set up on this server. This link is unsigned: it doesn't expire, and an edited copy can't be spotted.
+PASS  Scope changes · version 1, a later message, and the change order
+        Features · gallery; Pages · 5 pages → Pages · 7 pages; Features · login; Features · cart; Features · chat button
+PASS  Scope changes · AI that confirms everything still leaves a maybe open
+        Version 2 saved 27 Dec 2026 · 5 agreed items
+PASS  Scope changes · no network falls back to local rules and says so
+        Couldn't reach BriefReady's server, so local rules compared this.
+PASS  Voice note · transcript goes in the box, can be edited, then checked
+        confirmed 5 pages; confirmed login; confirmed website; unclear blog
+PASS  Voice note · wrong, empty and oversized files, and no network
+        That isn't an audio file BriefReady can read. Use .ogg, .opus, .mp3, .m4a or .wav. / That file is empty. Choose the voice note again. / That recording is over the 4 MB limit. Send a shorter one, or type the part that matters.
+PASS  Step pills open and reach each step
+        Decisions 1 | Edit | Ask 6 | Share | Changes
+PASS  What the checks blocked is shown at the top
+        BriefReady blocked 2 unconfirmed promises
+PASS  Quote verdict · blocked, ask first, safe
+        Enter your price to check it against the client’s limit (under ₹50k) / Blocked ₹50,000 breaks the client’s limit (under ₹50k) / Safe ₹49,999 fits (under ₹50k) and 0 unapproved items
+PASS  Markdown copy and the print sheet
+        print-sheet print-only
+PASS  A reply to an example says it used local rules and offers AI
+        This recheck used local rules, not AI. The example's answer was saved earlier and doesn't cover the new reply. Local rules can miss unusual wording.
+PASS  Broken review link
+        This link is incomplete
+PASS  No network · Check with AI falls back to a local draft
+        AI unavailable. Showing a local draft. Couldn't reach BriefReady's server. Check your connection and try again.
+PASS  Phone screen · nothing is cut off sideways
+PASS  No errors in the browser console
+all passed
