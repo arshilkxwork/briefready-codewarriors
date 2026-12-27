@@ -15,8 +15,8 @@ const WORDS: Record<string, string> = { dirham: "AED", riyal: "SAR", yen: "JPY",
 const PLACE = String.raw`(?:${Object.keys(PLACES).join("|")}|US)`;
 // "C$500", "CAD 500", "500 CAD" and "500 Canadian dollars". A code only counts beside an amount.
 const SCALE = String.raw`(?:k|thousand|haz+a+r|lakhs?|lacs?|million|crores?|cr)`;
-const FOREIGN = String.raw`(?:(?<![\p{L}])(?:CAN?|C|AU?|SG?|NZ|HK|US|R)\$|\b(?:${CODES})(?=\s*(?:[$₹]|rs\.?\s?)?\s*\d)|(?<=\d\s*${SCALE}?\s*)(?:${CODES})\b|\b${PLACE}\s+(?:dollars?|rupees?)\b|(?<=\d\s*${SCALE}?\s*)(?:canadian|australian)\b|¥|(?<=\d\s*${SCALE}?\s*)(?:dirhams?|riyals?|yen|yuan|francs?|rand|naira|taka|ringgit|baht|rubles?)\b)`;
-export const CURRENCY = String.raw`(?:${FOREIGN}|₹|[$€£]|(?:(?<!\p{L})|(?<=\d\s*(?:${SCALE}|l)))(?:(?:INR|USD|EUR|GBP|rupees?|dollars?|euros?|pounds?)(?!\p{L})|Rs(?!\p{L})\.?))`;
+const FOREIGN = String.raw`(?:(?<![\p{L}])(?:CAN?|C|AU?|SG?|NZ|HK|US|R)\$|\b(?:${CODES})(?=\s{0,9}(?:[$₹]|rs\.?\s?)?\s{0,9}\d)|(?<=\d\s{0,9}(?:${SCALE}\s{0,9})?)(?:${CODES})\b|\b${PLACE}\s+(?:dollars?|rupees?)\b|(?<=\d\s{0,9}(?:${SCALE}\s{0,9})?)(?:canadian|australian)\b|¥|(?<=\d\s{0,9}(?:${SCALE}\s{0,9})?)(?:dirhams?|riyals?|yen|yuan|francs?|rand|naira|taka|ringgit|baht|rubles?)\b)`;
+export const CURRENCY = String.raw`(?:${FOREIGN}|₹|[$€£]|(?:(?<!\p{L})|(?<=\d\s{0,9}(?:${SCALE}|l)))(?:(?:INR|USD|EUR|GBP|rupees?|dollars?|euros?|pounds?)(?!\p{L})|Rs(?!\p{L})\.?))`;
 
 function nameOf(raw: string): string {
   const word = raw.toLowerCase().replace(/\s+/g, " ").trim();
