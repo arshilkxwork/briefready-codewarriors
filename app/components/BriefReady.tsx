@@ -121,6 +121,10 @@ export default function BriefReady() {
   const inFlight = useRef(false);
   // The message whose first AI try was too slow. Trying it again waits longer.
   const slow = useRef<string | null>(null);
+  // AI answers from this visit. Asking again about the same message spends the shared
+  // limit, and a failed try would replace a good answer with local rules.
+  const answered = useRef(new Map<string, { res: AnalyzeResponse; text: string }>());
+  const [repeated, setRepeated] = useState(false);
 
   const thread = useMemo(() => parseThread(text), [text]);
   const clientName = thread.isThread
@@ -221,7 +225,8 @@ export default function BriefReady() {
     setFellToLocal(false);
     setPreserve(null);
     setSentQuestions(res.questions.slice(0, TOP_QUESTIONS));
-    setReply("");
+    if (src !== analyzedText) setReply("");
+    setRepeated(false);
     setShowMasked(false);
     setResult(res);
     setAnalyzedText(src);
@@ -289,6 +294,20 @@ export default function BriefReady() {
       failWith({ code: check.code, message: check.message, retryAfterSeconds: null });
       return;
     }
+    const t = parseThread(src);
+    const client = t.isThread
+      ? clientChoice && t.speakers.includes(clientChoice)
+        ? clientChoice
+        : defaultClient(t.speakers)
+      : null;
+    const same = JSON.stringify([client, src.trim()]);
+    const known = origin?.kind === "live" && result && sameClient && src.trim() === analyzedText.trim()
+      ? { res: result, text: analyzedText } : answered.current.get(same);
+    if (known) {
+      applyResult(known.res, known.text, { kind: "live", model: known.res.source.model }, !!opts.keepEdits);
+      setRepeated(true);
+      return;
+    }
     inFlight.current = true;
     const controller = new AbortController();
     pending.current = controller;
@@ -297,12 +316,6 @@ export default function BriefReady() {
     setPhase("loading");
     setStep(0);
     setError(null);
-    const t = parseThread(src);
-    const client = t.isThread
-      ? clientChoice && t.speakers.includes(clientChoice)
-        ? clientChoice
-        : defaultClient(t.speakers)
-      : null;
     function fallback(reason: AnalyzeError["error"]) {
       const saved = savedAnswer(src, client, reason.code);
       if (saved) applyResult(saved, src, { kind: "saved", model: saved.source.model }, !!opts.keepEdits);
@@ -326,6 +339,7 @@ export default function BriefReady() {
         return;
       }
       slow.current = null;
+      answered.current.set(same, { res: json, text: src });
       applyResult(json, src, { kind: "live", model: json.source.model }, !!opts.keepEdits);
     } catch (err) {
       if (controller.signal.reason === "local") {
@@ -383,10 +397,12 @@ export default function BriefReady() {
     if (from !== draft.current) return setReceipt(null);
     if (!checked.ok && checked.reason === "changed") return setReceipt({ kind: "changed", reply });
     if (!checked.ok) return setReceipt({ kind:"unchecked", reason:checked.reason });
+    const answers = withoutReceipt(replyBody(reply));
+    if (analyzedText.trimEnd().endsWith(answers)) return setReceipt({kind:"repeat"});
     const link = issued.current;
     if (!link || link.id !== checked.receipt.id || checked.receipt.version !== (baseline?.version ?? 1))
       return setReceipt({kind:"different"});
-    addReply(withoutReceipt(replyBody(reply)));
+    addReply(answers);
     setReceipt({kind:"valid", receipt:checked.receipt, before:beforeReview(reply), protectedLink:link.protectedLink});
   }
 
@@ -395,9 +411,11 @@ export default function BriefReady() {
     const asked = sentQuestions.length > 0 ? sentQuestions : (result?.questions.slice(0, TOP_QUESTIONS) ?? []);
     const r = expandReply(reply, asked);
     const t = parseThread(analyzedText || text);
-    const appended = t.isThread
-      ? `${analyzedText || text}\n${clientName ?? "Client"}: ${r}`
-      : `${analyzedText || text}\n\nClient's reply ${r.startsWith("(") ? r : `: ${r}`}`;
+    const line = t.isThread
+      ? `\n${clientName ?? "Client"}: ${r}`
+      : `\n\nClient's reply ${r.startsWith("(") ? r : `: ${r}`}`;
+    if ((analyzedText || text).endsWith(line)) return setReceipt({ kind: "repeat" });
+    const appended = (analyzedText || text) + line;
     setText(appended);
     setReply("");
     if (origin?.kind !== "live") {
@@ -557,6 +575,7 @@ export default function BriefReady() {
                   setFollowUp({message:""});
                   setReceipt(null);
                   forgetIssue();
+                  answered.current.clear();
                   setFellToLocal(false);
                   setResult(null);
                   setError(null);
@@ -641,7 +660,8 @@ export default function BriefReady() {
             <strong>{error.code === "timeout" ? "AI is slow right now." : "AI unavailable."} {origin.kind === "saved" ? "Showing a saved AI answer for this example." : "Showing a local draft."}</strong> {error.message}
           </p>}
           <p className={`source-banner source-${origin.kind}`}>
-            {origin.kind === "live" ? "Live analysis · " + origin.model + " · Checked against the original text."
+            {origin.kind === "live" ? "Live analysis · " + origin.model + " · Checked against the original text." +
+              (repeated ? " This message already had its AI answer, so it wasn't sent again." : "")
               : origin.kind === "local" ? "Local rules · Review the original for missed details."
               : origin.kind === "saved" ? "Saved AI answer · " + origin.model + " · From an earlier check of this same message, not a new one."
               : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."

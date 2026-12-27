@@ -29,9 +29,10 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
       by: result.source.kind === "local" ? "local" : "ai", message, note, clientName: later.clientName,
       rest: unmatched(result, later.text, later.start)};
   }, [baseline, comparison, message]);
-  const setMessage = (message: string) => onFollowUp({message});
+  const setMessage = (message: string) => { setRepeated(false); onFollowUp({message}); };
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [repeated, setRepeated] = useState(false);
   // The message whose first AI try was too slow. Trying it again waits longer.
   const [slow, setSlow] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
@@ -51,6 +52,9 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
 
   async function compare(how: "ai" | "local") {
     if (!baseline || (running.current && how === "ai")) return;
+    // Asking again spends the shared limit, and a failed try would lose this answer.
+    if (how === "ai" && seen?.by === "ai") return setRepeated(true);
+    setRepeated(false);
     // Choosing local rules stops waiting for the AI.
     running.current?.abort();
     running.current = null;
@@ -121,7 +125,7 @@ export default function ScopeChanges({ items, proposed, baseline, onBaseline, fo
     <p role="status" className={problem ? "voice-error" : undefined}>{problem || (busy ? "Reading the message and checking every quote…"
       : diff ? (n ? `${n} ${n === 1 ? "change" : "changes"} to version ${baseline.version}.` : `No decided change to version ${baseline.version}.`) : "")}</p>
     {seen && diff && <div className="change-list">
-      <p className="group-note">{seen.note || (seen.by === "ai" ? "Read by AI, then checked against the client's words." : "Read by local rules. They can miss unusual wording, so read the message too.")}
+      <p className="group-note">{seen.note || (seen.by === "ai" ? `Read by AI, then checked against the client's words.${repeated ? " This message already had its AI answer, so it wasn't sent again." : ""}` : "Read by local rules. They can miss unusual wording, so read the message too.")}
         {seen.clientName && ` Client in this chat: ${seen.clientName}.`}</p>
       {group("Added", "added", diff.added.map((a) => ({ text: scopeLine(a.item), quote: a.item.quote, note: a.near && `Looks close to “${a.near}” in version ${baseline.version}. Check it isn't the same thing.` })))}
       {group("Changed", "changed", diff.changed.map((c) => ({ text: `${scopeLine(c.before)} → ${scopeLine(c.after)}`, quote: c.after.quote })))}
