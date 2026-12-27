@@ -8,13 +8,13 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 
 **CodeWarriors India 2026 · Round 3 · Team ayanalamxnaruto**
 
-![BriefReady checking the message below. The verdict is Blocked because 50,000 breaks the client's limit of under 50k. A line under it says 2 items are held back until the client agrees, the app and the login.](docs/review-screen.png)
+![BriefReady checking the message below. The verdict is Blocked because 50,000 breaks the client's limit of under 50k. A button under it says to ask the client 5 questions. A line below that says 2 items need the client's answer, the app and the login.](docs/review-screen.png)
 
 ## New in Round 3
 
-**Try a change your client could actually make.** Paste “Need a website. 5 pages with login. Budget under 50k.” Choose **Check locally**, then **Changes → Save as version 1**. Paste “Add a gallery. Drop the login. Make it 7 pages now. Maybe a cart.” Compare locally and refresh. Once the client agrees, save version 2. Open **Share** and check for seven pages, gallery, excluded login and a cart still waiting for an answer.
+**Try a change your client could actually make.** Paste “Need a website. 5 pages with login. Budget under 50k.” Choose **Check with AI**, then **Changes → Save as version 1**. Paste “Add a gallery. Drop the login. Make it 7 pages now. Maybe a cart.” Choose **Find changes with AI** and refresh. Once the client agrees, save version 2. Open **Share** and check for seven pages, gallery, excluded login and a cart still waiting for an answer. AI allows five checks a minute on one network. If it says to wait, **Check locally** and **Find changes locally** follow the same steps.
 
-[Product inventory, architecture and roadmap](docs/product.md) · [Round 2 promises, p. 4](docs/BriefReady-Round-2.pdf) · [Combined test run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52101007819)
+[Product inventory, architecture and roadmap](docs/product.md) · [Round 2 promises, p. 4](docs/BriefReady-Round-2.pdf) · [Combined test run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52104264828)
 
 | Round 2 commitment | Round 3 delivery | Boundary |
 |---|---|---|
@@ -22,7 +22,7 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 | **Scope change tracker** | Compare added, changed, dropped and open items with the client's words. Refresh restores the draft comparison. After agreement the brief, checklist, price check, share options and exports update together. | The freelancer decides the fee and records the agreement. |
 | **Voice notes** | Choose the language, confirm permission and review the transcript before adding it. Replay matched segments and correct the words. | Recognition can reverse exclusions. Copy the transcript for client correction before accepting it. [Synthetic recordings and actual failures](docs/voice-checks.md). |
 
-The results page opens with a verdict: **Blocked** for a failed price limit, **Ask first** for missing details, unclear work or unknown currency, and **Safe** only when a readable quote fits a known currency and no decisions or details are outstanding. Words such as “unlimited revisions” or “including hosting” get a cost warning there, and open-ended work is never Safe. Under it is the number of items held back until the client agrees. Five buttons jump to each step, and the brief can be copied as Markdown or saved as a PDF.
+The results page opens with a verdict: **Blocked** for a failed price limit, **Ask first** for missing details, unclear work, unknown currency or a price above a budget the client didn't call a maximum, and **Safe** only when a readable quote fits a known currency and no decisions or details are outstanding. Words such as “unlimited revisions” or “including hosting” get a cost warning there, and open-ended work is never Safe. Under it are one next step and the items that need the client's answer. Five buttons open each step, and the brief can be copied as Markdown or saved as a PDF.
 
 **Final judge-case retest:** [19 new regressions, implementation notes and actual test output](docs/judge-regressions.md). A request for two more pages uses the saved exact count; the same follow-up cannot silently add them again. USD/INR values are not compared as if they were the same currency. Provider credentials and deployment settings were not changed.
 

@@ -32,7 +32,7 @@ The public signing endpoint initially returned HTTP 503. After the production co
 | Time | Action | What to inspect |
 |---|---|---|
 | 0–20 s | Choose **The 50k trap** | Handwritten proposals are labelled. A quote at exactly 50k breaches the client's ceiling. |
-| 20–40 s | Change under to max and check locally | The upper limit becomes inclusive. Minimum pages survives. Login stays out of the checklist. |
+| 20–40 s | Change under to max and choose **Check with AI** | The upper limit becomes inclusive. Minimum pages survives. Login stays out of the checklist. |
 | 40–60 s | Select the login quote and inspect Why | Follow the highlight back to the client. Compare recorded replay on an older example. |
 | 60–80 s | Paste the chat below. Change the last line to “haan chalega” and rerun. | Inspect who said what. The approval is new evidence. |
 | 80–100 s | Edit, copy questions and answer with the displayed hint | Check the date and the Proposed label. |
