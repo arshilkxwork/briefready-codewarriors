@@ -55,13 +55,15 @@ describe("languages and a page for each", () => {
   });
   it("never takes 4 doctors for a 4-page site", () => {
     const r = live(CLINIC, said("deliverable", "site"), said("pages", "4", "a page for each of our 4 doctors"));
-    expect(short(r.items)).toContain("Confirmed feature page for each of our 4 doctors");
-    expect(r.items.some((i) => i.field === "pages")).toBe(false);
+    const each = r.items.find((i) => i.field === "feature");
+    expect(each).toMatchObject({ value: "page for each of our 4 doctors", status: "Confirmed" });
+    expect(each?.reason).not.toContain("the price covers");
+    expect(r.items.find((i) => i.field === "pages")).toMatchObject({ status: "Unclear" });
     expect(r.missingFields).toContain("pages");
     const five = "Need a website, 5 pages with a page for each service.";
     expect(live(five, said("deliverable", "website"), said("pages", "5", "5 pages with a page for each service")).items.find((i) => i.field === "pages")).toMatchObject({ status: "Confirmed" });
   });
-  it("keeps the AI's doubt when it moves the pages", () => {
+  it("keeps the AI's doubt about the doctor pages", () => {
     const r = live(CLINIC, said("deliverable", "site"), said("pages", "4", "a page for each of our 4 doctors", { proposedStatus: "Unclear" }));
     expect(short(r.items)).toContain("Unclear feature page for each of our 4 doctors");
   });

@@ -11,15 +11,16 @@ const PER_ITEM_RE = new RegExp(String.raw`\b${PER_ITEM}\b`, "i");
 export const countsPerItem = (quote: string) => PER_ITEM_RE.test(quote) && !/\b\d+\s*[- ]?pages\b/i.test(quote);
 
 // The AI may call "Hindi and English both" bilingual, or "a page for each of our 4
-// doctors" 4 pages. Both are requests, so keep the client's words and the AI's status.
-export function inClientWords<T extends { field: string; value: string; quote: string }>(p: T, all: T[]): T {
+// doctors" 4 pages. Keep the client's words and the AI's status. The page total
+// stays a separate question, because the client never gave one.
+export function inClientWords<T extends { field: string; value: string; quote: string }>(p: T, all: T[]): T[] {
   const languages = new RegExp(String.raw`\b(?:${LANGUAGES})\b`, "i").exec(p.quote)?.[0];
   if (p.field === "feature" && languages && /^(?:(?:bi|tri|multi)lingual|(?:both|two|multiple|dual)[\s-]languages?|languages?)(?:\s+(?:support|website|site|content|versions?))?$/i.test(p.value.trim())) {
-    return { ...p, value: languages };
+    return [{ ...p, value: languages }];
   }
   const each = p.field === "pages" && countsPerItem(p.quote) && !all.some((o) => o.field === "feature" && countsPerItem(o.quote))
     ? new RegExp(String.raw`\b${PAGE_PER_ITEM}\b`, "i").exec(p.quote)?.[0] : null;
-  return each ? { ...p, field: "feature", value: each, quote: each } : p;
+  return each ? [p, { ...p, field: "feature", value: each, quote: each }] : [p];
 }
 
 const PEOPLE_RE = /\b(?:speaks?|speaking|talk|call|reply|write|chat|understand|know|knows|fluent|comfortable|explain|bolt[aei]|baat)\b/i;

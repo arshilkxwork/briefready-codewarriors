@@ -217,7 +217,13 @@ type Working = {
 export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckResult {
   const { original, masked, thread, clientName } = ctx;
   // Hosting and revisions belong with the scope. The status stays as proposed.
-  const proposals = proposed.map((p): Proposal => mislabelledService(p.field, p.value, p.quote, masked.masked) ? { ...p, field: "feature" } : inClientWords(p, proposed));
+  const services = new Set<Proposal>();
+  const proposals = proposed.flatMap((p): Proposal[] => {
+    if (!mislabelledService(p.field, p.value, p.quote, masked.masked)) return inClientWords(p, proposed);
+    const service: Proposal = { ...p, field: "feature" };
+    services.add(service);
+    return [service];
+  });
   const dropped: DroppedProposal[] = [];
   const working: Working[] = [];
   const usedStarts = new Set<number>();
@@ -408,7 +414,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     };
 
     const reasons: string[] = [];
-    if (proposed[k].field !== p.field) {
+    if (services.has(p)) {
       item.rulesApplied.push("service-term");
       reasons.push(`${q(value)} is something the price covers, so it is listed with the scope`);
     }
