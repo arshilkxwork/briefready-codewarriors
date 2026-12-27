@@ -8,7 +8,7 @@
 |---|---:|---|
 | Ayan | 0–15 s | Paste the README example. Pick **Check with AI**. If the network or the five-a-minute limit gets in the way, pick **Check locally**. Point to the client’s actual words. |
 | Bhavya | 15–30 s | Select the app and explain why a trainer’s suggestion stays open. Change the input to “Our school wants a website” and contrast a direct request. Restore the first message. |
-| Arshil | 30–45 s | Try the boundary, then enter 49999. Explain what leaves the device in AI mode and how to continue with the provider unavailable. |
+| Arshil | 30–45 s | Press Try exactly 50,000, then enter 49999. Explain what leaves the device in AI mode and how to continue with the provider unavailable. |
 | Vaidik | 45–60 s | Open a prepared client review with only login selected. Approve, create the receipt, then copy and paste the reply. Show that the app remains open. |
 
 These are suggested speaking parts. Rehearse each once without notes and once with another person interrupting. Have the next speaker take over if someone gets stuck.

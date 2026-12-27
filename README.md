@@ -36,7 +36,7 @@ The results page opens with a verdict: **Blocked** for a failed price limit, **A
 
 ## Try the boundary case in 30 seconds
 
-Paste the message below and select **Check with AI**. For an offline demonstration, select **Check locally**. Press **Try the boundary**. A price of 50,000 breaks the limit. Change **under** to **max**, check again and press **Try the boundary** once more. Exactly 50,000 now fits numerically; missing details still prevent a Safe verdict.
+Paste the message below and select **Check with AI**. For an offline demonstration, select **Check locally**. Press **Try exactly 50,000**. That price breaks the limit. Change **under** to **max**, check again and press **Try exactly 50,000** once more. Exactly 50,000 now fits numerically; missing details still prevent a Safe verdict.
 
 > Need a website. Budget under 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.
 
