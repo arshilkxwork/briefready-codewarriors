@@ -7,7 +7,7 @@ type Aside = { text: string; reason: string };
 
 const OTHER_COUNT_RE = /^\s*\+?\s*(?:se\s+(?:zyada|jyada)\s+)?(followers|subscribers|students|customers|clients|users|members|products?|items?|orders?|people|photos?|images?|videos?|reels|visitors|downloads)\b/i;
 const OWN_PRICE_RE = /\b(?:fees?|membership|renewal|delivery|shipping|(?:we|hum)\s+sell|start(?:s|ing)?\s+(?:at|from)|orders?\s+(?:under|above|over|below)|(?:course|class|product)s?\s+(?:costs?|price)|products?\s+ki\s+price)\b/i;
-const OTHER_DATE_RE = /\baaj\s*kal\b|\b(?:call|closed|open)\b|\b(?:bhej\s*(?:dung[ai]|denge)|(?:i|we)(?:['’]?ll|\s+will)\s+(?:send|share|visit|provide))\b/i;
+const OTHER_DATE_RE = /\baaj\s*kal\b|\b(?:call|closed|open)\b|\b(?:bhej\s*(?:dung[ai]|denge)|(?:i|we)(?:['’]?ll|\s+(?:will|can))\s+(?:send|share|visit|provide))\b/i;
 // Words that describe the job, not a price or a call: "call booking", "open 24/7",
 // "delivery tracking", "a website for my gym membership".
 const JOB_CALL_RE = /\b(?:call\s+(?:booking|button|cent(?:er|re)|tracking|scheduling|recording|log|feature|option|management|reminder)s?|(?:click|tap)[\s-]+to[\s-]+call|open\s+(?:24|source\b))/gi;
@@ -49,13 +49,19 @@ export function describesSomethingElse(
 ): Aside | null {
   const hit = (m: RegExpExecArray | null, reason: string) => (m ? { text: m[0].trim(), reason } : null);
   if (field === "budget") {
+    const part = /^\s*(?:is\s+)?(?:the\s+|an?\s+)?(?:advance|deposit|down payment)\b/i.exec(post)
+      ?? /\b(?:advance|deposit|down payment)\s*(?:is|of|:)?\s*$/i.exec(pre)
+      ?? (/\bhosting\s+(?:is|costs?)\s*$/i.test(pre) ? /^\s*(?:yearly|annually|monthly|per\s+year)\b/i.exec(post) : null);
+    if (part) return {text: part[0], reason:"is a separate payment or cost, not the total project budget"};
     const count = OTHER_COUNT_RE.exec(post);
     if (count) return { text: count[1], reason: "counts something else, not money" };
     return /\bbudget\b/i.test(context) ? null : hit(OWN_PRICE_RE.exec(jobPrice(pre, context, post)), "is a price in the client's business, not the budget");
   }
   if (field === "deadline") {
     const job = [pre, post].map((s) => s.replace(JOB_CALL_RE, " ")) as [string, string];
-    const other = OTHER_DATE_RE.exec(job[0] + quote + job[1]);
+    const other = OTHER_DATE_RE.exec(job[0] + quote + job[1])
+      ?? /\b(?:emailed|sent|called|spoke|visited)\b/i.exec(pre)
+      ?? (/^(?:today|tomorrow)$/i.test(quote) ? /^['’]s\b/i.exec(post) : null);
     return hit(other && /^(?:call|open|closed)$/i.test(other[0]) && dueDate(...job) ? null : other, "gives a date for something else")
       ?? hit(OTHER_SPAN_RE.exec(post), "is a length of time, not a due date")
       ?? hit(NOT_DUE_RE.exec(post) ?? /\bnot\s+before\s+$/i.exec(pre), "says when it can start, not when it is due");
@@ -66,6 +72,8 @@ export function describesSomethingElse(
   if (field === "feature") {
     return hit(/\b(?:i|we)(?:['’]?ll|\s+will)\s+(?:make|do|send|transfer)\s+(?:the\s+|full\s+|advance\s+)?payment\b|\bpayment\b.{0,20}\bkar\s+(?:dung[ai]|denge)\b|\blet['’]?s\s+chat\b|\byour\s+reviews\b/i.exec(context), "is about working together, not a feature");
   }
+  if (field === "deliverable" && /\b(?:i|we)\s+(?:love|like|enjoy)\s+(?:seeing|browsing|looking at)\b/i.test(pre)
+    && !ASKS_RE.test(pre)) return {text: pre.trim(), reason:"describes an interest, not a request for work"};
   // With no other deliverable, "I have a website" is the site this job is about.
   if (field === "deliverable" && otherDeliverable && !/\b(?:redesign|redo|revamp|update|upgrade|improve|fix|change)\b/i.test(context)) {
     return hit(OWNED_BEFORE_RE.exec(pre) ?? OWNED_AFTER_RE.exec(post), "says it already exists")

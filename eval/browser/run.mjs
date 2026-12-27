@@ -483,6 +483,28 @@ await check("Agreed changes survive refresh, update the share lines and print th
   return share.join(" / ");
 });
 
+await check("Scope changes · relative total, replay and explicit exception", async () => {
+  await locally("Need a website. 5 pages with login and checkout. Budget under ₹50k.");
+  await button("Save as version 1").click();
+  await page.locator("#later").fill("We want 2 more pages.");
+  await button("Find changes locally").click();
+  await page.locator(".change-changed").waitFor();
+  same(await page.locator(".change-changed li strong").innerText(),"Pages · 5 pages → Pages · 7 pages");
+  await button("Client agreed: save version 2").click();
+  await page.reload();
+  await page.locator(".saved-version").waitFor();
+  await page.locator("#later").fill("We want 2 more pages.");
+  await button("Find changes locally").click();
+  await page.getByText(/This relative message already set/).waitFor();
+  same(await button("Client agreed: save version 3").count(),0);
+  await page.locator("#later").fill("Keep everything except guest checkout.");
+  await button("Find changes locally").click();
+  await page.locator(".change-dropped").waitFor();
+  same(await page.locator(".change-dropped li strong").innerText(),"Features · checkout");
+  await shot("scope-relative-replay");
+  return changes();
+});
+
 // ------------------------------------------------ voice notes
 
 // One second of a quiet tone, as a real .wav file.
@@ -523,6 +545,9 @@ await check("Voice note · cancel keeps the recording local, corrections reach t
   same(uploads,0);
   await voice("note.wav",wav());
   await button("I have permission, transcribe").click();
+  await button("Copy transcript for client review").click();
+  const transcript = await page.evaluate(()=>navigator.clipboard.readText());
+  if (!transcript.includes("Website chahiye with login. Maybe blog later.") || !transcript.includes("Reply with the corrected text")) throw Error(transcript);
   await page.getByLabel("Review transcript").fill("Website with no login.");
   await button("Use reviewed transcript").click();
   same(await page.locator("#request").inputValue(),"Website with no login.");
@@ -632,8 +657,25 @@ await check("Create signed link is visible before a line is ticked", async () =>
   await create.click();
   return page.getByText(/^Signed link for version 1/).innerText();
 });
-await check("Quote verdict · blocked, ask first, safe", async () => {
+await check("Quote verdict · missing details prevent a Safe verdict", async () => {
   await locally(`${N}Budget under ₹50k.`);
+  await page.locator("#quote-price").fill("49999");
+  const incomplete = (await page.locator(".verdict").innerText()).replace(/\s+/g," ");
+  if (!incomplete.startsWith("Ask first") || !incomplete.includes("missing")) throw Error(incomplete);
+  await page.locator("#quote-price").fill("50000");
+  same((await page.locator(".verdict").innerText()).replace(/\s+/g," "), "Blocked ₹50,000 breaks the client’s limit (under ₹50k)");
+  await shot("quote-missing");
+  return incomplete;
+});
+await check("Quote verdict · explicit USD rejects a rupee quote", async () => {
+  await locally(`${N}Budget under USD 500.`);
+  await page.locator("#quote-price").fill("₹499");
+  await page.getByText("Use the client’s currency. No conversion is applied.").waitFor();
+  if ((await page.locator(".verdict").innerText()).includes("Safe")) throw Error("wrong currency called safe");
+  return page.locator(".quote-check [role=status]").innerText();
+});
+await check("Quote verdict · blocked, ask first, safe", async () => {
+  await locally(`${N}5 pages by 20 February. Contact form. I will supply the photos and text. Done when live on my domain. Budget under ₹50k.`);
   const seen = [];
   for (const price of ["", "50000", "49999"]) { await page.locator("#quote-price").fill(price); seen.push((await page.locator(".verdict").innerText()).replace(/\s+/g, " ")); }
   await shot("12-safe");

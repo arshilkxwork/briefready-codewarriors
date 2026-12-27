@@ -65,6 +65,33 @@ export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: 
   const settled = new Set<ScopeItem>();
   const add = (list: { item: ScopeItem }[], item: ScopeItem) => list.some((x) => key(x.item) === key(item) && comparable(x.item.field, item.field));
 
+  const message = text.slice(start).trim();
+  const relative = /^(?:(?:please|we want|we need|i want|i need)\s+)?(?:(\d{1,3})\s+(more|extra|additional|fewer|less)\s+pages?|(?:add|increase by|reduce by|remove)\s+(\d{1,3})\s+pages?)\s*[.!]?$/i.exec(message);
+  if (relative) {
+    const before = baseline.items.filter(i => i.field === "pages" && i.polarity === "include");
+    const delta = Number(relative[1] ?? relative[3]) * (/fewer|less|reduce by|remove/i.test(message) ? -1 : 1);
+    const base = before[0];
+    const total = base && /^\d+$/.test(base.value) ? Number(base.value) + delta : 0;
+    const exactBase = before.length === 1 && base.qualifier === "none" && !baseline.open.some(i => i.field === "pages");
+    const item: ScopeItem = {field:"pages", value: String(total), quote:message, qualifier:"none", polarity:"include"};
+    // Re-pasting the very message just used to calculate this count must
+    // not apply the delta twice. A new request can specify the absolute total.
+    if (exactBase && base.quote.toLowerCase().replace(/\s+/g," ").replace(/[.!]$/,"").trim() === message.toLowerCase().replace(/\s+/g," ").replace(/[.!]$/,"").trim()) {
+      diff.open.push({item:{...item,value:"new total pages"},why:"This relative message already set the saved page total. For another change, confirm the new absolute count.",from:"new message"});
+    } else if (exactBase && delta !== 0 && Number.isSafeInteger(total) && total > 0) diff.changed.push({before:base, after:item});
+    else diff.open.push({item:{...item, value:message.replace(/[.!]$/, "")}, why:"Confirm the new total page count; the saved count is not an exact usable starting point.", from:"new message"});
+    for (const o of baseline.open) if (o.field !== "pages") diff.open.push({item:o, why:`not settled in version ${baseline.version}`, from:"saved version"});
+    return diff;
+  }
+  // A compound or hedged relative request is not an absolute page count.
+  const relativePart = /\b(?:(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:more|extra|additional|fewer|less)\s+pages?|(?:add|increase by|reduce by|remove)\s+(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s+pages?)\b/i.exec(message);
+  if (relativePart) {
+    diff.open.push({item:{field:"pages",value:"new total pages",quote:relativePart[0],qualifier:"none",polarity:"include"},why:"Confirm the total page count before changing the saved version.",from:"new message"});
+  }
+  // A relative date requires a calendar anchor; don't invent the new date.
+  if (/\b(?:deadline|delivery date)\b[^.!?\n]{0,50}\b(?:moved|move|push|pushed|extend|extended)\b[^.!?\n]{0,45}\b(?:days?|weeks?|months?)\b/i.test(message)) {
+    diff.open.push({item:{field:"deadline",value:"new delivery date",quote:message.slice(0,200),qualifier:"none",polarity:"include"},why:"Confirm the new calendar date; the message only gives a relative change.",from:"new message"});
+  }
   for (const found of result.items) {
     const item = pick(found);
     // One word proves little, so show the client's whole sentence.
@@ -80,6 +107,8 @@ export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: 
       }
       continue;
     }
+    if (item.field === "pages" && relativePart) continue;
+    if (item.field === "deadline" && diff.open.some(o => o.item.field === "deadline" && o.item.value === "new delivery date")) continue;
     const match = baseline.items.find((b) => comparable(b.field, item.field) && key(b) === key(item));
     if (found.status === "Unclear") {
       diff.open.push({ item, why: found.reason.replace(/^Unclear:\s*/, ""), from: "new message" });

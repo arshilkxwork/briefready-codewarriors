@@ -9,10 +9,10 @@ Freelancers and small studios use BriefReady before quoting a job and when a cli
 | Stage | Shipped behavior in this revision |
 |---|---|
 | Collect | Paste a request, email or chat. Choose the client in a thread. Try examples or replay labelled archived proposals. Input validation, character count, keyboard submission and Clear are available. |
-| Listen | Check audio type and size locally, confirm permission, choose a language, cancel upload, replay, edit the transcript and explicitly insert reviewed text. Supported formats include Ogg/Opus, WAV, MP3 and M4A up to 4 MB. |
+| Listen | Check audio type and size locally, confirm permission, choose a language, cancel upload, replay, copy the transcript for the client to check, edit it and explicitly insert reviewed text. Supported formats include Ogg/Opus, WAV, MP3 and M4A up to 4 MB. |
 | Analyze | Use local rules or server analysis. Mask likely identifiers before provider text requests, validate structured proposals and show the response source. Handle provider failure, retry delays and offline fallback after initial load. |
 | Review | See Confirmed, Unclear and Missing decisions, their exact quotes, speaker, correction history and reasons. Inspect masked text, possible missed words and rejected or lowered proposals. Compare a separate plain prompt when live AI is available. |
-| Price | Check a price against strict or inclusive limits. Try a boundary. See Blocked, Ask first or Safe and unresolved proposals. No currency conversion or automatic fee setting. |
+| Price | Check a price against strict or inclusive limits. Try a boundary. See Blocked, Ask first or Safe. Missing details, unresolved proposals and an unspecified currency prevent Safe. No currency conversion or automatic fee setting. |
 | Edit | Review project, pages, features, exclusions, platform, style, content ownership, deadline, budget and completion criteria. Edit or undo fields, change checklist lines and keep unapproved edits labelled Proposed. |
 | Ask | Choose and copy questions with reply hints, open WhatsApp, paste client answers and recheck. Review client choices of Approve, Change or Not sure, including free text. |
 | Share | Preview locally, select disclosure lines and sign for 3, 7, 14 or 30 days. Optionally require a separate recipient code. Check dated receipts, identify changed replies and print the receipt. |
@@ -22,8 +22,8 @@ Freelancers and small studios use BriefReady before quoting a job and when a cli
 ## The three Round 2 commitments
 
 1. **Verified approvals.** Ordinary signed reviews check content and dates. For recipient access, select **Require a separate recipient code**. Deliver the link and code separately through contacts you trust. The URL carries an encrypted signed review. A forwarded URL alone cannot open it. Receipt matching uses the latest issued link ID and version in the sender's tab. This verifies possession. A named identity remains unverified because the app has no authenticated client directory or independent identity service. A recipient can still share both factors. This is unsuitable for legal signing.
-2. **Scope change tracker.** The original five-page project with login can become seven pages with a gallery and excluded login. The accepted snapshot supplies the checklist, quote check, share choices and exports. Manual edits carry forward separately as proposals. Repeating the same change does not add a duplicate. The sender confirms agreement manually. Only the current baseline is retained.
-3. **Voice notes.** Before upload, the speaker must permit processing. The uploader can play the clip and correct the text with the client. Matching decisions jump to a unique timed segment. Edited or ambiguous wording replays from the start. The recording stays available for the current page only. Remote client audio editing is unavailable because review links deliberately omit raw audio. See [measured speech failures](voice-checks.md).
+2. **Scope change tracker.** The original five-page project with login can become seven pages with a gallery and excluded login. The accepted snapshot supplies the checklist, quote check, share choices and exports. Manual edits carry forward separately as proposals. Repeating the same relative page request does not add it again. Only a standalone unambiguous delta against one exact page count is calculated; ask for the new total otherwise. The sender confirms agreement manually. Only the current baseline is retained.
+3. **Voice notes.** Before upload, the speaker must permit processing. The uploader can play the clip, copy the transcript to the client with permission and paste their corrections before using the text. Matching decisions jump to a unique timed segment. Edited or ambiguous wording replays from the start. The recording stays available for the current page only. Remote client audio editing is unavailable because review links deliberately omit raw audio. See [measured speech failures](voice-checks.md).
 
 ## Architecture and data flow
 
@@ -39,6 +39,8 @@ Freelancers and small studios use BriefReady before quoting a job and when a cli
 No application database is required. The server receives unmasked text before masking. Audio reaches Groq unmasked with permission. Provider retention is unverified. Review fragments stay in browser URLs. Copies and downloads can include the original request. Use synthetic examples for public demonstrations.
 
 ## Evidence and release checks
+
+- [Final judge-case regressions](judge-regressions.md): 2,173 passing unit tests on the review branch, 55 files, lint and type checks, production build, byte-identical offline results and 16 local HTTP checks with a stand-in provider. See the PR verification checks for browser and Node 22/24 CI; the new revision is not production until merged.
 
 - [Combined run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52010495057) at 080a9db. 2,119 tests, 79 browser checks and 12 HTTP checks. Browser tests use stand-ins. [PASS lines](evidence/browser.txt) and [original run](evidence/original-browser.txt).
 - Comparing 1,738 synthetic inputs and extracted test strings against 3169d64 changed two results. One is a test title. The other correctly retains the blog and excludes comments. The exact change is recorded in eval/accepted-changes.json.

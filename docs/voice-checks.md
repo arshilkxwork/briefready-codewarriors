@@ -32,3 +32,8 @@ The checker now reads Hindi script as Hinglish before it applies any rule, and s
 Silence returned "Thank you." and, with the Hindi setting, "झाल झाल". Both claimed to last 29.98 seconds, even in a one-second file. A real "Thank you." ended after 0.58 seconds. A word or two stretched over 20 seconds or more now counts as no speech, and so does a transcript with only punctuation, which is what background noise gave.
 
 These clips are synthetic too. Recordings of real people are still untested.
+
+
+## Final usability fix
+
+The transcript review now offers a text-only copy action with a request to check quantities, currencies, dates and exclusions. Send it privately with the speaker's permission. Paste the client's corrections into the editable transcript before choosing **Use reviewed transcript**. The copy operation does not upload audio or send a message automatically. Remote editing of audio and identity verification are not provided; live speech quality has not been remeasured on this branch.

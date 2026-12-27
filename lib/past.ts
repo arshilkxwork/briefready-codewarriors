@@ -103,7 +103,14 @@ function droppedByName(item: string, rest: string): RegExpExecArray | null {
   const unneeded = new RegExp(String.raw`\b${words}\s+(?:(?:is|are|ab)\s+)?(?:(?:not|no\s+longer)\s+(?:needed|required|necessary)|(?:nahi|nhi)\s+(?:chahiye|chaiye))\b`, "iu");
   return refused.exec(rest) ?? unneeded.exec(rest);
 }
-const NEW_PAGES_RE = /^\s*(?:pages?)?\s*[,.;-]?\s*(?:please\s+|now\s+|but\s+)?make\s+it\s+\d+\s*(?:pages?)?\s*(?=[.,;!?\n]|$)/i;
+// An adjacent replacement of the page count, not "make that 9 products".
+const NEW_PAGES_RE = /^\s*(?:pages?)?\s*[,.;-]?\s*((?:(?:actually|please|now|but)\s+)*make\s+(?:it|that)\s+(\d+)\s*(?:pages?\b)?)(?=\s*(?:[.,;!?\n]|$))/i;
+export function pageCorrectionAfter(rest: string) {
+  const hit = NEW_PAGES_RE.exec(rest);
+  if (!hit) return null;
+  const quote = hit[1].trimEnd();
+  return { quote, value: hit[2], offset: hit[0].indexOf(hit[1]) };
+}
 
 // "We had said 7 pages, make it 4": the 7 was replaced, so it can't be Confirmed.
 export function revisedLater(text: string, start: number, end: number, field: string): string | null {

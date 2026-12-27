@@ -5,10 +5,11 @@ export type Trigger = { re: RegExp; label: string; before?: boolean };
 
 export const TENTATIVE_PATTERNS: Trigger[] = [
   { re: /\b(?:needs?|requires?)\s+(?:(?:the|our|my)\s+)?(?:[\w'’-]+\s+){0,2}(?:approval|sign[ -]?off)\b/i, label: "approval required" },
-  { re: /\b(?:deciding|undecided|haven['’]?t decided|have not decided)\s+(?:on\s+)?(?:whether|if)\b/i, label: "decision pending" },
+  { re: /\b(?:deciding|undecided|haven['’]?t decided|have not decided)\s+(?:(?:on\s+)?(?:whether|if)|about|on)\b/i, label: "decision pending" },
   { re: /\bonly\s+(?:after|once|when)\s+(?:[\w'’-]+\s+){0,4}(?:approv(?:e|es|ed|al)|signs?\s+off|sign-off)\b/i, label: "conditional approval" },
   { re: /\b(?:not|never|cannot|(?:is|are|was|were|has|have|had|did|does|do|wo|would|ca|could|should|must|need|sha|ai)n['’]?t)\s+(?:(?:yet|been|really|actually|formally|officially|fully)\s+){0,3}(?:approv(?:e|ed)|sign(?:ed)?\s+off)\b|\b(?:awaiting|pending|waiting\s+for|subject\s+to)\s+(?:\w+(?:['’]s)?\s+){0,4}approval\b|\bno\s+approval(?:\s+yet)?\b/i, label: "approval pending" },
   { re: /\b(?:don['’]?t|do\s+not)\s+(?:touch|change|break)\b/i, label: "don't touch" },
+  { re: /\b(?:don['’]?t|do not)\s+assume\b|\b(?:wouldn['’]?t|would not)\s+mind\b/i, label: "not a firm request" },
   { re: /\bmaybe\b/i, label: "maybe" },
   { re: /\bmay\s+be\b/i, label: "may be" },
   { re: /\bmight\b/i, label: "might" },
@@ -22,7 +23,7 @@ export const TENTATIVE_PATTERNS: Trigger[] = [
   { re: /\bif\s+(?:needed|possible|required|necessary|time\s+permits|budget\s+allows)\b/i, label: "if needed" },
   { re: /\bif\s+(?:there(?:['’]s|\s+is|\s+are)|we\s+have|you\s+(?:have|get))\s+(?:any\s+|enough\s+|some\s+)?(?:time|budget|money)\b/i, label: "if there is time" },
   { re: /\bho\s+ja(?:ye|e|y)\s+to(?:h)?\s+(?:a+c+ha+|badhiya|the+k|sahi)\b/i, label: "ho jaye to accha" },
-  { re: /\boptional(?:ly)?\b/i, label: "optional" },
+  { re: /(?<!\b(?:not|never)\s)\boptional(?:ly)?\b/i, label: "optional" },
   { re: /(?<!\bno\s)(?<!\bnot\s)\blater\b(?!, not in this project)/i, label: "later" },
   { re: /\bsome\s*time\b/i, label: "sometime" },
   { re: /\bcould\s+be\b/i, label: "could be" },
@@ -71,7 +72,7 @@ export const ATTRIBUTED_PATTERNS: Trigger[] = [
   // organisation can request work on its own behalf ("our school wants").
   // Third parties ("their school wants") still need confirmation.
   {
-    re: /(?<![\p{L}\p{M}'’])(?!(?<=\b(?:my|our)\s)(?:school|company|business|organisation|organization|firm|studio|agency|college|university|restaurant|cafe|shop|store|startup|clinic|hospital|hotel|gym|salon|bakery|ngo)\s+wants?\b)(?!as\s+(?:requested|suggested|mentioned)\b|(?:that|which)\s+feels?\b)(?!(?:i|we|you|to|and|or|but|just|also|really|still|now|currently|already|only|definitely|would|do|don['’]?t|didn['’]?t|not|never|please|can|could|may|might|will|they'll|has|have|had)\b)[\p{L}\p{M}][\p{L}\p{M}'’-]*(?:[ \t]+(?:also|really|still|now|currently|already|only|definitely|would|just|strongly|recently|has|have|had)){0,3}[ \t]+(?:thinks?|thought|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|insists?|asked|believes?|requested|told)\b/iu,
+    re: /(?<![\p{L}\p{M}'’])(?!(?<=\b(?:my|our)\s)(?:school|company|business|organisation|organization|firm|studio|agency|college|university|restaurant|cafe|shop|store|startup|clinic|hospital|hotel|gym|salon|bakery|ngo)\s+wants?\b)(?!as\s+(?:requested|suggested|mentioned)\b|(?:that|which)\s+feels?\b)(?!(?:i|we|you|to|and|or|but|just|also|really|still|now|currently|already|only|definitely|would|do|don['’]?t|didn['’]?t|not|never|longer|please|can|could|may|might|will|they'll|has|have|had)\b)[\p{L}\p{M}][\p{L}\p{M}'’-]*(?:[ \t]+(?:also|really|still|now|currently|already|only|definitely|would|just|strongly|recently|has|have|had)){0,3}[ \t]+(?:thinks?|thought|says?|said|wants?|suggest(?:s|ed)?|feels?|prefers?|recommend(?:s|ed)?|mentioned|insists?|asked|believes?|requested|told)\b/iu,
     label: "reported suggestion",
   },
   {
@@ -160,6 +161,7 @@ export const APPROXIMATE_PATTERNS: Trigger[] = [
 // Words that rule something out when they come BEFORE it ("no login").
 export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /\bno\b(?!\s+(?:wait|problem|issues?|worries|later|more|less|fewer|doubt|objection|approval)\b|\s+need\s+to\s+(?:skip|avoid|remove|drop)\b)/i, label: "no" },
+  { re: /\bno\s+longer\s+(?:want|need|require)\s+(?:(?:the|an?)\s+)?$/i, label: "no longer wanted", before: true },
   { re: /\b(?:do not|don['’]?t|never)\s+(?:add|include|build|use|enable|implement|put|keep|show)\b/i, label: "do not include" },
   // "Useless without booking" and "don't launch without it" ask for the thing.
   { re: /(?<!(?:n['’]t|\b(?:cannot|cant|dont|never|useless|incomplete|pointless))\s+(?:[a-z]+\s+){0,2})\bwithout\b/i, label: "without" },
@@ -228,7 +230,7 @@ function asWritten(words: string, written: string): string {
 // "website chahiye blog nahi chahiye": the first verb ends what is said about the website.
 const FIRST_VERB_RE = /(?<=\b(?:chahiye|chaiye|banwan[ai] hai|banan[ai] hai|bana do|banwa do))\s+(?!nah|na\b|thi?\b)/i;
 // "no blog need gallery" and "without blog with gallery": a new request word ends the "no".
-const NEW_ASK_RE = /(?<=\bwithout\s+[\w ]{1,20}\s)with\s|(?<!\b(?:no|not|never|dont|do)\s)(?<!n['’]t\s)(?<!really\s)\b(?:need|want|add|bas|sirf|budget)\s/i;
+const NEW_ASK_RE = /(?<=\bwithout\s+[\w ]{1,20}\s)with\s|(?<!\b(?:no|not|never|dont|do)\s)(?<!n['’]t\s)(?<!really\s)(?<!longer\s)\b(?:need|want|add|bas|sirf|budget)\s/i;
 
 // "Login mat bhoolna", "mat skip karo" and "skip mat karna" all ask for the login,
 // whichever side the "mat" is on. Words after that belong to something else.
@@ -264,6 +266,12 @@ function beforeKeep(quote: string, post: string): [string, string] {
 
 export function exclusionAround(pre: string, quote: string, post: string): { label: string; text: string } | null {
   const written = pre + quote + post;
+  // An explicit exception to keeping the existing scope is a removal,
+  // unlike "login required except for staff".
+  if (/^\s*(?:please\s+)?keep\s+(?:everything|all|the rest)\s+except(?:\s+for)?\s+(?:(?:the|an?)\s+)?(?:guest\s+)?$/i.test(pre)
+    || /^\s*(?:please\s+)?keep\s+(?:everything|all|the rest)\s+except(?:\s+for)?\s+[^.!?;,]+$/i.test(quote)) {
+    return {label:"scope exception",text: written.match(/keep\s+(?:everything|all|the rest)\s+except(?:\s+for)?/i)![0]};
+  }
   pre = oneNahi(pre).replace(ALL_KEEP_RE, "keep").split(NEW_ASK_RE).pop() ?? "";
   quote = oneNahi(quote);
   post = oneNahi(post).split(FIRST_VERB_RE)[0];

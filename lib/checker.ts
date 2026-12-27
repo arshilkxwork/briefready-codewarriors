@@ -1,3 +1,4 @@
+import { currencyIn } from "./currency";
 // The checker. The model proposes items; this code verifies each one against
 // the original request and may LOWER a status (Confirmed -> Unclear) or throw
 // an item away. It never raises a status.
@@ -319,6 +320,20 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       }
     }
 
+    // A launch exclusion and a future possibility can share the same AI
+    // quote. Anchor a verified exclusion to the present launch, not phase two.
+    const phaseLine = sentenceAround(original, range.start, range.end);
+    const phaseStart = original.lastIndexOf(phaseLine, range.start);
+    const escapedValue = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const phase = p.field === "feature" && escapedValue
+      ? new RegExp(String.raw`\b(?:do not|don['’]t)\s+(?:include|add)\s+(?:the\s+)?${escapedValue}\s+(?:at launch|in phase (?:one|1))\s*,\s*(?:though|although|but)\s+(?:we|i)\s+(?:might|may|could)\s+add\s+(?:it|them)\s+in phase (?:two|2)\b`, "i").exec(phaseLine) : null;
+    const phaseExclusion = phase && phaseStart >= 0 && range.start < phaseStart + phase.index + phase[0].length
+      && range.end > phaseStart + phase.index;
+    if (phaseExclusion && p.polarity === "exclude") {
+      const primary = phase[0].split(",")[0].trimEnd();
+      range = { start: phaseStart + phase.index, end: phaseStart + phase.index + primary.length };
+      quote = original.slice(range.start, range.end);
+    }
     // A shared quote can contain opposite decisions. Anchor each deliverable
     // to its own words before applying polarity and the ordinary status rules.
     const contrast = p.field === "deliverable" ? hinglishContrast(quote, value) : null;
@@ -622,7 +637,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       // "Maybe add login later" isn't a refusal. Ask about login, don't show "No login".
       item.polarity = "include";
       lower("polarity", "the client didn't clearly rule this out");
-    } else if (item.polarity === "exclude" && /^[^\n]{0,40}?[.!,]?\s*(?:please\s+)?add\s+(?:it|one|them)\b/i.test(original.slice(range.end, bounds.end))) {
+    } else if (item.polarity === "exclude" && !phaseExclusion && /^[^\n]{0,40}?[.!,]?\s*(?:please\s+)?add\s+(?:it|one|them)\b/i.test(original.slice(range.end, bounds.end))) {
       // "Our site has no contact form. Please add it."
       item.polarity = "include";
       lower("polarity", "it says this is missing today, then asks to add it");
@@ -667,9 +682,9 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       lower("duration-unit", "The duration needs its unit");
     }
     if (p.field === "budget" && item.status === "Confirmed" && vNums.length) {
-      const currency = evidence.match(/[₹$€£]/)?.[0];
+      const currency = currencyIn(evidence);
       if (Math.max(...numbersIn(evidence)) !== Math.max(...numbersIn(value)) ||
-          currency !== value.match(/[₹$€£]/)?.[0]) {
+          currency === "mixed" || currency !== currencyIn(value)) {
         lower("amount-unit", "Check the currency and scale in " + q(evidence));
       }
     }
@@ -739,6 +754,11 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       reasons.push(`the client answered ${q(quote)} to ${q(answeredQuestion)}`);
     }
 
+    if (phaseExclusion && item.polarity === "exclude" && item.status === "Confirmed") {
+      item.rulesApplied.push("launch-exclusion");
+      reasons.push("Excluded at launch; the later phase is not committed");
+    }
+    if (phaseExclusion && item.polarity === "include") lower("future-phase", "A later phase is only a possibility", "tentative");
     item.reason = composeReason(item, reasons, p.note, masked, context);
     working.push({ item, order: range.start, hasCorrectionMarker: correction, context });
   });
@@ -772,6 +792,18 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
   const replaced = working.filter(w => w.item.field === "deliverable" &&
     w.item.status === "Confirmed" && w.item.rulesApplied.includes("correction-verified"))
     .flatMap(w => w.item.history.filter(h => h.reason === "superseded"));
+  // Keep a single present-scope decision when an AI returned both
+  // polarities from the same launch/phase-two sentence.
+  for (let i = working.length - 1; i >= 0; i--) {
+    const candidate = working[i].item;
+    if (candidate.rulesApplied.includes("future-phase") && working.some(({item}) =>
+      item.rulesApplied.includes("launch-exclusion") && normalizeValue(item.field, item.value) === normalizeValue(candidate.field, candidate.value)
+      && Math.abs(item.sourceStart - candidate.sourceStart) < 80)) {
+      const [removed] = working.splice(i, 1);
+      dropped.push({ field: candidate.field, value: candidate.value, quote: removed.item.quote,
+        proposedStatus: candidate.proposedStatus, reason: "A later possibility is not a second launch commitment; see the present-scope exclusion." });
+    }
+  }
   labelComponents(working, original);
   let items = mergeDuplicates(working.filter(({ item }) => item.field !== "deliverable" ||
     !replaced.some(h => h.sourceStart === item.sourceStart && h.sourceEnd === item.sourceEnd &&
