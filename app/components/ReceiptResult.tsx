@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { readAnswers, stamp, type Failure, type Receipt } from "@/lib/approval";
 
-export type ReceiptState = { kind: "checking" } | { kind: "repeat" }
+export type ReceiptState = { kind: "checking" } | { kind: "repeat" } | { kind: "transcript" }
   | { kind: "valid"; record: string; protectedLink: boolean; before: string }
   | { kind: "older"; version: number; now: number }
   | { kind: "unknown"; reply: string; receipt: Receipt }
@@ -31,6 +31,8 @@ function Message({ state, onAddSigned, onAddAnyway }: Props) {
   const without = (reply: string) => <div className="row-actions"><button type="button" className="btn btn-secondary" onClick={() => onAddAnyway(reply)}>Add it without the receipt</button></div>;
   if (state.kind === "checking") return null;
   if (state.kind === "repeat") return <p role="status" className="receipt-result">You already added this reply, so nothing was added twice.</p>;
+  if (state.kind === "transcript") return <p role="alert" className="receipt-result">
+    <strong>This is a corrected voice note, so it should replace the old words.</strong> Nothing was added. Select “Correct the transcript” beside the recording and paste it there. If the recording is gone, paste it over the old words in the request.</p>;
   if (state.kind === "older") return <p role="alert" className="receipt-result receipt-bad">
     <strong>This reply is for version {state.version}, and the brief is now version {state.now}.</strong> Nothing was added. Send the client a new link, or use Changes for what they asked since.</p>;
   if (state.kind === "unknown") return <section className="receipt-result" role="alert">

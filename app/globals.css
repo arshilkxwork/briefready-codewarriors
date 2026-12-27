@@ -1187,6 +1187,11 @@ a.btn {
 .voice .voice-error, .voice .voice-done, .voice audio { margin-top: 8px; }
 .voice audio { display: block; width: 100%; max-width: 26rem; }
 .voice-error { color: #a3211b; font-weight: 650; }
+.corrections, .ask-client { margin: 8px 0; padding: 10px 12px; border-radius: var(--radius-m); background: var(--missing-hl); overflow-wrap: anywhere; }
+.corrections ul { margin: 4px 0 0; padding-inline-start: 1.1em; }
+.corrections p { margin: 4px 0 0; }
+.ask-client { background: var(--line-soft); }
+.ask-client .row-actions { margin-top: 8px; }
 .receipt-result { border-radius: var(--radius-m); padding: 12px 16px; margin-bottom: 1rem; background: var(--unclear-hl); }
 .receipt-ok { background: var(--confirmed-hl); color: #0d4a36; }
 .receipt-bad { background: #fdeeed; color: #7d1712; }

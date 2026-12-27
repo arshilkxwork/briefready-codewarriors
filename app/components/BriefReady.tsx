@@ -37,6 +37,7 @@ import ReviewStep from "./ReviewStep";
 import { defaultClient, parseThread } from "@/lib/threads";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { scopeCoverage } from "@/lib/coverage";
+import { addTranscript, takeTranscriptReply } from "@/lib/transcriptLink";
 import { SKIPPED_RULE } from "@/lib/skipped";
 import { localAnalysis } from "@/lib/local";
 import { replyHint, formatValue, FIELD_LABELS } from "@/lib/templates";
@@ -422,6 +423,7 @@ export default function BriefReady() {
   // A reply with a receipt is checked before it can confirm anything.
   async function submitReply() {
     if (!reply.trim() || receipt?.kind === "checking") return;
+    if (takeTranscriptReply(reply)) return setReceipt({ kind: "transcript" });
     if (!hasReceipt(reply)) {
       setReceipt(null);
       return addReply(reply);
@@ -679,8 +681,8 @@ export default function BriefReady() {
               {FIELD_LABELS[i.field]} · {i.polarity === "exclude" ? "Exclude " : ""}{formatValue(i)} · {i.status}
             </span>)}
           </div>}
-          <VoiceNote key={audioReset} onPlayback={setPlayback} id="request-voice" sample disabled={phase === "loading"} onText={(t) => {
-            setText((old) => (old.trim() ? `${old.trimEnd()}\n${t}` : t));
+          <VoiceNote key={audioReset} onPlayback={setPlayback} id="request-voice" sample disabled={phase === "loading"} onText={(t, before) => {
+            setText((old) => addTranscript(old, t, before));
             if (phase === "error") { setError(null); setPhase("idle"); }
             inputRef.current?.focus();
           }} />

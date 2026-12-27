@@ -861,14 +861,66 @@ await check("Voice note · cancel keeps the recording local, corrections reach t
   same(uploads,0);
   await voice("note.wav",wav());
   await button("I have permission, transcribe").click();
-  await button("Copy transcript for client review").click();
+  // Too long for a link, so the text itself is offered.
+  await page.getByLabel("Review transcript").fill("Website chahiye with login. ".repeat(250));
+  await button("Copy transcript as text").click();
   const transcript = await page.evaluate(()=>navigator.clipboard.readText());
-  if (!transcript.includes("Website chahiye with login. Maybe blog later.") || !transcript.includes("Reply with the corrected text")) throw Error(transcript);
+  if (!transcript.includes("Website chahiye with login.") || !transcript.includes("Reply with the corrected text")) throw Error(transcript);
   await page.getByLabel("Review transcript").fill("Website with no login.");
   await button("Use reviewed transcript").click();
   same(await page.locator("#request").inputValue(),"Website with no login.");
   same(uploads,1);
   page.off("request",count);
+});
+await check("Voice note · the client corrects the transcript on their own page", async () => {
+  await fresh();
+  await page.locator("#request").fill("From our call:");
+  await voice("note.wav", wav());
+  await button("I have permission, transcribe").click();
+  await page.locator(".voice-done").waitFor();
+  const [client] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: "Open the client's page" }).click()]);
+  watch(client);
+  const box = client.getByLabel("Your voice note, in writing");
+  same(await box.inputValue(), "Website chahiye with login. Maybe blog later.");
+  await client.getByText("No corrections.", { exact: false }).waitFor();
+  await box.fill("Website chahiye, no login. Maybe blog later.");
+  await client.reload();
+  same(await box.inputValue(), "Website chahiye, no login. Maybe blog later.");
+  const seen = same(await client.locator(".corrections").innerText(), "1 correction\n“with” is now “no”");
+  await shot("client-transcript", client);
+  await button("Copy my reply", client).click();
+  const reply = await client.evaluate(() => navigator.clipboard.readText());
+  await client.close();
+  await page.bringToFront();
+  await page.getByLabel("Review transcript").click();
+  await page.keyboard.press("ControlOrMeta+v");
+  same(await page.getByLabel("Review transcript").inputValue(), "Website chahiye, no login. Maybe blog later.");
+  await page.getByText("This is the text your client sent back.").waitFor();
+  await page.locator(".voice").scrollIntoViewIfNeeded();
+  await shot("voice-corrected");
+  await button("Use reviewed transcript").click();
+  same(await page.locator("#request").inputValue(), "From our call:\nWebsite chahiye, no login. Maybe blog later.");
+  // A second correction replaces the first text.
+  await button("Correct the transcript").click();
+  await page.getByLabel("Review transcript").fill("Website chahiye, no login. Maybe gallery later.");
+  await button("Use reviewed transcript").click();
+  same(await page.locator("#request").inputValue(), "From our call:\nWebsite chahiye, no login. Maybe gallery later.");
+  await button("Check locally").click();
+  await page.locator(".results").waitFor(); await openSteps();
+  same(await shown(), "confirmed website; confirmed, excluded no login; unclear gallery");
+  same(await replay("gallery").innerText(), "Replay 0:00 in the voice note · corrected in the transcript");
+  // The same reply isn't an extra message from the client.
+  await page.locator("#reply").fill(reply);
+  await button("Add reply and check again").click();
+  await page.getByText("This is a corrected voice note", { exact: false }).waitFor();
+  same((await page.locator("#request").inputValue()).split("\n").length, 2);
+  return seen.replace("\n", ": ");
+});
+await check("Voice note · a cut transcript link opens nothing", async () => {
+  await page.goto(`${base}/transcript#t1=%%%`);
+  await page.getByRole("heading", { name: "This link is incomplete" }).waitFor();
+  await page.goto(`${base}/transcript#t1=V2Vic2l0ZQ`);
+  same(await page.getByLabel("Your voice note, in writing").inputValue(), "Website");
 });
 await check("Voice note · the sample recording plays and is transcribed without a file", async () => {
   await fresh();
