@@ -356,6 +356,38 @@ await check("Signed link · expired, and the server can't be reached", async () 
   await client.getByText("Signed", { exact: true }).waitFor();
   await client.close();
 });
+await check("Private review · a forwarded link needs the separate code and returns a matching receipt", async () => {
+  await locally("Need a website. Budget under 50k.");
+  await page.getByLabel("Project · website", {exact:true}).first().check();
+  await page.getByLabel("Require a separate recipient code").check();
+  await button("Create signed link").click();
+  const code = await page.locator(".recipient-option code").innerText();
+  const link = await page.getByRole("link",{name:"Open client view"}).getAttribute("href");
+  if (!link.includes("#private=") || link.includes(code) || link.includes("website")) throw Error("Incorrect private link");
+  const client = await context.newPage();
+  watch(client);
+  await client.goto(base+link);
+  const input = client.getByLabel("Recipient code",{exact:true});
+  await input.fill("wrong code");
+  await button("Open review",client).click();
+  await client.getByRole("alert").filter({hasText:"Check your code and link"}).waitFor();
+  same(await client.locator("fieldset").count(),0);
+  await input.fill(code);
+  await button("Open review",client).click();
+  await client.getByText("Signed",{exact:true}).waitFor();
+  await client.getByLabel("Approve",{exact:true}).check();
+  await button("Create my approval receipt",client).click();
+  await client.locator(".receipt").waitFor();
+  await button("Copy my reply",client).click();
+  const reply = await client.evaluate(()=>navigator.clipboard.readText());
+  await client.close();
+  await page.bringToFront();
+  await page.reload();
+  await page.locator("#reply").fill(reply);
+  await button("Add reply and check again").click();
+  await page.locator(".receipt-ok").filter({hasText:"separate code"}).waitFor();
+});
+
 await check("Signing not available · the link still works and says it's unsigned", async () => {
   await page.route("**/api/approval", (route) => route.fulfill({ status: 503, json: { ok: false, reason: "not_configured" } }));
   await locally(N);

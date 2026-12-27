@@ -7,6 +7,7 @@ import { retrySeconds } from "@/lib/http";
 import { openLines, proposalLines } from "@/lib/proposals";
 import { reviewPath } from "@/lib/share";
 import { EXPIRY_DAYS, signedPath, signLines, stamp, type Failure } from "@/lib/approval";
+import { protectReview } from "@/lib/recipient";
 import CopyButton from "./CopyButton";
 
 type Comparison = { model: string; lines: string[]; invented?: number[] };
@@ -61,9 +62,9 @@ const WHY_UNSIGNED: Partial<Record<Failure, string>> = {
   not_configured: "Signed links aren't set up on this server.",
   rate_limited: "Too many links were signed in the last minute.",
 };
-type Link = { for: string; path: string; expires: number | null; why: string };
+type Link = { for: string; path: string; expires: number | null; why: string; code?: string };
 
-export function ClientReview({ items, brief, checklist, version }: { items: ReviewItem[]; brief: EditableBrief; checklist: EditableChecklist; version: number }) {
+export function ClientReview({ items, brief, checklist, version, onIssue }: { onIssue: (id:string, protectedLink:boolean)=>void; items: ReviewItem[]; brief: EditableBrief; checklist: EditableChecklist; version: number }) {
   const proposals = proposalLines(brief, checklist);
   const [votes, setVotes] = useState<Record<string,string>>({});
   const lines = [...new Set([...brief.filter(s => !s.edited && s.itemIds.length).map(s => s.label + " · " + s.value),
@@ -71,20 +72,34 @@ export function ClientReview({ items, brief, checklist, version }: { items: Revi
   const [selected,setSelected] = useState<string[]>([]);
   const [days,setDays] = useState<number>(7);
   const [busy,setBusy] = useState(false);
+  const [privateLink,setPrivateLink] = useState(false);
+  const [failure,setFailure] = useState("");
   const [made,setMade] = useState<Link | null>(null);
   const included = lines.filter(line=>selected.includes(line));
   const plain = reviewPath(included);
   // A link belongs to the lines, days and version it was made for.
-  const want = JSON.stringify([included, days, version]);
+  const want = JSON.stringify([included, days, version, privateLink]);
   const link = made?.for === want ? made : null;
   async function create() {
-    if (!plain) return;
+    if (!plain || busy) return;
     setBusy(true);
-    const signed = await signLines(included, version, days);
-    const path = signed.ok ? signedPath({ ...signed.link, lines: included }) : null;
-    setMade(signed.ok && path ? { for: want, path, expires: signed.link.expires, why: "" }
-      : { for: want, path: plain, expires: null, why: (!signed.ok && WHY_UNSIGNED[signed.reason]) || "The signing service couldn't be reached." });
-    setBusy(false);
+    setMade(null);
+    setFailure("");
+    try {
+      const signed = await signLines(included, version, days);
+      const path = signed.ok ? signedPath({ ...signed.link, lines: included }) : null;
+      if (signed.ok && path) {
+        const destination = privateLink ? await protectReview(path) : {path};
+        onIssue(signed.link.id, privateLink);
+        setMade({for:want, ...destination, expires:signed.link.expires, why:""});
+      } else if (privateLink) {
+        setFailure("Could not protect this review. No link was created. Try again.");
+      } else {
+        setMade({for:want, path:plain, expires:null, why:(!signed.ok && WHY_UNSIGNED[signed.reason]) || "The signing service couldn't be reached."});
+      }
+    } catch {
+      setFailure("Could not create this review. Check your connection and try again.");
+    } finally { setBusy(false); }
   }
   return <div className="client-preview">
     <h3>You propose</h3>
@@ -98,6 +113,12 @@ export function ClientReview({ items, brief, checklist, version }: { items: Revi
         onChange={e=>setSelected(e.target.checked ? [...selected,line] : selected.filter(l=>l!==line))}/> {line}</label></p>)}
       {!lines.length && <p>Add a proposal first.</p>}
       {included.length > 0 && !plain && <p>Shorten the selected items or share fewer at once.</p>}
+      {plain && <div className="recipient-option">
+        <label><input type="checkbox" checked={privateLink} disabled={busy}
+          onChange={e=>{ setPrivateLink(e.target.checked); setFailure(""); setMade(null); }}/> Require a separate recipient code</label>
+        <p className="group-note">Send the code through a second channel you already trust, such as the client&apos;s known phone number. A forwarded link alone won&apos;t open. This checks access to both channels, not legal identity.</p>
+      </div>}
+      {failure && <p role="alert">{failure}</p>}
       {plain && <div className="row-actions">
         <label htmlFor="link-days">Link works for</label>
         <select id="link-days" value={days} onChange={e=>setDays(Number(e.target.value))}>
@@ -108,12 +129,17 @@ export function ClientReview({ items, brief, checklist, version }: { items: Revi
       {link && <div className={`link-made${link.expires ? "" : " link-unsigned"}`}>
         <p role="status">{link.expires ? `Signed link for version ${version}. It stops working on ${stamp(link.expires)}.`
           : `${link.why} This link is unsigned: it doesn't expire, and an edited copy can't be spotted.`}</p>
+        {link.code && <div className="recipient-option">
+          <strong>Send separately</strong>
+          <p>Save the code before you leave this page. It cannot be recovered.</p>
+          <code>{link.code}</code> <CopyButton label="Copy recipient code" getText={()=>link.code!}/>
+        </div>}
         <div className="row-actions">
           <a href={link.path} target="_blank" rel="noreferrer">Open client view</a>
           <CopyButton key={link.path} label="Copy review link" getText={()=>window.location.origin + link.path}/>
         </div>
       </div>}
-      <p className="group-note">Signing sends a fingerprint (SHA-256) of the chosen lines to our server, never the lines. The lines travel inside the link, so anyone with the link can read them: leave out private details. A signed link can&apos;t be edited unnoticed, but it can&apos;t be called back before it expires, and nothing here checks who the client is.</p>
+      <p className="group-note">Signing sends a fingerprint (SHA-256) of the chosen lines to our server, never the lines. Anyone with an ordinary link can read the lines. A recipient code encrypts them. Omit private details. A signed link can&apos;t be edited unnoticed, but it can&apos;t be called back before it expires. Only the latest link created in this draft is matched automatically.</p>
     </section>
     <details>
       <summary>Preview client approval</summary>
