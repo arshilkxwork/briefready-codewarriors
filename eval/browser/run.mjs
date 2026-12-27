@@ -449,6 +449,25 @@ await check("Scope changes · AI that confirms everything still leaves a maybe o
   await button("Client agreed: save version 2").click();
   return page.locator(".saved-version summary").innerText();
 });
+await check("Scope changes · local rules can take over from a slow AI", async () => {
+  await locally("Need a website. 5 pages with login. Budget under 50k.");
+  await button("Save as version 1").click();
+  let answer;
+  await page.route("**/api/analyze", async (route) => { await new Promise((done) => { answer = done; }); await route.fulfill({ status: 500, json: {} }).catch(() => {}); });
+  await page.locator("#later").fill("Add a gallery. Drop the login.");
+  await button("Find changes with AI").click();
+  await page.getByRole("button", { name: "Comparing…" }).waitFor();
+  await button("Find changes locally").click();
+  await page.locator(".change-list").waitFor();
+  await button("Find changes with AI").waitFor();
+  const before = await page.locator(".change-list").innerText();
+  answer();
+  await page.waitForTimeout(300);
+  await page.unroute("**/api/analyze");
+  if (!before.includes("Read by local rules.")) throw new Error(before);
+  same(await page.locator(".change-list").innerText(), before);
+  return changes();
+});
 await check("Scope changes · no network falls back to local rules and says so", async () => {
   await page.locator("#later").fill("Add a gallery.");
   await context.setOffline(true);
