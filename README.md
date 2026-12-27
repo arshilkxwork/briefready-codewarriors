@@ -8,7 +8,7 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 
 **CodeWarriors India 2026 · Round 3 · Team ayanalamxnaruto**
 
-![BriefReady checking the message below. The verdict is Blocked because 50,000 breaks the client's limit of under 50k. A line under it says BriefReady blocked 2 unconfirmed promises, the app and the login.](docs/review-screen.png)
+![BriefReady checking the message below. The verdict is Blocked because 50,000 breaks the client's limit of under 50k. A line under it says 2 items are held back until the client agrees, the app and the login.](docs/review-screen.png)
 
 ## New in Round 3
 
@@ -22,7 +22,7 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 | **Scope change tracker** | Compare added, changed, dropped and open items with the client's words. Refresh restores the draft comparison. After agreement the brief, checklist, price check, share options and exports update together. | The freelancer decides the fee and records the agreement. |
 | **Voice notes** | Choose the language, confirm permission and review the transcript before adding it. Replay matched segments and correct the words. | Recognition can reverse exclusions. Copy the transcript for client correction before accepting it. [Synthetic recordings and actual failures](docs/voice-checks.md). |
 
-The results page opens with a verdict: **Blocked** for a failed price limit, **Ask first** for missing details, unclear work or unknown currency, and **Safe** only when a readable quote fits a known currency and no decisions or details are outstanding. Under it is the number of unconfirmed promises the checks stopped. Five buttons jump to each step, and the brief can be copied as Markdown or saved as a PDF.
+The results page opens with a verdict: **Blocked** for a failed price limit, **Ask first** for missing details, unclear work or unknown currency, and **Safe** only when a readable quote fits a known currency and no decisions or details are outstanding. Words such as “unlimited revisions” or “including hosting” get a cost warning there, and open-ended work is never Safe. Under it is the number of items held back until the client agrees. Five buttons jump to each step, and the brief can be copied as Markdown or saved as a PDF.
 
 **Final judge-case retest:** [19 new regressions, implementation notes and actual test output](docs/judge-regressions.md). A request for two more pages uses the saved exact count; the same follow-up cannot silently add them again. USD/INR values are not compared as if they were the same currency. Provider credentials and deployment settings were not changed.
 
@@ -197,7 +197,7 @@ These are proposals for after the event. [Full implementation and release gates]
 
 | Round 1 promise | Round 2 | Round 3 | Evidence still needed |
 |---|---|---|---|
-| Separate decisions from guesses | Status checks and linked quotes | One verdict and the count of blocked promises | Independent labels on unseen requests |
+| Separate decisions from guesses | Status checks and linked quotes | One verdict and the count of items held back | Independent labels on unseen requests |
 | Read the conversation | Client selection, corrections and conflicts | Later messages compared with an agreed version, and voice notes | Consented client threads and real recordings |
 | Get answers in one reply | Questions, reply hints and a review link | Signed links with a dated receipt | Timed trials with participants |
 | Compare with plain AI | A side-by-side view and an evaluation runner | The comparison moved to the top of the results | 50 paired live results |
