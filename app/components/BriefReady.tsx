@@ -13,6 +13,7 @@ import { beforeReview, checkReceipt, hasReceipt, replyBody, withoutReceipt } fro
 import { versionDraft } from "@/lib/versionDraft";
 import type { Baseline } from "@/lib/changes";
 import { proposalLines } from "@/lib/proposals";
+import { addPrices } from "@/lib/quote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
@@ -261,7 +262,7 @@ export default function BriefReady() {
     });
   }
 
-  function saveScope(next: Baseline | null, message?: string) {
+  function saveScope(next: Baseline | null, message?: string, extra = "") {
     if (next && message && result) {
       const updated = versionDraft(next, result, analyzedText, message);
       // Keep unaccepted manual edits as proposals, never as agreed scope.
@@ -271,6 +272,8 @@ export default function BriefReady() {
       applyResult(updated.result, updated.text, {kind:"local"}, false);
       setChecklist([...freshChecklist(updated.result), ...proposals.map((text, i) =>
         ({id:`proposal-${next.version}-${i}`, text, edited:true}))]);
+      // The agreed extra is part of the price from now on.
+      setPrice(addPrices(price, extra) ?? price);
     }
     setBaseline(next);
     setFollowUp({message:""});
@@ -857,7 +860,7 @@ export default function BriefReady() {
                   </ReviewStep>
 
                   <ReviewStep id="step-changes" title="5 · Track scope changes" startOpen={!!baseline || !!followUp.message}>
-                    <ScopeChanges items={result.items} proposed={proposed} baseline={baseline} onBaseline={saveScope} followUp={followUp} onFollowUp={setFollowUp} />
+                    <ScopeChanges items={result.items} price={price} proposed={proposed} baseline={baseline} onBaseline={saveScope} followUp={followUp} onFollowUp={setFollowUp} />
                   </ReviewStep>
                   </>)}
                 </>

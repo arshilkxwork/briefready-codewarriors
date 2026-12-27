@@ -1204,6 +1204,10 @@ a.btn {
 .change-group li { padding: 5px 0; }
 .change-group q { display: block; color: var(--ink-soft); }
 .change-group .group-note { display: block; }
+.change-price { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; }
+.change-price h3 { margin: 0 0 6px; font-size: 1.1rem; }
+.change-price input { padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; width: 9rem; max-width: 100%; }
+.extra-problem { color: #8a4b00; font-weight: 600; }
 .change-added { border-color: var(--confirmed); }
 .change-changed { border-color: var(--focus); }
 .change-dropped { border-color: #a3211b; }

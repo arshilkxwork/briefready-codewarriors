@@ -31,7 +31,8 @@ const analysis = z.object({
   });
 export const StoredDraft = z.object({
   // Drafts saved before versions existed don't have this.
-  baseline: z.object({ version: z.int().positive(), savedAt: text, items: scope, open: scope }).nullish(),
+  baseline: z.object({ version: z.int().positive(), savedAt: text, items: scope, open: scope,
+    extras: z.array(z.object({ version: z.int().positive(), price: text, time: text })).optional() }).nullish(),
   text, analyzedText: text, clientName: text.nullable(),
   origin: z.discriminatedUnion("kind", [
     z.object({kind:z.literal("local")}),
@@ -46,6 +47,8 @@ export const StoredDraft = z.object({
   price: text.optional(),
   followUp: z.object({
     message: text,
+    price: text.optional(),
+    time: text.optional(),
     comparison: z.object({ result: analysis, note: text }).optional(),
   }).optional(),
 });
