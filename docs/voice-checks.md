@@ -16,4 +16,19 @@ Hindi lost seven pages, reversed the login exclusion and changed the currency. H
 
 Generate mono PCM WAV with eSpeak NG 1.52, 145 words per minute and 22,050 Hz. Use en-us for English, hi for Hindi and concatenate hi, en-us, hi, en-us for the four Hinglish phrases. Use each clip once in a fresh draft. Record the language setting, exact words, uncertainty flag and any changes to quantities, currency and exclusions. Recheck every decision against playback.
 
-The three clips are synthetic. They cannot estimate accuracy on real WhatsApp notes. The new language hints and review controls were tested with fixtures only. A new live run and consented client testing remain pending.
+The three clips are synthetic. They cannot estimate accuracy on real WhatsApp notes. The new language hints and review controls were tested with fixtures only. Consented client testing remains pending.
+
+## Second run after the language setting was added
+
+The same day, three new synthetic clips went through the live site, each made with the macOS speech voices. The words came back well, in Hindi script. The brief then lost items because the AI named them in English and the checker compared spellings: "website" against "वेब साइट", "login" against "लोगिन" and "लाजिन", "gallery" against "गैलरी".
+
+The checker now reads Hindi script as Hinglish before it applies any rule, and shows the client's own words. Replaying the saved AI answers gives this.
+
+| Transcript | Before | Now |
+|---|---|---|
+| मुझे अपनी दुकान के लिए एक वेब साइट चाहिए, 5 पेज चाहिए, बजट 20,000 रुपए है, लोगिन नहीं चाहिए. | 5 pages and the budget | Website, 5 pages, the budget and no login |
+| गया वेब साइट चाहिए विद गैलरी, लाजिन नहीं चाहिए, बजिट 50,000 से कम, शायद बलाग बाद में. | No project found | Website, gallery, no login, under 50,000 and an open question |
+
+Silence returned "Thank you." and, with the Hindi setting, "झाल झाल". Both claimed to last 29.98 seconds, even in a one-second file. A real "Thank you." ended after 0.58 seconds. A word or two stretched over 20 seconds or more now counts as no speech, and so does a transcript with only punctuation, which is what background noise gave.
+
+These clips are synthetic too. Recordings of real people are still untested.
