@@ -64,6 +64,7 @@ const STEPS = [
 ];
 
 const STORE_KEY = "briefready:v2";
+const FIRST_SAMPLES = 4;
 
 function waitText(seconds: number): string {
   return "in " + seconds + (seconds === 1 ? " second" : " seconds");
@@ -445,6 +446,13 @@ export default function BriefReady() {
   const recheckWithAI = <button type="button" className="btn btn-secondary btn-small" disabled={phase === "loading" || wait > 0}
     onClick={() => void analyze(text, { keepEdits })}>{wait ? "Recheck with AI " + waitText(wait) : "Recheck with AI"}</button>;
 
+  const sampleButton = (s: Sample) => <li key={s.id}>
+    <button type="button" className="sample" disabled={phase === "loading"} onClick={() => runSample(s)}>
+      <span className="sample-label">{s.label}</span>
+      <span className="sample-hint">{s.hint}</span>
+    </button>
+  </li>;
+
   return (
     <main className="page">
       <header className="masthead">
@@ -455,10 +463,9 @@ export default function BriefReady() {
       </header>
 
       <section className="intake" aria-labelledby="intake-title">
-        <h1 id="intake-title">Paste the client&apos;s message. See what they actually agreed to.</h1>
+        <h1 id="intake-title"><span>Paste the client&apos;s message.</span> <span>See what they actually agreed to.</span></h1>
         <p className="lede">
-          BriefReady sorts a request into what the client confirmed, what&apos;s unclear and what&apos;s missing,
-          shows the evidence, and writes questions you can send back. Check the draft before quoting.
+          See what&apos;s confirmed, unclear and missing, with the client&apos;s own words as evidence and questions ready to send back.
         </p>
 
         <form
@@ -490,16 +497,11 @@ export default function BriefReady() {
                 e.currentTarget.form?.requestSubmit();
               }
             }}
-            placeholder={"Paste an email, a DM or a WhatsApp chat. For example:\nNeed a website for my bakery, about 5 pages. Maybe online orders later. No login."}
-            rows={7}
+            placeholder={"Paste an email, a DM or a WhatsApp chat, like:\nNeed a bakery website, about 5 pages. Maybe orders later. No login."}
+            rows={4}
             aria-describedby="request-meta privacy-note"
             spellCheck={false}
           />
-          <VoiceNote key={audioReset} onPlayback={setPlayback} id="request-voice" sample disabled={phase === "loading"} onText={(t) => {
-            setText((old) => (old.trim() ? `${old.trimEnd()}\n${t}` : t));
-            if (phase === "error") { setError(null); setPhase("idle"); }
-            inputRef.current?.focus();
-          }} />
           <div className="intake-meta" id="request-meta">
             <span className={overLimit ? "count over" : "count"}>
               {text.length.toLocaleString("en-IN")} / {MAX_INPUT_CHARS.toLocaleString("en-IN")} characters
@@ -520,12 +522,6 @@ export default function BriefReady() {
               <span className="thread-tip">Chats work too: one “Name: message” per line.</span>
             )}
           </div>
-          {preview && preview.items.length > 0 && <div className="preview" aria-live="polite" aria-atomic="true">
-            <strong>As you type · Local rules</strong>
-            {preview.items.slice(0,4).map(i => <span key={i.id}>
-              {FIELD_LABELS[i.field]} · {i.polarity === "exclude" ? "Exclude " : ""}{formatValue(i)} · {i.status}
-            </span>)}
-          </div>}
           {result && hasEdits && sameClient && (
             <label className="group-note">
               <input type="checkbox" checked={keepChecked} onChange={e => setPreserve(e.target.checked)} />
@@ -606,27 +602,38 @@ export default function BriefReady() {
               ) : null}
             </section>
           ) : null}
+          {preview && preview.items.length > 0 && <div className="preview" aria-live="polite" aria-atomic="true">
+            <strong>As you type · Local rules</strong>
+            {preview.items.slice(0,4).map(i => <span key={i.id}>
+              {FIELD_LABELS[i.field]} · {i.polarity === "exclude" ? "Exclude " : ""}{formatValue(i)} · {i.status}
+            </span>)}
+          </div>}
+          <VoiceNote key={audioReset} onPlayback={setPlayback} id="request-voice" sample disabled={phase === "loading"} onText={(t) => {
+            setText((old) => (old.trim() ? `${old.trimEnd()}\n${t}` : t));
+            if (phase === "error") { setError(null); setPhase("idle"); }
+            inputRef.current?.focus();
+          }} />
           <p className="privacy" id="privacy-note">
-            Local checks stay in this tab and recognise common terms. Choosing AI analysis sends your original to our server,
-            which masks some identifiers before calling AI. A voice note is sent unmasked to Groq only to be written down. If Groq is busy or unavailable, Cloudflare may receive the same masked text. Masking can miss details. Remove sensitive information first.
-            Drafts stay in tab storage until cleared or closed.
+            <strong>Check with AI</strong> understands more wording. Your text goes to our server, which masks likely identifiers before an
+            AI reads it. Masking can miss some, so remove anything sensitive first. <strong>Check locally</strong> is instant and stays in this
+            tab, but knows common terms only.
           </p>
+          <details className="privacy">
+            <summary>More about privacy</summary>
+            <p>Groq reads the masked text. If it is busy or unavailable, Cloudflare may receive the same masked text. A voice note goes to Groq
+              unmasked, only to be written down. Drafts stay in tab storage until cleared or closed.</p>
+          </details>
         </form>
 
         <div className="samples" aria-labelledby="samples-title">
-          <h2 id="samples-title">Or try to break it</h2>
-          <p className="group-note">Handwritten mistakes show how the rules work. Switch to archived model output to compare.</p>
-          <label><input type="checkbox" checked={replay} onChange={e => setReplay(e.target.checked)} /> Replay recorded proposals where available</label>
-          <ul>
-            {SAMPLES.map((s) => (
-              <li key={s.id}>
-                <button type="button" className="sample" disabled={phase === "loading"} onClick={() => runSample(s)}>
-                  <span className="sample-label">{s.label}</span>
-                  <span className="sample-hint">{s.hint}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <h2 id="samples-title">No message handy? Try an example</h2>
+          <p className="group-note">Each starts with mistakes we planted, so you can watch the checks catch them.</p>
+          <ul>{SAMPLES.slice(0, FIRST_SAMPLES).map(sampleButton)}</ul>
+          <details className="more-samples">
+            <summary>{SAMPLES.length - FIRST_SAMPLES} more, including chats and bad input</summary>
+            <ul>{SAMPLES.slice(FIRST_SAMPLES).map(sampleButton)}</ul>
+          </details>
+          <label><input type="checkbox" checked={replay} onChange={e => setReplay(e.target.checked)} /> Use a saved AI answer instead, where we have one</label>
         </div>
       </section>
 
@@ -644,8 +651,8 @@ export default function BriefReady() {
             {origin.kind === "live" ? "Live analysis · " + origin.model + " · Checked against the original text."
               : origin.kind === "local" ? "Local rules · Review the original for missed details."
               : origin.kind === "saved" ? "Saved AI answer · " + origin.model + " · From an earlier check of this same message, not a new one."
-              : origin.origin === "recorded" ? "Recorded output · " + origin.model + " · Rules applied locally."
-              : "Teaching example · Handwritten proposals with deliberate mistakes. Checked locally."}
+              : origin.origin === "recorded" ? "Saved AI answer · " + origin.model + " · Checked again in this tab."
+              : "Example · We planted the mistakes. The checks are the real ones."}
           </p>
           {(origin.kind === "local" || (origin.kind === "saved" && error?.code === "timeout")) && !stale && !(baseline && baseline.version > 1) && <div className={`recheck${fellToLocal ? " unread" : ""}`}>
             {fellToLocal && <p role="status"><strong>This recheck used local rules, not AI.</strong> The example&apos;s answer was saved earlier and doesn&apos;t cover the new reply. Local rules can miss unusual wording.</p>}
@@ -823,6 +830,7 @@ export default function BriefReady() {
           BriefReady doesn&apos;t set prices, estimate or schedule work. It checks your price only against the limit the client wrote. Built for
           CodeWarriors India 2026.
         </p>
+        <p><a href="https://github.com/arshilkxwork/briefready-codewarriors">Source code and documentation</a></p>
       </footer>
     </main>
   );

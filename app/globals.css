@@ -132,7 +132,11 @@ textarea {
   font-weight: 750;
   font-variation-settings: "wdth" 78, "opsz" 72;
   letter-spacing: -0.02em;
-  max-width: 18ch;
+}
+
+/* Breaks between the two sentences first. */
+.intake h1 span {
+  display: inline-block;
 }
 
 .lede {
@@ -298,6 +302,17 @@ a.btn {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.samples label {
+  display: block;
+}
+
+.samples summary,
+.samples label {
+  margin-top: 12px;
+  font-size: 0.9rem;
+  cursor: pointer;
 }
 
 .sample {
@@ -1036,7 +1051,13 @@ a.btn {
   .masthead {
     flex-direction: column;
     gap: 2px;
-    padding-bottom: 18px;
+    padding-bottom: 14px;
+  }
+  .intake {
+    row-gap: 14px;
+  }
+  #request {
+    min-height: 120px;
   }
   .samples ul {
     grid-template-columns: 1fr;

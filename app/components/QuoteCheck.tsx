@@ -25,7 +25,7 @@ export default function QuoteCheck({ items, text, missing, proposed, stale }: { 
       <div className="row-actions">
         <input id="quote-price" inputMode="decimal" autoComplete="off" value={price} maxLength={30}
           placeholder="Your price" onChange={e => setPrice(e.target.value)} />
-        <button type="button" className="btn btn-secondary" onClick={()=>setPrice(String(limit.cents/100))}>{firm ? "Try the boundary" : "Try the client’s figure"}</button>
+        <button type="button" className="btn btn-secondary" onClick={()=>setPrice(String(limit.cents/100))}>Try {firm && "exactly "}{limit.currency}{(limit.cents/100).toLocaleString("en-IN")}</button>
       </div>
       <p role="status">{price.trim() ? comparePrice(limit, price) : "Use the same currency as the original request."}</p>
     </>}
