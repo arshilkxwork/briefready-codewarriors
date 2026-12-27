@@ -7,6 +7,8 @@ import { limitIn, limitLabels, precisionContext, withLimit } from "./precision";
 import { describesSomethingElse } from "./aside";
 import { listRuling } from "./lists";
 import { ownAdvice, pastProject, revisedLater } from "./past";
+import { clientWording } from "./sameWords";
+import { hinglish, soundsAlike } from "./hindi";
 import type { Proposal } from "./schema";
 import { locateInMasked, toOriginalRange, unmaskString, type Masked } from "./mask";
 import { findAcceptance, messageAt, speakerRole, type ParsedThread, type ThreadMessage } from "./threads";
@@ -42,6 +44,8 @@ export type CheckContext = {
   masked: Masked;
   thread: ParsedThread;
   clientName: string | null;
+  // The text is a reading of Hindi script, so English words in it are spelled by ear.
+  byEar?: boolean;
 };
 
 export type CheckResult = {
@@ -90,7 +94,7 @@ const NUMBER_WORDS: Record<string, number> = {
 // Every number a piece of text mentions, including "20k", "1.5 lakh", "five".
 export function numbersIn(text: string): number[] {
   const out: number[] = [];
-  const t = text.toLowerCase().replace(/हज[़]?ार/g, "thousand");
+  const t = hinglish(text).toLowerCase();
   for (const m of t.matchAll(/(\d+(?:[.,]\d+)*)\s*(k|thousand|haz+a+r|lakh|lac|l|cr|crore|st|nd|rd|th)?\b/g)) {
     const raw = m[1];
     const n = Number(raw.replace(/,(?=\d{2,3}\b)/g, "").replace(/,/g, ""));
@@ -126,17 +130,12 @@ const STOP = new Set([
 function words(s: string): string[] {
   return s
     .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter((w) => w.length >= 3 && !STOP.has(w));
 }
 
 // Does the quote contain the value's words (allowing simple variants)?
 function valueInQuote(value: string, quote: string): boolean {
-  const translations: Record<string, string> = {
-    website: "वेबसाइट", app: "ऐप", logo: "लोगो", poster: "पोस्टर", login: "लॉगिन", booking: "बुकिंग",
-  };
-  const equivalent = translations[value.toLowerCase().trim()];
-  if (equivalent && quote.includes(equivalent)) return true;
   const vs = words(value);
   if (vs.length === 0) return true;
   const qs = words(quote);
@@ -145,8 +144,19 @@ function valueInQuote(value: string, quote: string): boolean {
   );
 }
 
+// Every word is the client's, in the client's order, within one sentence.
+function isStitched(text: string, quote: string): boolean {
+  const parts = quote.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  return parts.length >= 2 && text.toLowerCase().split(/[.!?\n]/).some((sentence) => {
+    const all = sentence.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+    let next = 0;
+    for (const w of all) if (w === parts[next]) next++;
+    return next === parts.length;
+  });
+}
+
 export function normalizeValue(field: Field, value: string): string {
-  const v = value.toLowerCase().replace(/\s+/g, " ").trim();
+  const v = hinglish(value).toLowerCase().replace(/\s+/g, " ").trim();
   if (field === "pages") {
     const nums = valueNumbers(v);
     if (nums.length > 0) return nums.join("-");
@@ -206,13 +216,14 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
 
   proposals.forEach((p, k) => {
     let value = unmaskString(masked, p.value).trim();
-    const drop = (reason: string) =>
+    const drop = (reason: string, mislabelled = false) =>
       dropped.push({
         field: p.field,
         value,
         quote: unmaskString(masked, p.quote),
         proposedStatus: p.proposedStatus,
         reason,
+        ...(mislabelled ? { mislabelled } : {}),
       });
 
     if (!value) return drop("No value was given.");
@@ -236,6 +247,14 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
             || (!match(ATTRIBUTED_PATTERNS, c.full) && ASKS_FOR_RE.test(c.full)));
     };
     let located = p.at === undefined ? locateInMasked(masked, p.quote, usedStarts, fits) : { start: p.at, end: p.at + p.quote.length };
+    // "ऑनलाइन ऑर्डर चाहिए" can leave out words from the middle. The item keeps the
+    // part the client did write, and the usual checks read the words around it.
+    if (!located && isStitched(masked.masked, p.quote)) {
+      located = locateInMasked(masked, p.value, usedStarts, fits);
+      if (!located) return drop("The quote joins words from different places in the request.", true);
+      const cut = /[\p{L}\p{M}\p{N}]/u;
+      if (cut.test(masked.masked[located.start - 1] ?? "") || cut.test(masked.masked[located.end] ?? "")) return drop("The quote joins words from different places in the request.", true);
+    }
     if (!located) return drop("The quote isn't in the request.");
     let range = toOriginalRange(masked, located.start, located.end);
     if (!range) return drop("The quote couldn't be mapped back to the request.");
@@ -320,13 +339,15 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     // An answer line ("A: No") is read together with the question above it.
     const answeredQuestion = questionForAnswer(original, range.start);
 
+    if (["deliverable", "feature"].includes(p.field) && !valueInQuote(value, quote)) value = clientWording(value, quote) ?? value;
+
     // Words in the value must appear in the quote (or the question it answers) for these fields.
     if (
       ["deliverable", "feature", "platform", "style"].includes(p.field) &&
-      !valueInQuote(value, quote) &&
+      !valueInQuote(value, quote) && !(ctx.byEar && soundsAlike(value, quote)) &&
       !(answeredQuestion && valueInQuote(value, answeredQuestion))
     ) {
-      return drop(`${q(value)} isn't in the quoted words ${q(quote)}.`);
+      return drop(`${q(value)} isn't in the quoted words ${q(quote)}.`, true);
     }
 
     if (located) usedStarts.add(located.start);
@@ -571,20 +592,21 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       : exclusionText;
     const limit = numeric ? limitIn(evidence) : null;
     // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
-    const hindiNo = limit ? null : /नहीं/.exec(quote + clause.post.split(/[।,]/)[0]);
     if (contrast?.excluded) {
       item.polarity = "exclude";
       item.rulesApplied.push("explicit-contrast");
       reasons.push("“nahi” rules out " + q(value));
     }
+    // "COD abhi nahi" quoted whole says the same as "COD" followed by "abhi nahi".
+    const valueAt = !numeric && item.polarity === "exclude" ? quote.toLowerCase().indexOf(value.toLowerCase()) : -1;
+    const ownWords = valueAt < 0 ? null : exclusionAround(nearPre + quote.slice(0, valueAt), value, quote.slice(valueAt + value.length) + clause.post);
     const ruling = p.field === "feature" || p.field === "platform" || (p.field === "deliverable" && /:\s|\n/.test(original.slice(bounds.start, range.start)))
       ? listRuling(original.slice(bounds.start, bounds.end), range.start - bounds.start, range.end - bounds.start) : null;
     const list = item.polarity === "exclude" && followsExcludedList(original.slice(bounds.start, range.start))
       && !requestAfterList(original.slice(bounds.start, range.start), original.slice(range.end, bounds.end));
-    const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : hindiNo ? { text: hindiNo[0] } : limit?.negated ? null : ruling?.kind === "no" ? { text: ruling.text }
-      : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, numeric ? quantitySuffix(clause.post) : clause.post);
+    const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : limit?.negated ? null : ruling?.kind === "no" ? { text: ruling.text }
+      : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, numeric ? quantitySuffix(clause.post) : clause.post) ?? ownWords;
     if (ruling?.kind === "later") lower("tentative", `listed under ${q(ruling.text)}`, "tentative");
-    if (/शायद|बाद में/.test(context)) lower("tentative", "The client left this open", "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".
     if (item.polarity === "include" && !exclusion && !/^(?:only|just|sirf)\b/i.test(quote) && followsExcludedList(before)
@@ -622,7 +644,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
         item.qualifier = limit.kind;
         reasons.push(limitIn(value) ? "Keep the limit as written in " + q(value)
           : q(limit.word) + " means " + withLimit(p.field, limit.kind, value));
-        if (p.field === "budget" && limit.kind === "below") reasons.push(`a price of exactly ${value.replace(/^(?:under|below|less than)\s+/i, "")} would be over it`);
+        if (p.field === "budget" && limit.kind === "below") reasons.push(`a price of exactly ${value.replace(/^(?:under|below|less than)\s+|\s+se\s+kam$/i, "")} would be over it`);
       }
     } else if (!limit && item.qualifier in limitLabels) {
       lower("unsupported-limit", "The proposed limit has no supporting words");

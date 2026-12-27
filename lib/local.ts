@@ -1,6 +1,7 @@
 // A small, deterministic candidate generator. It never calls the API.
 // The same checker, templates and source mapping run for both paths.
 import type { Field } from "./contracts";
+import { hasHindi, readHindi } from "./hindi";
 import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
@@ -11,10 +12,6 @@ import type { ReviewItem } from "./contracts";
 
 const fields: [Field, RegExp][] = [
   ["deliverable", /\b(?:landing page|(?:mobile |web |android |iOS )?app|website|site|online store|dashboard|(?:menu|business|visiting) cards?|banner|logo|poster|portfolio|brochure|web design|chatbot|flyer|\d+\s+(?:logos|posters|banners|flyers|brochures|dashboards|(?:mobile )?apps|websites|landing pages)|logos|posters|banners|flyers|brochures|websites|catalogue|e-?commerce store)\b/gi],
-  ["deliverable", /वेबसाइट|ऐप|लोगो|पोस्टर/gu],
-  ["pages", /\b(\d+)\s*पेज(?![\p{L}\p{M}])/gu],
-  ["budget", /(?<=बजट\s{0,8})\d+(?:\.\d+)?\s*हज[़]?ार/gu],
-  ["feature", /लॉगिन|संपर्क फ़ॉर्म|बुकिंग/gu],
   ["feature", /\b(?:menu(?! cards?\b)|table reservations?|reservations?|COD|cash on delivery|\d+(?:\s*[-–]\s*\d+)?\s+products?|contact form|class schedule|wish ?list|testimonials|coupons?|(?:Razorpay|Stripe|PayPal|UPI|Paytm)(?: (?:integration|payments?|checkout))?|(?:inventory|order|user|stock|staff) management|(?:push|email|SMS|WhatsApp) (?:notifications?|reminders?|alerts?)|user (?:profiles?|accounts?)|order tracking|payment gateway|(?:online )?(?:booking|payments?|orders?|ordering)|login|log in|blog(?: comments?)?|checkout|search|dark mode|cart|chat(?: button)?|newsletter|gallery|registration|sign[ -]?up|delivery tracking|reviews|(?:Google )?maps?|FAQ|analytics|authentication|admin panel|QR code|(?:WhatsApp|Telegram|call|share|download|contact|submit) button|(?:CSV|Excel|PDF|JSON) (?:export|import)|(?:export to|import from) (?:CSV|Excel|PDF|JSON)|(?:Hindi|English|multilingual|Tamil|Marathi|Urdu) support)\b/gi],
   ["platform", /\b(?:WordPress|Shopify|Webflow|React|Next\.js|Wix|Flutter|Figma)\b/gi],
   ["pages", /\b(\d+(?:\s*(?:[-–]|to|se)\s*\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|teen|cha+r|pa+nch)\s*[- ]?(?:(?:public|private)\s+)?pages?\b|\bpages\s*[:=]\s*(\d+)\b/gi],
@@ -35,18 +32,30 @@ const PAGE_WORDS: Record<string, string> = {
   ten: "10", twelve: "12", ek: "1", teen: "3", char: "4", chaar: "4", paanch: "5", panch: "5",
 };
 
-export function localProposals(prep: Prepared) {
+export function localProposals(prep: Prepared): Proposal[] {
+  // Look for Hindi in its Hinglish reading, then quote the client's own script.
+  if (hasHindi(prep.masked.masked)) {
+    const read = readHindi(prep.masked.masked);
+    return candidates(read.text).map(({ start, item }) => {
+      const at = read.toSource(start, start + item.quote.length);
+      const quote = prep.masked.masked.slice(at.start, at.end);
+      return { ...item, quote, value: item.value === item.quote.replace(/\s+/g, " ") ? quote.replace(/\s+/g, " ") : item.value };
+    });
+  }
+  return candidates(prep.masked.masked).map((h) => h.item);
+}
+
+function candidates(text: string) {
   const hits: { start: number; item: Proposal }[] = [];
   // Our question named it and the client answered no.
-  const noAnswers = [...prep.masked.masked.matchAll(/^Q: ([^\n]+)\nA: (?:No\b|Later, not in this project)/gm)].map((m) => m[1].toLowerCase());
+  const noAnswers = [...text.matchAll(/^Q: ([^\n]+)\nA: (?:No\b|Later, not in this project)/gm)].map((m) => m[1].toLowerCase());
   const refused = (field: Field, value: string) => ["deliverable", "feature", "platform"].includes(field)
     && noAnswers.some((question) => question.includes(value.toLowerCase()));
   const ruledOut = (field: Field, start: number, value: string) => {
-    const ruling = field === "feature" || field === "platform" ? listRuling(prep.masked.masked, start, start + value.length) : null;
+    const ruling = field === "feature" || field === "platform" ? listRuling(text, start, start + value.length) : null;
     return ruling?.kind === "no" && ruling.sure;
   };
   for (const [field, re] of fields) {
-    const text = prep.masked.masked;
     for (const m of text.matchAll(re)) {
       const line = text.slice(text.lastIndexOf("\n", m.index - 1) + 1, m.index);
       if (/^\s*Q:|answering our questions:/i.test(line) ||
@@ -59,8 +68,8 @@ export function localProposals(prep: Prepared) {
       const numeric = ["pages", "budget", "deadline"].includes(field);
       const eitherWay = !numeric && couldGoEitherWay(post);
       const exclude = !eitherWay && !(numeric && limitIn(before + m[0] + post)?.negated) &&
-        (/^\s*नहीं/.test(after) || exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || ruledOut(field, m.index, m[0]) || (field === "feature" || field === "platform") && surelyExcluded(line, text.slice(m.index + m[0].length)));
-      const uncertain = eitherWay || /शायद|बाद में/.test(before) || !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
+        (exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || ruledOut(field, m.index, m[0]) || (field === "feature" || field === "platform") && surelyExcluded(line, text.slice(m.index + m[0].length)));
+      const uncertain = eitherWay || !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before);
       hits.push({ start: m.index, item: {
@@ -74,14 +83,14 @@ export function localProposals(prep: Prepared) {
     if (hits.length >= 40) break;
   }
   // Include standalone numeric replies only when paired with our own field question.
-  for (const m of prep.masked.masked.matchAll(/^Q: ([^\n]+)\nA: (\d[\d,]*)[ \t]*$/gm)) {
+  for (const m of text.matchAll(/^Q: ([^\n]+)\nA: (\d[\d,]*)[ \t]*$/gm)) {
     if (hits.length >= 40) break;
     const field = /how many pages/i.test(m[1]) ? "pages" : /budget/i.test(m[1]) ? "budget" : null;
     if (!field) continue;
-    hits.push({ start: m.index, item: {field, value: m[2], quote: "A: " + m[2], qualifier:"none",
+    hits.push({ start: m.index + m[0].lastIndexOf("A: "), item: {field, value: m[2], quote: "A: " + m[2], qualifier:"none",
       polarity:"include", proposedStatus:"Confirmed", supersedes:[], note:"Numeric answer to a field question."} });
   }
-  return hits.sort((a,b) => a.start - b.start).map(h => h.item);
+  return hits.sort((a,b) => a.start - b.start);
 }
 
 export function localAnalysis(text: string, clientName?: string | null) {
