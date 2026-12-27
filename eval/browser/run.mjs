@@ -819,6 +819,21 @@ await check("A refresh keeps the typed request, the price and an unsent reply, a
   same(await page.locator(".results").count(), 0);
   return verdict.replace(/\s+/g, " ");
 });
+await check("Turning a phone sideways keeps the open step and what was typed in it", async () => {
+  try {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await locally(`${N}Maybe a blog later.`);
+    await page.locator("#reply").fill("Yes, add the blog.");
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(100);
+      same(await page.locator("#reply").isVisible(), true);
+    }
+    return same(await page.locator("#reply").inputValue(), "Yes, add the blog.");
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+});
 await check("Results open short, with one next action and work in progress left open", async () => {
   const opened = () => page.locator("details.review-step[open]").evaluateAll((all) => all.map((d) => d.id).join());
   await fresh();
