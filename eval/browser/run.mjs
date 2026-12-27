@@ -468,6 +468,23 @@ await check("Scope changes · local rules can take over from a slow AI", async (
   same(await page.locator(".change-list").innerText(), before);
   return changes();
 });
+await check("Scope changes · a slow AI gives way to local rules, then gets a longer try", async () => {
+  await locally("Need a website. 5 pages with login. Budget under 50k.");
+  await button("Save as version 1").click();
+  await page.route("**/api/analyze", () => {});
+  await page.locator("#later").fill("Add a gallery. Drop the login.");
+  await button("Find changes with AI").click();
+  const note = page.locator(".change-list > .group-note").first();
+  await note.waitFor({ timeout: 12_000 });
+  const seen = await note.innerText();
+  if (!seen.startsWith("AI is slow right now.")) throw new Error(seen);
+  same(await page.locator(".change-added li strong").innerText(), "Features · gallery");
+  await page.unroute("**/api/analyze");
+  await button("Try AI again").click();
+  await note.filter({ hasText: "Read by AI" }).waitFor();
+  await button("Find changes with AI").waitFor();
+  return seen;
+});
 await check("Scope changes · no network falls back to local rules and says so", async () => {
   await page.locator("#later").fill("Add a gallery.");
   await context.setOffline(true);
@@ -831,6 +848,28 @@ await check("No network · Check with AI falls back to a local draft", async () 
   await context.setOffline(false);
   same(items, "confirmed dark mode; confirmed login; confirmed website");
   return note;
+});
+await check("Slow AI · a local draft appears, and trying again waits longer", async () => {
+  await fresh();
+  let tries = 0;
+  await page.route("**/api/analyze", async (route) => {
+    if (++tries === 1) return;
+    await new Promise((done) => setTimeout(done, 9_000));
+    await route.continue();
+  });
+  await page.locator("#request").fill(`${N}Dark mode.`);
+  await button("Check with AI").click();
+  const note = page.locator(".results .unread").first();
+  await note.waitFor({ timeout: 12_000 });
+  const seen = await note.innerText();
+  if (!seen.startsWith("AI is slow right now. Showing a local draft.")) throw new Error(seen);
+  same(await shown(), "confirmed dark mode; confirmed website");
+  await shot("4b-slow-ai");
+  await button("Recheck with AI").click();
+  await page.locator(".source-live").waitFor({ timeout: 14_000 });
+  await page.unroute("**/api/analyze");
+  same(tries, 2);
+  return seen;
 });
 await check("Phone screen · nothing is cut off sideways", async () => {
   const phone = await browser.newContext({ ...devices["Pixel 7"] });

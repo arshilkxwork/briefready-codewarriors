@@ -1,5 +1,10 @@
 import type { AnalyzeError, AnalyzeResponse } from "./contracts";
 
+// The first AI try gives way to local rules after this long. Trying the same
+// message again waits for every fallback the server has.
+export const FIRST_WAIT_MS = 8_000;
+export const FULL_WAIT_MS = 55_000;
+
 // Retry-After may be a delay or a UTC HTTP date. A zero delay still
 // needs a one-second floor to avoid a tight retry loop.
 export function retrySeconds(header?: string | null): number | null {
