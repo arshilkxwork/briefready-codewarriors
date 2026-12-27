@@ -218,13 +218,17 @@ export function changeCount(diff: ScopeDiff): number {
 }
 
 // What the freelancer pastes back. It asks; it never says the change is agreed.
-export function changeOrderText(baseline: Baseline, diff: ScopeDiff, terms: Terms = { price: "", time: "" }): string {
+// `spokenAt` gives the time a quote was said, if it came from a voice note.
+export function changeOrderText(baseline: Baseline, diff: ScopeDiff, terms: Terms = { price: "", time: "" }, spokenAt?: (quote: string) => string | null): string {
   const out = [`Change request for version ${baseline.version} of the brief`, ""];
   let n = 0;
   const section = (title: string, lines: string[]) => {
     if (lines.length) out.push(title, ...lines.map((l) => `${++n}. ${l}`), "");
   };
-  const said = (quote: string) => `(you wrote: "${quote.replace(/\s+/g, " ").trim()}")`;
+  const said = (quote: string) => {
+    const time = spokenAt?.(quote);
+    return `(${time ? `your voice note, ${time}` : "you wrote"}: "${quote.replace(/\s+/g, " ").trim()}")`;
+  };
   section("ADDED", diff.added.map((a) => `${scopeLine(a.item)} ${said(a.item.quote)}`));
   section("CHANGED", diff.changed.map((c) => `${scopeLine(c.before)} becomes ${scopeLine(c.after)} ${said(c.after.quote)}`));
   section("DROPPED", diff.dropped.map((d) => `${scopeLine(d.before)} ${said(d.quote)}`));

@@ -1,7 +1,9 @@
 "use client";
 
-import type { Playback } from "./VoiceNote";
+import { useMemo, type ReactNode } from "react";
+import { Replay, type Playback } from "./VoiceNote";
 import type { Field, ReviewItem } from "@/lib/contracts";
+import { evidenceIn } from "@/lib/evidence";
 import { FIELD_LABELS } from "@/lib/templates";
 import { fieldLabel, itemTitle, speakerText, statusLabel } from "./labels";
 
@@ -22,7 +24,7 @@ function ItemRow({
   onSelect,
 }: {
   item: ReviewItem;
-  replay?: () => void;
+  replay: ReactNode;
   selected: boolean;
   onSelect: (id: string) => void;
 }) {
@@ -39,7 +41,7 @@ function ItemRow({
         <span className="visually-hidden">Client&apos;s words: </span>“{item.quote}”
         {who ? <span className="item-speaker"> ({who})</span> : null}
       </p>
-      {replay && <button type="button" className="link-btn" onClick={replay}>Replay spoken evidence</button>}
+      {replay}
       {item.history.length > 0 ? (
         <ul className="item-history">
           {item.history.map((h) => (
@@ -59,27 +61,27 @@ function ItemRow({
 
 export default function ReviewList({
   items,
-  playback, source,
+  playbacks, source,
   missing,
   selected,
   isProject,
   onSelect,
 }: {
   items: ReviewItem[];
-  playback: Playback | null; source: string;
+  playbacks: Playback[]; source: string;
   missing: Field[];
   isProject: boolean;
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
+  const recordings = useMemo(() => playbacks.map((p) => ({ play: p.play, find: evidenceIn(p, source) })), [playbacks, source]);
   function replayFor(item: ReviewItem) {
-    if (!playback || !item.quote) return;
-    const start = source.lastIndexOf(playback.transcript);
-    if (start < 0 || item.sourceStart < start || item.sourceEnd > start + playback.transcript.length) return;
-    const matches = playback.cues.filter(c => c.text.includes(item.quote));
-    // Corrected or ambiguous words can only be attributed to the whole recording.
-    const at = matches.length === 1 ? matches[0].start : 0;
-    return () => playback.play(at);
+    if (!item.quote) return null;
+    for (const { play, find } of recordings) {
+      const moment = find(item.sourceStart, item.sourceEnd);
+      if (moment) return <Replay moment={moment} play={play} />;
+    }
+    return null;
   }
   const confirmed = items.filter((i) => i.status === "Confirmed");
   const unclear = items.filter((i) => i.status === "Unclear");

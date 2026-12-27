@@ -3,16 +3,23 @@ import CopyButton from "./CopyButton";
 
 import { useEffect, useRef, useState } from "react";
 import { AUDIO_ACCEPT, checkAudio } from "@/lib/audio";
+import { clock, type Moment, type Recording } from "@/lib/evidence";
 import type { Cue } from "@/lib/transcribe";
 
 type Note = { file: File; url: string };
 type Transcript = { text: string; cues: Cue[]; unsure: boolean };
-const clock = (s:number) => Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0");
 
 // A computer voice reading an invented request. docs/voice-checks.md says how it was made.
 const SAMPLE = "/sample-voice-note.mp3";
 
-export type Playback = { transcript: string; cues: Cue[]; play: (start:number)=>void };
+export type Playback = Recording & { play: (start:number)=>void };
+
+// Plays the moment one decision was said.
+export function Replay({ moment, play }: { moment: Moment; play: Playback["play"] }) {
+  return <button type="button" className="link-btn replay" onClick={()=>play(moment.start)}>
+    Replay {clock(moment.start)} in the voice note{moment.corrected && " · corrected in the transcript"}</button>;
+}
+
 export default function VoiceNote({ id, disabled, sample = false, onText, onPlayback }: { sample?: boolean; onPlayback?: (p: Playback | null)=>void; id: string; disabled?: boolean; onText: (text: string) => void }) {
   const [note,setNote] = useState<Note | null>(null);
   const [review,setReview] = useState<Transcript | null>(null);
@@ -26,7 +33,10 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
   const running = useRef<AbortController | null>(null);
   const selection = useRef(0);
   useEffect(() => () => { if (note) URL.revokeObjectURL(note.url); }, [note]);
-  useEffect(() => () => { selection.current++; running.current?.abort(); }, []);
+  const report = useRef(onPlayback);
+  useEffect(() => { report.current = onPlayback; });
+  // Without the player there is nothing left to replay.
+  useEffect(() => () => { selection.current++; running.current?.abort(); report.current?.(null); }, []);
 
   function discard() {
     selection.current++;
