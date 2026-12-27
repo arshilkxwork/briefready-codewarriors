@@ -497,7 +497,7 @@ export default function BriefReady() {
                 e.currentTarget.form?.requestSubmit();
               }
             }}
-            placeholder={"Paste an email, a DM or a WhatsApp chat, like:\nNeed a bakery website, about 5 pages. Maybe orders later. No login."}
+            placeholder={"Email, DM or WhatsApp chat, like:\nNeed a bakery website, about 5 pages. Maybe orders later. No login."}
             rows={4}
             aria-describedby="request-meta privacy-note"
             spellCheck={false}
