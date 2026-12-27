@@ -4,6 +4,7 @@ import { currencyIn } from "./currency";
 // an item away. It never raises a status.
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
+import { conditionalAmounts } from "./conditional";
 import { firmAfter, limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit, withoutCoin } from "./precision";
 import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./aside";
 import { isServiceTerm, mislabelledService } from "./costly";
@@ -358,7 +359,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     }
 
     // Numbers in the value must appear in the quote.
-    const vNums = valueNumbers(value);
+    let vNums = valueNumbers(value);
     if (vNums.length > 0) {
       const qNums = numbersIn(quote);
       const missing = vNums.filter((n) => !qNums.includes(n));
@@ -377,6 +378,21 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       !(answeredQuestion && valueInQuote(value, answeredQuestion))
     ) {
       return drop(`${q(value)} isn't in the quoted words ${q(quote)}.`, true);
+    }
+
+    // "2.5L, 3L if it's really good": only the lower amount is agreed.
+    const stepUp = p.field === "budget" && p.polarity === "include"
+      ? conditionalAmounts(original).find((c) => c.low.start < range!.end && c.high.end > range!.start) : undefined;
+    const holds = (part: { text: string }, numbers = vNums) => numbersIn(part.text).some((n) => numbers.includes(n));
+    const narrowed = !!stepUp && holds(stepUp.high) && holds(stepUp.low);
+    if (stepUp && narrowed) {
+      value = stepUp.low.text;
+      range = { start: stepUp.low.start, end: stepUp.low.end };
+      quote = original.slice(range.start, range.end);
+      vNums = valueNumbers(value);
+      located = null;
+    } else if (stepUp && holds(stepUp.high) && proposals.some((o) => o !== p && o.field === "budget" && holds(stepUp.low, valueNumbers(o.value)))) {
+      return drop(`The client offers ${q(stepUp.high.text)} only ${q(stepUp.condition)}.`);
     }
 
     if (located) usedStarts.add(located.start);
@@ -414,6 +430,8 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     };
 
     const reasons: string[] = [];
+    if (narrowed) item.qualifier = "none";
+    if (stepUp) reasons.push(`${q(stepUp.high.text)} only ${q(stepUp.condition)}`);
     if (services.has(p)) {
       item.rulesApplied.push("service-term");
       reasons.push(`${q(value)} is something the price covers, so it is listed with the scope`);
@@ -429,6 +447,12 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     if (answeredQuestion && ["deliverable", "feature", "platform"].includes(p.field) && p.polarity === "include"
       && !valueInQuote(value, quote) && !YES_RE.test(quote)) {
       lower("answer", `the answer ${q(quote)} doesn't say yes to this`);
+    }
+
+    if (stepUp && holds(stepUp.high)) {
+      item.status = "Unclear";
+      item.qualifier = "tentative";
+      item.rulesApplied.push("tentative");
     }
 
     // Builder suggestions need the client's explicit "yes".
@@ -637,7 +661,9 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     // The words that close a budget can follow "but" or a full stop.
     const amountEnd = range.start + Math.max(0, quote.toLowerCase().indexOf(value.toLowerCase())) + value.length;
     const firm = p.field === "budget" && item.polarity === "include" && vNums.length === 1 ? firmAfter(original.slice(Math.min(amountEnd, range.end), bounds.end)) : null;
-    const limit = (numeric ? limitIn(evidence) : null) ?? firm;
+    // In "20k advance, 10k final" the last word names a payment, not a limit.
+    const instalment = firm && /\bfinal\b/i.test(firm.word) && /\b(?:advance|upfront|deposit|token|now|first|start(?:ing)?|half|milestone)\b/i.test(original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "");
+    const limit = (numeric ? limitIn(evidence) : null) ?? (instalment ? null : firm);
     // "We don't need more than 5 pages" sets a ceiling. It doesn't rule pages out.
     if (contrast?.excluded) {
       item.polarity = "exclude";
@@ -906,6 +932,16 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       dropped.push({ field: candidate.field, value: candidate.value, quote: removed.item.quote,
         proposedStatus: candidate.proposedStatus, reason: "A later possibility is not a second launch commitment; see the present-scope exclusion." });
     }
+  }
+  // "You: 12k" then "Client: 10k final": the client answered that price with their own.
+  for (let i = working.length - 1; i >= 0; i--) {
+    const { item } = working[i];
+    if (item.field !== "budget" || !item.rulesApplied.includes("speaker")) continue;
+    const answer = working.find((w) => w.item.field === "budget" && w.item.polarity === "include" && w.item.speaker === "client" && w.item.sourceStart > item.sourceEnd);
+    if (!answer) continue;
+    working.splice(i, 1);
+    dropped.push({ field: item.field, value: item.value, quote: item.quote, proposedStatus: item.proposedStatus,
+      reason: `The client answered this price with ${q(answer.item.value)}.` });
   }
   labelComponents(working, original);
   let items = mergeDuplicates(working.filter(({ item }) => item.field !== "deliverable" ||

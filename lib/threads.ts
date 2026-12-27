@@ -145,10 +145,23 @@ const LEAVE_OUT_RE = /\b(?:skip|remove|drop|omit|exclude|cancel|scrap|delete|avo
 
 function approvesSubject(text: string, name: string) {
   const action = /^(?:please )?(?:use|add|include|approve|go ahead with|let['’]s use) (?:an? |the )?/;
+  const agreed = /^(?:(?:i['’]?m|we['’]?re|i am|we are) )?(?:ok(?:ay)?|fine|good|happy|cool) with (?:the )?/.exec(text);
+  if (agreed && text.slice(agreed[0].length).replace(/[\s!.]+$/, "") === name) return true;
   const rest = text.replace(ACCEPTANCE_RE, "").replace(/^[\s,!.]+|[\s!.]+$/g, "");
   const decision = rest.replace(action, "");
   if (decision === name) return ACCEPTANCE_RE.test(text) || action.test(rest);
-  return [" chalega", " works", " is fine", " approved"].some(end => decision === name + end);
+  return [" chalega", " works", " is fine", " is ok", " is okay", " are fine", " are ok", " theek hai", " thik hai", " approved"].some(end => decision === name + end);
+}
+
+// "10k final. Ok with 2 revisions" agrees to the revisions. Anything open in the rest
+// of the reply, such as "but let me ask my partner", keeps the whole of it open.
+const STILL_OPEN_RE = /\?|\b(?:if|but|unless|until|only|except|depends?|agar|lekin|par|magar|no|not|never|nah?i[n]?|\w+n['’]t|dont|cant|wont|wait|actually|instead|first|check|ask|discuss|think|see|sure|confirm|tell|baad|pehle|dekh\w*|soch\w*|puch\w*)\b/i;
+function approvesPart(text: string, name: string) {
+  const parts = text.split(/[.!;,\n]+(?=\s|$)|\s+and\s+/).map((s) => s.trim()).filter(Boolean);
+  const about = parts.filter((s) => s.includes(name));
+  const rest = parts.filter((s) => !s.includes(name)).join(". ");
+  return about.length === 1 && approvesSubject(about[0], name) && !STILL_OPEN_RE.test(rest)
+    && !text.includes("?") && !TENTATIVE_PATTERNS.some((p) => p.re.test(text));
 }
 
 // Short replies only settle the immediately preceding, unambiguous offer.
@@ -174,7 +187,7 @@ export function findAcceptance(
       continue;
     }
     if (named) {
-      return approvesSubject(text, name) ? reply : null;
+      return approvesSubject(text, name) || approvesPart(text, name) ? reply : null;
     }
     if (!immediate || ambiguous || !ACCEPTANCE_RE.test(text)) continue;
     const after = text.replace(ACCEPTANCE_RE, "");
