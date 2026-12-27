@@ -1,10 +1,11 @@
 import { stamp, type Failure, type Receipt } from "@/lib/approval";
 
-export type ReceiptState = { kind: "checking" } | { kind: "different" } | { kind: "valid"; receipt: Receipt; protectedLink:boolean; before: string } | { kind: "changed"; reply: string } | { kind: "unchecked"; reason: Failure };
+export type ReceiptState = { kind: "checking" } | { kind: "different" } | { kind: "repeat" } | { kind: "valid"; receipt: Receipt; protectedLink:boolean; before: string } | { kind: "changed"; reply: string } | { kind: "unchecked"; reason: Failure };
 
 // What the receipt in a pasted client reply does and doesn't show.
 export default function ReceiptResult({ state, onAddAnyway }: { state: ReceiptState; onAddAnyway: (reply: string) => void }) {
   if (state.kind === "checking") return null;
+  if (state.kind === "repeat") return <p role="status" className="receipt-result">You already added this reply, so nothing was added twice.</p>;
   if (state.kind === "different") return <p role="alert" className="receipt-bad">Valid receipt for another link or version. Nothing was added. Use the latest link from this tab.</p>;
   if (state.kind === "valid") return <section className="receipt-result receipt-ok" role="status">
     <strong>Receipt matches.</strong> Version {state.receipt.version}, answered {stamp(state.receipt.at)}. The items and answers haven&apos;t been changed since.

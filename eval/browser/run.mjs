@@ -31,6 +31,8 @@ async function check(name, run) {
   try {
     // Each check is a new visitor, so the limit of five AI checks a minute doesn't stop the test itself.
     await context.setExtraHTTPHeaders({ "x-real-ip": `10.9.0.${visitor}` });
+    // A check that failed while offline mustn't take the next ones down with it.
+    await context.setOffline(false);
     const seen = await run();
     console.log(`PASS  ${name}${seen ? `\n        ${seen}` : ""}`);
   } catch (error) {
@@ -232,6 +234,49 @@ await check("Check with AI · fix it isn't a requirement", async () => {
   await shot("1c-fix-it");
   return same(await shown(), "confirmed app; unclear fix it; unclear website");
 });
+await check("Same message twice · the AI answer stays and nothing is sent again", async () => {
+  await fresh();
+  let sent = 0;
+  const count = (req) => { if (req.url().endsWith("/api/analyze")) sent++; };
+  page.on("request", count);
+  await page.locator("#request").fill(text);
+  await button("Check with AI").click();
+  await page.locator(".source-live").waitFor(); await openSteps(page);
+  const before = await shown();
+  // With no network a second try used to end in local rules.
+  await context.setOffline(true);
+  await button("Check with AI").click();
+  const note = page.locator(".source-live", { hasText: "wasn't sent again" });
+  await note.waitFor();
+  await context.setOffline(false);
+  same(await shown(), before);
+  await button("Check locally").click();
+  await page.locator(".source-local").waitFor();
+  await button("Check with AI").click();
+  await note.waitFor();
+  same(await shown(), before);
+  // A reload keeps the answer too.
+  await page.reload();
+  await page.locator(".source-live").waitFor();
+  await button("Check with AI").click();
+  await note.waitFor(); await openSteps(page);
+  page.off("request", count);
+  same(await shown(), before);
+  return `sent ${same(sent, 1)} time`;
+});
+await check("Same reply twice · it is added once", async () => {
+  await locally(`${N}Maybe a blog later.`);
+  await page.locator("#reply").fill("Yes, add the blog.");
+  await button("Add reply and check again").click();
+  await page.waitForFunction(() => document.querySelector("#request").value.includes("Yes, add the blog."));
+  const once = await page.locator("#request").inputValue();
+  await openSteps();
+  await page.locator("#reply").fill("Yes, add the blog.");
+  await button("Add reply and check again").click();
+  const note = await page.locator(".receipt-result").innerText();
+  same(await page.locator("#request").inputValue(), once);
+  return note;
+});
 await check("Check with AI · a refused feature is never confirmed as wanted", async () => {
   await fresh();
   await page.locator("#request").fill(`${N}Login mat skip karo, blog bhi nahi.`);
@@ -344,6 +389,13 @@ await check("Signed approval · the real reply is added, text above it is shown 
   await page.locator(".receipt-ok").evaluate((el) => el.scrollIntoView({ block: "center" }));
   await shot("17-text-above-review");
   same(await shown(), "confirmed blog; confirmed website; confirmed, upper limit under 50k; unclear login");
+  // The same reply again is recognised, not blamed on another link.
+  const once = await page.locator("#request").inputValue();
+  await openSteps();
+  await page.locator("#reply").fill(receiptReply);
+  await button("Add reply and check again").click();
+  await page.locator(".receipt-result", { hasText: "already added" }).waitFor();
+  same(await page.locator("#request").inputValue(), once);
   return note.split(" Keep")[0];
 });
 await check("Signed link · an edited copy won't open, an unsigned one is marked", async () => {
@@ -462,6 +514,11 @@ await check("Scope changes · AI that confirms everything still leaves a maybe o
   await page.locator(".change-list").waitFor();
   same(await page.locator(".change-added li strong").innerText(), "Features · dark mode");
   if (!(await page.locator(".change-open").innerText()).includes("blog")) throw new Error("the maybe wasn't left open");
+  // The same message again keeps this answer, even with no network.
+  await context.setOffline(true);
+  await button("Find changes with AI").click();
+  await page.locator(".change-list > .group-note", { hasText: "wasn't sent again" }).waitFor();
+  await context.setOffline(false);
   await button("Client agreed: save version 2").click();
   return page.locator(".saved-version summary").innerText();
 });
