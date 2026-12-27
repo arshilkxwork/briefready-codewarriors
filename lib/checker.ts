@@ -645,6 +645,12 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       item.qualifier = "excluded";
     }
 
+    // A delta is not the replacement budget. Ask for the new total, even
+    // when the currency is explicit and the model confidently proposes it.
+    if (p.field === "budget" && /\b(?:(?:increase|raise|reduce|lower|decrease|cut|bump|adjust)\s+(?:(?:the|our|my)\s+)?budget\s+by|budget\s+(?:increased|reduced|raised|lowered|decreased|went up|went down|up|down)\s+by)\s*(?:[₹$€£]|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d/i.test(evidence)) {
+      lower("relative-budget", "This is a change by an amount, not the agreed new total. Confirm the new budget.");
+    }
+
     // Precision: keep "about 5" approximate.
     const approx = numeric ? match(APPROXIMATE_PATTERNS, evidence) : null;
     // "At least 4 but no more than 7": one item can't hold both limits.

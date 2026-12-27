@@ -40,7 +40,7 @@ No application database is required. The server receives unmasked text before ma
 
 ## Evidence and release checks
 
-- [Final judge-case regressions](judge-regressions.md): 2,174 passing unit tests on the review branch, 55 files, lint and type checks, production build, byte-identical offline results and 16 local HTTP checks with a stand-in provider. The first green review-branch run (fb50957) recorded [87 browser checks and 12 HTTP checks](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52084453686); see the latest PR verification checks for the follow-up guard; the new revision is not production until merged.
+- [Final judge-case regressions](judge-regressions.md): 2,176 passing unit tests on the review branch, 55 files, lint and type checks, production build, byte-identical offline results and 16 local HTTP checks with a stand-in provider. The first green review-branch run (fb50957) recorded [87 browser checks and 12 HTTP checks](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52084453686); see the latest PR verification checks for the follow-up guard; the new revision is not production until merged.
 
 - [Combined run](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52010495057) at 080a9db. 2,119 tests, 79 browser checks and 12 HTTP checks. Browser tests use stand-ins. [PASS lines](evidence/browser.txt) and [original run](evidence/original-browser.txt).
 - Comparing 1,738 synthetic inputs and extracted test strings against 3169d64 changed two results. One is a test title. The other correctly retains the blog and excludes comments. The exact change is recorded in eval/accepted-changes.json.

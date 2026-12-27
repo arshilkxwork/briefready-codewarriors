@@ -493,11 +493,20 @@ await check("Scope changes · relative total, replay and explicit exception", as
   await button("Client agreed: save version 2").click();
   await page.reload();
   await page.locator(".saved-version").waitFor();
-  await page.getByText(/5 \+ 2 = 7 pages/).waitFor();
+  // The print sheet also contains the calculation. Assert the visible
+  // decision row specifically, and confirm no model request is started.
+  const calculation = page.locator("#step-decisions .item-why").filter({hasText:"5 + 2 = 7 pages"});
+  await calculation.waitFor();
+  let modelCalls = 0;
+  const count = req => { if (req.url().endsWith("/api/analyze")) modelCalls++; };
+  page.on("request",count);
   await button("Check locally").click();
-  await page.getByText(/5 \+ 2 = 7 pages/).waitFor();
+  await calculation.waitFor();
   await button("Check with AI").click();
-  await page.getByText(/5 \+ 2 = 7 pages/).waitFor();
+  await calculation.waitFor();
+  same(modelCalls,0);
+  page.off("request",count);
+  same((await page.locator(".print-checks li").allTextContents()).includes("7 pages"),true);
   await page.locator("#later").fill("We want 2 more pages.");
   await button("Find changes locally").click();
   await page.getByText(/This relative message already set/).waitFor();

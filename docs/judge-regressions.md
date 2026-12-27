@@ -9,7 +9,7 @@ Base: `689d4da` (merged PR #71). This review branch finishes existing functional
 | “I need 6 pages, actually make that 9” | Nine pages with the superseded six-page quote; an old-only AI proposal is lowered. |
 | “Budget under USD 500” | Explicit USD; reject INR input rather than compare bare numbers. Unknown currency prevents Safe. |
 | Fitting price with incomplete scope | Ask first; over-budget still Blocked. |
-| Hindi “सात पेज” and “२०,००० रुपये से कम” | Seven pages and a strict INR 20,000 limit. |
+| Hindi “सात पेज”, “चालीस हजार रुपये” and “२०,००० रुपये से कम” | Seven pages, a 40,000 rupee amount and a strict INR 20,000 limit. |
 | “Do not include payment gateway at launch, though we might add it in phase two” | One current-scope exclusion if confirmed by the proposal and evidence, not two opposing questions. Never raise an Unclear proposal. |
 | Advance or annual hosting cost | Do not replace the actual project budget with the component cost. |
 | “Today I can send content”, “I emailed you today” | Do not turn that date into the project deadline. |
@@ -17,6 +17,7 @@ Base: `689d4da` (merged PR #71). This review branch finishes existing functional
 | Browsing websites without requesting work | No clear project. |
 | “Keep everything except guest checkout” | Drop the saved checkout; preserve unrelated decisions. |
 | “We want 2 more pages” | Add two to an exact saved count; ambiguous, repeated or unsupported relative requests stay open. Accepted totals show the arithmetic and the replaced source count; rechecking unchanged text preserves the agreed snapshot. |
+| “Increase the budget by ₹5k” | Ask for the new total, not a replacement budget of ₹5k. |
 | “Deadline moved back by two weeks” | Ask for the new calendar date, rather than invent it. |
 | Voice transcript correction | Copy a text-only review request; edit corrected wording before inserting it. No automatic sharing. |
 
@@ -24,7 +25,7 @@ Base: `689d4da` (merged PR #71). This review branch finishes existing functional
 
 ```text
  Test Files  55 passed (55)
-      Tests  2174 passed (2174)
+      Tests  2176 passed (2176)
 1867 messages compared, 8 changed, 0 unsafe
 ```
 
@@ -71,7 +72,7 @@ PASS  call from another site: HTTP 403
 all passed
 ```
 
-The [green Chrome and merge-safety CI run on fb50957](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52084453686) passed 87 browser and 12 HTTP checks (99 total). Browser CI uses simulated AI and speech; the new browser assertions cover missing scope, mismatched currencies, the exact strict boundary with a fully specified brief, relative changes, refresh, replay, and copying a transcript for correction. The follow-up commit adds the unchanged-recheck guard and tests. Check [PR #72 and its latest CI](https://github.com/arshilkxwork/briefready-codewarriors/pull/72) before merging. [Exact browser output from the first green review-branch run](evidence/round3-judge-ci.txt). The previous [green CI run on PR #71](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52080567445) is historical.
+The [green Chrome and merge-safety CI run on fb50957](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52084453686) passed 87 browser and 12 HTTP checks (99 total). Browser CI uses simulated AI and speech; the new browser assertions cover missing scope, mismatched currencies, the exact strict boundary with a fully specified brief, relative changes, refresh, replay, and copying a transcript for correction. The follow-up commits add the unchanged-recheck guard and tests. Replaying the full review found a newly introduced relative-budget regression and a missing Hindi currency suffix; both now have dedicated tests. The intervening browser run failed on a non-unique locator matching both the decision and print sheet, so the assertion now targets the visible decision row and checks that no provider call is made. Check [PR #72 and its latest CI](https://github.com/arshilkxwork/briefready-codewarriors/pull/72) before merging. [Exact browser output from the first green review-branch run](evidence/round3-judge-ci.txt). The previous [green CI run on PR #71](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52080567445) is historical.
 
 [Complete quote at ₹49,999](evidence/round3-quote-complete.png) · [Exact boundary rejected with missing details](evidence/round3-quote-blocked.png) (browser captures at fb50957; not live AI).
 

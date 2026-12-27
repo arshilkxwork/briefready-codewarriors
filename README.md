@@ -24,7 +24,7 @@ A freelancer can copy the right number and still make the wrong promise. BriefRe
 
 The results page opens with a verdict: **Blocked** for a failed price limit, **Ask first** for missing details, unclear work or unknown currency, and **Safe** only when a readable quote fits a known currency and no decisions or details are outstanding. Under it is the number of unconfirmed promises the checks stopped. Five buttons jump to each step, and the brief can be copied as Markdown or saved as a PDF.
 
-**Final judge-case retest:** [17 new regressions, implementation notes and actual test output](docs/judge-regressions.md). A request for two more pages uses the saved exact count; the same follow-up cannot silently add them again. USD/INR values are not compared as if they were the same currency. Provider credentials and deployment settings were not changed.
+**Final judge-case retest:** [19 new regressions, implementation notes and actual test output](docs/judge-regressions.md). A request for two more pages uses the saved exact count; the same follow-up cannot silently add them again. USD/INR values are not compared as if they were the same currency. Provider credentials and deployment settings were not changed.
 
 [Approval receipt](docs/evidence/receipt.png) · [Scope changes](docs/evidence/scope-changes.png) · [Voice note](docs/evidence/voice-note.png)
 

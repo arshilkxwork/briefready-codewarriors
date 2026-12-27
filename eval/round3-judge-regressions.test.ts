@@ -87,6 +87,11 @@ describe("quote safety", () => {
     expect(budgetLimit(r.items)).toEqual({cents:2000000,currency:"₹",edge:"below"});
     expect(checkPrice(budgetLimit(r.items)!,"₹२०,०००").fits).toBe(false);
   });
+  it("retains a spelled Hindi amount with an explicit rupee suffix",()=>{
+    const r=localAnalysis("मुझे अपनी दुकान के लिए एक वेबसाइट चाहिए। सात पेज चाहिए। बजट चालीस हजार रुपये है। लॉगिन नहीं चाहिए।");
+    expect(r.items.find(i=>i.field==="budget")).toMatchObject({value:"चालीस हजार रुपये",status:"Confirmed"});
+    expect(amount("चालीस हजार रुपये")).toMatchObject({currency:"₹",cents:4000000});
+  });
   it("only marks a fitting quote safe with no missing details and a known currency",()=>{
     const limit = budgetLimit(localAnalysis("Need a website. Budget under ₹50k.").items)!;
     const base = {limit,limitText:"under ₹50k", price:"49k",unclear:0,proposed:0,missing:0,stale:false};
@@ -139,6 +144,14 @@ describe("saved scope safety",()=>{
     expect(page.history).toContainEqual(expect.objectContaining({quote:"5 pages",reason:"superseded"}));
     expect(d.text.slice(page.sourceStart,page.sourceEnd)).toBe(message);
     expect(scopeCoverage(d.text,d.result.items).gaps).toHaveLength(0);
+  });
+  it("never reinterprets a relative budget as a new total",()=>{
+    for (const text of ["Increase the budget by ₹5k.","Budget increased by ₹5k."]) {
+      const d=diff(text);
+      expect(d.changed).toHaveLength(0);
+      expect(d.open.find(o=>o.item.field==="budget")?.why).toContain("not the agreed new total");
+      expect(checked("Need a website. "+text,fixture("budget","₹5k")).items.find(i=>i.field==="budget")?.status).toBe("Unclear");
+    }
   });
   it("does not pretend relative date changes are a new calendar date",()=>{
     const d=diff("Actually the deadline moved back by two weeks.");
