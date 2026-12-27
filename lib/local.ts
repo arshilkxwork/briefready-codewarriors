@@ -1,13 +1,13 @@
 // A small, deterministic candidate generator. It never calls the API.
 // The same checker, templates and source mapping run for both paths.
 import type { Field } from "./contracts";
-import { hasHindi, readHindi } from "./hindi";
+import { hasHindi, hinglish, readHindi } from "./hindi";
 import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
 import { limitIn } from "./precision";
 import { listRuling } from "./lists";
-import { couldGoEitherWay, dropOrder, exclusionAround, OCCASION, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
+import { BACKGROUND_PATTERNS, couldGoEitherWay, dropOrder, exclusionAround, firstMatch, OCCASION, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
 import type { ReviewItem } from "./contracts";
 import { pageCorrectionAfter } from "./past";
 import { isPaymentSchedule, namesOccasion } from "./aside";
@@ -132,7 +132,32 @@ const SHORT_ANSWER_RE =
   /^(?:ha+n?|ji|yes|yeah|yep|ok(?:ay)?|sure|fine|done|no|nope|na+h?i?n?|not|maybe|shayad|chalega|the+k|thi+k)(?![a-z])/i;
 const ADDS_MORE_RE = /\b(?:aur|and|also|bhi|plus|add|with)\b|\d/i;
 
-export function unreadSentences(text: string, items: ReviewItem[]): string[] {
+export const unreadSentences = (text: string, items: ReviewItem[]) => unread(text, items).map((s) => s.sentence);
+
+const ASKS_RE = /\b(?:must|needs?|needed|wants?|should|requires?|required|mandatory|compulsory|essential|necessary|important|add|include|make\s+sure|has\s+to|have\s+to|don['’]?t\s+(?:add|use|include)|chahiye|chaiye|zar+oo?r(?:i|at)?|zaruri|zaruor|hona)\b/i;
+// "I need to discuss this", "send me a quote" and "please add it" name no work.
+const NOT_WORK_RE = /^\s*not\s+(?:needed|required|necessary|important)\b|\b(?:want|need|add|include)\s+(?:it|this|that|them)\b(?!\s+to\b)|\b(?:needs?|wants?|have|has|should|must)\s+(?:to\s+)?(?:talk|speak|discuss|know|think|decide|ask|confirm|meet|check|understand|hire|start|hurry|see)\b|\b(?:a|an|the|your)\s+(?:quote|quotation|estimate|call|meeting|reply|answer|freelancer|developer|designer)\b|\b(?:this|that|it)(?:\s+is|['’]s)\s+(?:very\s+|really\s+|so\s+)?(?:important|necessary)\b|\bimportant\s+(?:to|for)\s+(?:us|me)\b/i;
+
+// Requests that no item covers, such as "Donation page is a must". Neither the
+// local patterns nor the AI knows every kind of page or feature.
+export function missedRequests(text: string, items: ReviewItem[], clientName?: string | null): string[] {
+  const thread = parseThread(text);
+  const words = (s: string) => new Set(hinglish(s).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
+  const named = items.map((i) => [...words(i.value)]).filter((w) => w.length > 0);
+  return unread(text, items).flatMap(({ sentence, start, end }) => {
+    const speaker = thread.isThread ? thread.messages.find((m) => m.start < end && m.end > start) : undefined;
+    if (speaker && clientName && speaker.name !== clientName) return [];
+    const said = speaker ? text.slice(Math.max(start, speaker.start), end).trim() : sentence;
+    if (/^\s*A:/.test(said) && SHORT_ANSWER_RE.test(said.replace(/^\s*A:\s*/, ""))) return [];
+    const read = hinglish(said);
+    if (!ASKS_RE.test(read) || NOT_WORK_RE.test(read) || firstMatch(BACKGROUND_PATTERNS, read)) return [];
+    // A later message or a client reply may have added it by name.
+    const has = words(said);
+    return named.some((w) => w.every((x) => has.has(x))) ? [] : [said];
+  });
+}
+
+function unread(text: string, items: ReviewItem[]): { sentence: string; start: number; end: number }[] {
   const spans = items.flatMap((i) => [i, ...i.history]);
   const covers = (start: number, end: number) => spans.some((s) => s.sourceStart < end && s.sourceEnd > start);
   const thread = parseThread(text);
@@ -141,13 +166,13 @@ export function unreadSentences(text: string, items: ReviewItem[]): string[] {
     return asked && asked.name !== m.name && covers(asked.start, asked.end)
       && SHORT_ANSWER_RE.test(m.text.trim()) && m.text.trim().split(/\s+/).length <= 6 && !ADDS_MORE_RE.test(m.text);
   });
-  const out: string[] = [];
-  for (const m of text.matchAll(/(?:[^.!?\n]|[.](?=\S))+[.!?]*/g)) {
+  const out: { sentence: string; start: number; end: number }[] = [];
+  for (const m of text.matchAll(/(?:[^.!?।\n]|[.](?=\S))+[.!?।]*/g)) {
     const end = m.index + m[0].length;
     const sentence = m[0].trim();
     if (sentence.split(/\s+/).length < 3 || /^(?:Q:|Client's reply)/i.test(sentence)) continue;
     if (answers.some((a) => a.start < end && a.end > m.index)) continue;
-    if (!covers(m.index, end)) out.push(sentence);
+    if (!covers(m.index, end)) out.push({ sentence, start: m.index, end });
   }
   return out;
 }
