@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>BriefReady · Round 3 report</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10.2pt/1.42 "Helvetica Neue", Arial, sans-serif; color: #1c2730; }
+  section { position: relative; width: 210mm; height: 297mm; padding: 15mm 17mm 18mm; page-break-after: always; overflow: hidden; }
+  section:last-child { page-break-after: auto; }
+  header, footer { display: flex; justify-content: space-between; font-size: 8pt; color: #4b5a66; }
+  header { padding-bottom: 3mm; border-bottom: .4mm solid #1c2730; margin-bottom: 7mm; }
+  header b { font-size: 11pt; color: #1c2730; }
+  footer { position: absolute; left: 17mm; right: 17mm; bottom: 9mm; }
+  h1 { font: 700 23pt/1.15 Georgia, serif; margin: 0 0 3mm; }
+  h2 { font: 700 13.5pt/1.25 Georgia, serif; margin: 6mm 0 1.5mm; }
+  p { margin: 0 0 2.2mm; } ul { margin: 0 0 2mm; padding-left: 5mm; } li { margin-bottom: .9mm; }
+  .lead { font-size: 12pt; color: #33424e; }
+  a { color: #0b6b50; }
+  table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 3mm; font-size: 9.3pt; line-height: 1.35; }
+  th, td { text-align: left; vertical-align: top; padding: 1.5mm 2mm 1.5mm 0; border-bottom: .2mm solid #c5d0d6; }
+  th { font-size: 8.3pt; color: #4b5a66; }
+  img { display: block; max-width: 100%; border: .3mm solid #c5d0d6; border-radius: 1.5mm; }
+  .side { display: grid; grid-template-columns: 1fr 76mm; gap: 7mm; align-items: start; }
+  .limit { background: #fdf1d6; border-radius: 1.5mm; padding: 2.2mm 3mm; margin: 1mm 0 2mm; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 3mm 0 4mm; }
+  .flow div { background: #e8eef1; border-radius: 1.5mm; padding: 2.5mm 3mm; font-size: 9pt; } .flow b { display: block; font-size: 10pt; }
+  .n { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin: 2mm 0 4mm; } .n b { display: block; font: 700 20pt/1.1 Georgia, serif; }
+</style>
+
+<section>
+  <header><b>BriefReady</b><span>CodeWarriors India 2026 · Round 3 · Team ayanalamxnaruto</span></header>
+  <h1>Would you quote 50k for a budget under 50k?</h1>
+  <p class="lead">Clients send work as chats and voice notes. BriefReady turns them into a brief in which every item shows the client's own words, and anything they haven't agreed to stays a question.</p>
+  <img src="../review-screen.png" alt="The verdict is Blocked because 50,000 breaks the limit of under 50k. The app and the login are held back until the client agrees." style="width:128mm;margin:4mm auto">
+  <p>It is for freelancers and small studios who quote from informal messages. It opens without a sign-in, and the freelancer always decides the price.</p>
+  <h2>See it work in one minute</h2>
+  <ol style="margin:0;padding-left:5mm">
+    <li>Paste “Need a website. 5 pages with login. Budget under 50k.” and choose <b>Check with AI</b>.</li>
+    <li>Open <b>Changes</b> and choose <b>Save as version 1</b>.</li>
+    <li>Paste “Add a gallery. Drop the login. Make it 7 pages now. Maybe a cart.” and choose <b>Find changes with AI</b>.</li>
+    <li>The gallery is added, the login dropped, the pages changed from 5 to 7, and the cart is still an open question.</li>
+  </ol>
+  <p style="margin-top:4mm"><a href="https://briefready-lyart-nine.vercel.app/">briefready-lyart-nine.vercel.app</a> &nbsp;·&nbsp; <a href="https://github.com/arshilkxwork/briefready-codewarriors">github.com/arshilkxwork/briefready-codewarriors</a></p>
+  <footer><span>Ayan Alam (lead), Arshil Khan, Bhavya Nayal, Vaidik Garg</span><span>1 / 7</span></footer>
+</section>
+
+<section>
+  <header><b>BriefReady</b><span>The three improvements</span></header>
+  <h1>1. Verified approvals</h1>
+  <p><b>What we promised:</b> “Add expiring links, verified recipients and a dated approval record so both parties can verify which version was accepted.”</p>
+  <h2>What we delivered</h2>
+  <div class="side"><div>
+    <ul>
+      <li>Signed links that stop working after 3, 7, 14 or 30 days.</li>
+      <li>The client answers Approve, Change or Not sure to each item, with an optional name and note.</li>
+      <li>A dated receipt covers the items, the answers and the version. If a word is changed in the link or the reply, the check fails and nothing is added.</li>
+      <li>Approvals are kept with the brief and printed with it. Either side can check a receipt later at /receipt.</li>
+      <li>A link can be locked with a recipient code, sent through a different channel. Without the code, the review can't be read.</li>
+    </ul></div>
+    <img src="../evidence/receipt.png" alt="An approval receipt with the date, version, link ID and three answers.">
+  </div>
+  <p class="limit"><b>Not fully delivered:</b> verified recipients. The code shows that someone had both the link and the code. It doesn't show who they are. Checking a name needs a login or an OTP, and the event asked teams to avoid both. A receipt isn't a legal signature.</p>
+  <h1 style="margin-top:8mm">2. Scope change tracker</h1>
+  <p><b>What we promised:</b> “Compare a later message with an approved version. Show added, changed and removed work beside the client's wording, so extra work can be priced before it starts.”</p>
+  <h2>What we delivered</h2>
+  <div class="side"><div>
+    <ul>
+      <li>Added, changed, dropped and undecided work, each beside the client's words.</li>
+      <li>An extra price and time for the changes. One message asks the client to agree to the work and its price together.</li>
+      <li>After agreement, the new version updates the brief, checklist, price check and share options.</li>
+      <li>“Two more pages” is added to the saved count once, even if the message is pasted again.</li>
+    </ul>
+    <p class="limit"><b>Limit:</b> the freelancer sets the price and says when the client has agreed. Only the latest agreed version is kept.</p></div>
+    <img src="../evidence/scope-changes.png" alt="Gallery added, pages changed from 5 to 7, login dropped and cart still open, with fields for an extra price and time." style="width:58mm;margin:0 auto">
+  </div>
+  <footer><span>Promises quoted from page 4 of our Round 2 report</span><span>2 / 7</span></footer>
+</section>
+
+<section>
+  <header><b>BriefReady</b><span>The three improvements</span></header>
+  <h1>3. Voice notes</h1>
+  <p><b>What we promised:</b> “Transcribe Hindi, English and Hinglish notes with permission. Let the client correct the transcript and link every decision to its spoken evidence.”</p>
+  <h2>What we delivered</h2>
+  <div class="side"><div>
+    <ul>
+      <li>WhatsApp .ogg, .mp3, .m4a and .wav files up to 4 MB, and a sample recording for anyone without one.</li>
+      <li>Nothing is uploaded until the user confirms the speaker's permission.</li>
+      <li>The client opens their own page, corrects the words and sends back a reply. Pasting it replaces the transcript and lists every correction, such as “Fifteen” is now “Five”.</li>
+      <li>Each decision, and each later change, has a button that replays the moment it was said. It also says if the words were corrected.</li>
+      <li>Recordings and transcripts survive a refresh.</li>
+    </ul>
+    <p class="limit"><b>Limit:</b> transcription can reverse a request. In our first test, a Hindi note lost its seven pages and its “no login”, and rupees became pounds. A person must accept the text before it enters the brief. We have only tested synthetic voices.</p>
+    <img src="../evidence/client-transcript.png" alt="The client's page asks: Is this what you said? It lists three corrections." style="width:46mm;margin-top:4mm">
+    <p style="font-size:8.5pt;color:#4b5a66;margin-top:1.5mm">The client's page on a phone</p></div>
+    <div><img src="../evidence/voice-note.png" alt="A transcribed voice note with timed replay buttons and a link for the client.">
+    <p style="font-size:8.5pt;color:#4b5a66;margin-top:1.5mm">The sample recording, transcribed on the live site</p></div>
+  </div>
+  <footer><span>Recordings and transcripts: docs/voice-checks.md</span><span>3 / 7</span></footer>
+</section>
+
+<section>
+  <header><b>BriefReady</b><span>Complete feature list</span></header>
+  <h1>What works today</h1>
+  <table>
+    <tr><th style="width:27mm">Step</th><th>Working in the live product</th></tr>
+    <tr><td><b>Start</b></td><td>Paste a message, email or WhatsApp chat and choose which person is the client. Try an example. Add a voice note or the sample recording.</td></tr>
+    <tr><td><b>Check</b></td><td>Check with AI, or locally without a network. English, Hindi and Hinglish. Likely personal details are masked before the AI reads the text. If the AI is busy or down, a labelled local draft appears.</td></tr>
+    <tr><td><b>Decisions</b></td><td>Every item is Confirmed, Unclear or Missing, with the client's quote, the reason and who said it. Words that weren't read are underlined. Compare with a plain AI prompt.</td></tr>
+    <tr><td><b>Price</b></td><td>Test a price against the client's limit: Blocked, Ask first or Safe. Warnings for costly wording such as “unlimited revisions” or “including hosting”. Currencies aren't mixed.</td></tr>
+    <tr><td><b>Edit</b></td><td>Edit and undo every field of the brief and the checklist. Your own edits stay labelled Proposed until the client agrees.</td></tr>
+    <tr><td><b>Ask</b></td><td>Choose the open questions, copy them with reply hints or open WhatsApp, then paste the client's reply and check again.</td></tr>
+    <tr><td><b>Share</b></td><td>Signed links that expire, an optional recipient code, the client's answer page, dated receipts, kept approvals and a public receipt checker.</td></tr>
+    <tr><td><b>Changes</b></td><td>Agreed versions, a comparison with any later message or voice note, an extra price and time, a change message to copy, and the next version.</td></tr>
+    <tr><td><b>Voice</b></td><td>Permission step, language choice, timed replay, client corrections on their own page, and replay from every decision.</td></tr>
+    <tr><td><b>Export</b></td><td>Copy as text or Markdown, download, print or save as PDF.</td></tr>
+    <tr><td><b>Recover</b></td><td>The draft, edits, link, approvals, comparison and voice notes return after a refresh. Clear removes them.</td></tr>
+    <tr><td><b>Access</b></td><td>No sign-in. Works on phones, by keyboard and with readable labels.</td></tr>
+  </table>
+  <h2>Left out on purpose</h2>
+  <p>Accounts, sync between devices, identity checks, sending messages for the user, and suggested prices. Closing the tab ends the draft.</p>
+  <footer><span>More detail: docs/product.md</span><span>4 / 7</span></footer>
+</section>
+
+<section>
+  <header><b>BriefReady</b><span>Architecture</span></header>
+  <h1>The AI suggests. Code decides.</h1>
+  <p class="lead">Our code can lower an item's status or remove it. It can never raise one, so a confident AI answer without evidence doesn't become a promise.</p>
+  <div class="flow">
+    <div><b>Message</b>Choose the client and mask likely personal details</div>
+    <div><b>Suggest</b>Local patterns or AI list possible items</div>
+    <div><b>Check</b>Quote, speaker, limits, exclusions, corrections</div>
+    <div><b>Brief</b>Price check, link, receipt and versions</div>
+  </div>
+  <table>
+    <tr><th style="width:27mm">Part</th><th>How it is built</th><th style="width:62mm">When it fails</th></tr>
+    <tr><td><b>App</b></td><td>Next.js, React and TypeScript on Vercel. Drafts stay in the browser tab. There is no database.</td><td>Saved drafts are checked before use. Local checks work offline once the page has loaded.</td></tr>
+    <tr><td><b>AI</b></td><td>openai/gpt-oss-20b on Groq with a strict answer format. Backups: gpt-oss-120b, then Cloudflare Workers AI. Claude is used only if Groq isn't set up.</td><td>After 8 seconds or an outage, a labelled local draft appears.</td></tr>
+    <tr><td><b>Checker</b></td><td>Finds each quote in the original text, then applies rules for who spoke, doubt, exclusions, numbers and corrections. Hindi script is read as Hinglish.</td><td>Items without evidence are lowered or removed, and the reason is shown.</td></tr>
+    <tr><td><b>Approvals</b></td><td>HMAC-SHA-256 signs a fingerprint of the items. AES-GCM encrypts links with a recipient code. The items themselves aren't sent for signing.</td><td>A changed link or reply isn't added. If signing is off, links are marked unsigned.</td></tr>
+    <tr><td><b>Voice</b></td><td>Whisper large-v3-turbo on Groq. Word matching ties each quote to its moment, even after corrections.</td><td>Silence, bad files and lost connections each get a clear message.</td></tr>
+    <tr><td><b>Limits</b></td><td>Checks on origin, size and request rate. The main AI route also has a Vercel firewall rule.</td><td>A wait message, with local checks still available.</td></tr>
+  </table>
+  <h2>The hardest problem</h2>
+  <p>Small words change a contract. “Login skip nahi” means keep the login. “Under 50k” excludes 50,000, and “max 50k” allows it. “My trainer thinks we need an app” isn't a request. The AI often read these correctly, but not every time. We turned each mistake into a rule and a test, and gave the rules only the power to lower a status. One of those tests alone covers over 30,000 invented Hinglish messages.</p>
+  <h2>Privacy</h2>
+  <p>Masking can miss details, so the page says to remove secrets first. Voice notes reach Groq as recorded, after permission. We haven't verified how long the providers keep data.</p>
+  <footer><span>Setup: README.md · Deployment: docs/groq.md</span><span>5 / 7</span></footer>
+</section>
+
+<section>
+  <header><b>BriefReady</b><span>Testing</span></header>
+  <h1>What we tested and what we found</h1>
+  <div class="n"><div><b>2,413</b>unit tests</div><div><b>111</b>checks in Chrome</div><div><b>2,310</b>messages compared on every push</div></div>
+  <p>The Chrome checks go through each main journey, with refreshes, repeated clicks, no network, wrong files and edited links. They use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. GitHub runs all of this on every change before it can merge.</p>
+  <h2>With live AI</h2>
+  <p>We sent 24 new invented messages through the live site and through a plain prompt, with the same model. The answers and scoring were fixed first.</p>
+  <table>
+    <tr><th></th><th>BriefReady</th><th>Plain prompt</th></tr>
+    <tr><td>Things mentioned but not asked for, wrongly confirmed</td><td><b>0 of 15</b></td><td>5 of 15</td></tr>
+    <tr><td>Real requirements found</td><td>70 of 76</td><td><b>74 of 76</b></td></tr>
+  </table>
+  <h2>Found and fixed in Round 3</h2>
+  <ul>
+    <li>A Hindi voice note lost its “no login”. Every transcript now needs a person's approval, and the client can correct it.</li>
+    <li>Whisper wrote “Thank you” over silence. Text stretched over silence is now dropped.</li>
+    <li>A refresh lost typed text, shared links and voice notes. All of them now come back.</li>
+    <li>Pasting the same change twice could add its pages twice. It now asks.</li>
+    <li>“A gallery. Wait, no, blog” confirmed both. The gallery is now a question.</li>
+    <li>Signing returned an error on the live site until its secret was set.</li>
+  </ul>
+  <h2>Known to be imperfect</h2>
+  <ul>
+    <li>No freelancer has used it on real client work. The timing study has 0 of its 5 volunteers, so we claim no time saved.</li>
+    <li>All test messages and recordings are invented, and nobody independent has labelled them.</li>
+    <li>Local checks know common wording only. “Android only” and who supplies the text are underlined, not added to the brief.</li>
+    <li>The free AI plan allows a limited number of checks each day. After that, local checks take over.</li>
+  </ul>
+  <footer><span>docs/validation.md · docs/plain-comparison.md · docs/checks.md</span><span>6 / 7</span></footer>
+</section>
+
+<section>
+  <header><b>BriefReady</b><span>Roadmap</span></header>
+  <h1>What comes next</h1>
+  <p class="lead">The first question is whether freelancers who have never seen BriefReady make fewer mistakes with it.</p>
+  <table>
+    <tr><th style="width:27mm">When</th><th>Work</th><th style="width:62mm">How we will decide</th></tr>
+    <tr><td><b>First 30 days</b></td><td>Watch five freelancers use it, with their consent. Collect real Hindi and Hinglish voice notes, and briefs labelled by people outside the team.</td><td>Publish mistakes, misses and times, whatever they show. Stop and fix if a “no” is ever read as a “yes”.</td></tr>
+    <tr><td><b>Days 31–90</b></td><td>Approvals tied to a verified email address, cancelling a link, and version history that can be restored.</td><td>Test a forwarded link, a cancelled link and moving to a second device.</td></tr>
+    <tr><td><b>Months 4–6</b></td><td>Shared projects for small studios.</td><td>Look at repeat use and rework avoided before any paid plan.</td></tr>
+  </table>
+  <h2>Other improvements since Round 2</h2>
+  <ul>
+    <li>One verdict at the top: Blocked, Ask first or Safe, with the next step under it.</li>
+    <li>Hindi script is read with the same rules as Hinglish.</li>
+    <li>Warnings for unlimited revisions, included hosting and other open-ended work.</li>
+    <li>Approvals and receipts print with the brief.</li>
+  </ul>
+  <h2>AI use</h2>
+  <p>AI tools helped write, test and review this project, and the README lists them in full. The sample recording is a computer voice.</p>
+  <h2>Links</h2>
+  <p>Product: <a href="https://briefready-lyart-nine.vercel.app/">briefready-lyart-nine.vercel.app</a><br>
+  Source and setup: <a href="https://github.com/arshilkxwork/briefready-codewarriors">github.com/arshilkxwork/briefready-codewarriors</a><br>
+  Receipt checker: <a href="https://briefready-lyart-nine.vercel.app/receipt">briefready-lyart-nine.vercel.app/receipt</a></p>
+  <footer><span>27 December 2026</span><span>7 / 7</span></footer>
+</section>
+</html>
