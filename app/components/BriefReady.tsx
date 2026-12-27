@@ -11,10 +11,11 @@ import StepNav, { openStep } from "./StepNav";
 import type { Playback } from "./VoiceNote";
 import VoiceNote from "./VoiceNote";
 import { approvalRecord, approvalsText, beforeReview, checkReceipt, hasReceipt, readAnswers, replyBody, withoutReceipt, type Receipt } from "@/lib/approval";
+import { leftOut, withMissed } from "@/lib/notInBrief";
 import { versionDraft } from "@/lib/versionDraft";
 import type { Baseline } from "@/lib/changes";
 import { proposalLines } from "@/lib/proposals";
-import { addPrices } from "@/lib/quote";
+import { addPrices, clientCurrency, extraProblem } from "@/lib/quote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnalyzeError, AnalyzeResponse, Question } from "@/lib/contracts";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
@@ -37,7 +38,6 @@ import ReviewStep from "./ReviewStep";
 import { defaultClient, parseThread } from "@/lib/threads";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { scopeCoverage } from "@/lib/coverage";
-import { mayHaveMissed } from "@/lib/missed";
 import { addTranscript, takeTranscriptReply } from "@/lib/transcriptLink";
 import { forgetVoice } from "@/lib/voiceStore";
 import { SKIPPED_RULE } from "@/lib/skipped";
@@ -163,8 +163,8 @@ export default function BriefReady() {
   const keepEdits = sameClient && keepChecked;
   const preview = useMemo(() => text.trim() && text.length <= 1200 && text.trim() !== analyzedText.trim()
     ? localAnalysis(text, clientName) : null, [text, clientName, analyzedText]);
-  const missed = useMemo(() => result ? mayHaveMissed(analyzedText, result) : [], [result, analyzedText]);
   const coverage = useMemo(() => scopeCoverage(analyzedText, result?.items ?? []), [result, analyzedText]);
+  const left = useMemo(() => result ? leftOut(analyzedText, result) : { requests: [], words: [] }, [result, analyzedText]);
   const [wait, setWait] = useState(0);
   useEffect(() => {
     if (!wait) return;
@@ -232,7 +232,8 @@ export default function BriefReady() {
     return () => window.clearInterval(id);
   }, [phase]);
 
-  function applyResult(res: AnalyzeResponse, src: string, from: Origin, keepEdits: boolean) {
+  function applyResult(found: AnalyzeResponse, src: string, from: Origin, keepEdits: boolean) {
+    const res = withMissed(src, found);
     const gen = freshBrief(res);
     let nextBrief = gen;
     let nextChecklist = freshChecklist(res);
@@ -283,6 +284,9 @@ export default function BriefReady() {
 
   function saveScope(next: Baseline | null, message?: string, extra = "") {
     if (next && message && result) {
+      const currency = clientCurrency(next.items) || clientCurrency(result.items);
+      // A total in two currencies would be a wrong price in the agreed version.
+      if (extraProblem(price, extra, currency)) return;
       const updated = versionDraft(next, result, analyzedText, message);
       // Keep unaccepted manual edits as proposals, never as agreed scope.
       const proposals = proposalLines(brief, checklist);
@@ -292,7 +296,7 @@ export default function BriefReady() {
       setChecklist([...freshChecklist(updated.result), ...proposals.map((text, i) =>
         ({id:`proposal-${next.version}-${i}`, text, edited:true}))]);
       // The agreed extra is part of the price from now on.
-      setPrice(addPrices(price, extra) ?? price);
+      setPrice(addPrices(price, extra, currency) ?? price);
     }
     setBaseline(next);
     setFollowUp({message:""});
@@ -741,7 +745,7 @@ export default function BriefReady() {
           {receipt?.kind === "valid" && receiptResult}
 
           {result.requestType === "project" && <>
-            <QuoteCheck price={price} onPrice={setPrice} items={result.items} text={analyzedText} clientName={result.thread.clientName} missed={missed} byAI={origin.kind !== "local"} onEdit={() => openStep("step-edit")} missing={result.missingFields.length} proposed={proposed} stale={stale} />
+            <QuoteCheck price={price} onPrice={setPrice} items={result.items} text={analyzedText} clientName={result.thread.clientName} left={left} byAI={origin.kind !== "local"} onEdit={() => openStep("step-edit")} missing={result.missingFields.length} proposed={proposed} stale={stale} />
             {!stale && <p className="next-action">
               {result.questions.length > 0
                 ? <button type="button" className="btn btn-primary" onClick={() => openStep("step-ask")}>Next: ask the client {result.questions.length} {result.questions.length === 1 ? "question" : "questions"}</button>

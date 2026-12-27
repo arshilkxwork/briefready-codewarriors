@@ -5,9 +5,10 @@ import type { FollowUp } from "@/lib/storedDraft";
 import type { ReviewItem } from "@/lib/contracts";
 import { changeCount, changeOrderText, compareScope, laterMessage, nextVersion, saveVersion, scopeLine, scopeText, unmatched, type Baseline, type ScopeDiff } from "@/lib/changes";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
-import { budgetLimit, checkExtra, priceLabel, statedBudget } from "@/lib/quote";
+import { budgetLimit, checkExtra, clientCurrency, extraProblem, priceLabel, statedBudget } from "@/lib/quote";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
 import { localAnalysis } from "@/lib/local";
+import { withMissed } from "@/lib/notInBrief";
 import { addTranscript } from "@/lib/transcriptLink";
 import { clock, evidenceIn } from "@/lib/evidence";
 import CopyButton from "./CopyButton";
@@ -35,8 +36,12 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
   }, [baseline, comparison, message]);
   const heard = useMemo(() => playback && evidenceIn(playback, message), [playback, message]);
   const momentOf = (quote: string) => {
-    const at = message.indexOf(quote);
-    return heard && at >= 0 ? heard(at, at + quote.length) : null;
+    // The client may have typed the same words as well. Use the place where they were spoken.
+    for (let at = quote ? message.indexOf(quote) : -1; heard && at >= 0; at = message.indexOf(quote, at + 1)) {
+      const moment = heard(at, at + quote.length);
+      if (moment) return moment;
+    }
+    return null;
   };
   const replay = (quote?: string) => {
     const moment = quote && momentOf(quote);
@@ -80,7 +85,7 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
     setProblem("");
     const later = laterMessage(baseline, message);
     const show = (result: ReturnType<typeof localAnalysis>, note = "") =>
-      onFollowUp({message, price:extra, time, comparison:{result, note}});
+      onFollowUp({message, price:extra, time, comparison:{result: withMissed(later.text, result), note}});
     if (how === "local") return show(localAnalysis(later.text, later.clientName));
     const controller = new AbortController();
     running.current = controller;
@@ -119,8 +124,11 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
   const next = diff && n > 0 ? nextVersion(baseline, diff).items.map((i) => ({ ...i, status: "Confirmed" }) as ReviewItem) : [];
   const limit = budgetLimit(next) ?? statedBudget(next);
   const budget = next.find((i) => i.field === "budget");
-  const extraCheck = checkExtra({ limit, limitText: budget ? scopeText(budget) : "", price, extra });
-  const terms = { price: priceLabel(extra, limit?.currency) ?? "", time: time.trim() };
+  const currency = clientCurrency(next) || clientCurrency(items);
+  const extraCheck = checkExtra({ limit, limitText: budget ? scopeText(budget) : "", price, extra, currency });
+  // An amount that can't be added to the price is never sent or saved.
+  const wrongExtra = extraProblem(price, extra, currency) !== null;
+  const terms = { price: (!wrongExtra && priceLabel(extra, currency)) || "", time: time.trim() };
 
   const group = (title: string, kind: string, rows: { text: string; quote?: string; note?: ReactNode }[]) => rows.length > 0 && <section className={`change-group change-${kind}`}>
     <h3>{title} <span className="count">{rows.length}</span></h3>
@@ -164,8 +172,8 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
         <p id="extra-check" role="status" className={extraCheck.problem ? "extra-problem" : "group-note"}>{extraCheck.text}</p>
       </section>}
       {(n > 0 || diff.open.length > 0) && <div className="row-actions">
-        <CopyButton variant="primary" label="Copy change-order message" getText={() => changeOrderText(baseline, diff, terms, (quote) => { const moment = momentOf(quote); return moment && clock(moment.start); })} />
-        {n > 0 && <button type="button" className="btn btn-secondary" onClick={() => { onBaseline(nextVersion(baseline, diff, new Date(), terms), message, terms.price); }}>
+        <CopyButton variant="primary" disabled={n > 0 && wrongExtra} label="Copy change-order message" getText={() => changeOrderText(baseline, diff, terms, (quote) => { const moment = momentOf(quote); return moment && clock(moment.start); })} />
+        {n > 0 && <button type="button" className="btn btn-secondary" disabled={wrongExtra} onClick={() => { onBaseline(nextVersion(baseline, diff, new Date(), terms), message, terms.price); }}>
           Client agreed: save version {baseline.version + 1}</button>}
       </div>}
     </div>}
