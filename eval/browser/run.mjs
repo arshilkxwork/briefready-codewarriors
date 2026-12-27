@@ -11,6 +11,9 @@ if (only && !["wording", "approvals", "screens"].includes(only)) throw new Error
 let group = "wording";
 const browser = await chromium.launch({ channel: "chrome" });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+// Zod and others catch the error when something is blocked, so only this event shows it.
+await context.addInitScript(() => document.addEventListener("securitypolicyviolation", (e) =>
+  console.error(`the security policy blocked ${e.blockedURI} (${e.violatedDirective})`)));
 const page = await context.newPage();
 page.setDefaultTimeout(10_000);
 const problems = [];

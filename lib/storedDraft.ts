@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { FIELDS, QUALIFIERS } from "./contracts";
 
+// Zod tests for "new Function" when a schema is made, which our security policy blocks and reports.
+z.config({ jitless: true });
+
 // Tab storage can outlive a deployment. Validate nested arrays before rendering.
 const text = z.string();
 const strings = z.array(text);
