@@ -7,9 +7,10 @@ import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
 import { limitIn } from "./precision";
 import { listRuling } from "./lists";
-import { couldGoEitherWay, exclusionAround, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
+import { couldGoEitherWay, dropOrder, exclusionAround, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
 import type { ReviewItem } from "./contracts";
 import { pageCorrectionAfter } from "./past";
+import { isPaymentSchedule } from "./aside";
 
 const fields: [Field, RegExp][] = [
   ["deliverable", /\b(?:landing page|(?:mobile |web |android |iOS )?app|website|site|online store|dashboard|(?:menu|business|visiting) cards?|banner|logo|poster|portfolio|brochure|web design|chatbot|flyer|\d+\s+(?:logos|posters|banners|flyers|brochures|dashboards|(?:mobile )?apps|websites|landing pages)|logos|posters|banners|flyers|brochures|websites|catalogue|e-?commerce store)\b/gi],
@@ -66,10 +67,11 @@ function candidates(text: string) {
       if (field === "deliverable" && /^logo$/i.test(m[0]) &&
         (/^\s+(?:hum|main)\b/i.test(after) || /\b(?:supply|send|provide|handle) (?:the )?$/i.test(before))) continue;
       const post = after.split(/[.!?;,\n]|\s(?:but|lekin|and|aur|or)\s/i)[0];
+      if (field === "feature" && isPaymentSchedule(before, m[0], post)) continue;
       const numeric = ["pages", "budget", "deadline"].includes(field);
       const eitherWay = !numeric && couldGoEitherWay(post);
       const exclude = !eitherWay && !(numeric && limitIn(before + m[0] + post)?.negated) &&
-        (exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || ruledOut(field, m.index, m[0]) || (field === "feature" || field === "platform") && surelyExcluded(line, text.slice(m.index + m[0].length)));
+        (exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || !numeric && dropOrder(text.slice(0, m.index), text.slice(m.index + m[0].length)) !== null || ruledOut(field, m.index, m[0]) || (field === "feature" || field === "platform") && surelyExcluded(line, text.slice(m.index + m[0].length)));
       const uncertain = eitherWay || !exclude && /\b(?:or|ya|for example|instead of|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before);

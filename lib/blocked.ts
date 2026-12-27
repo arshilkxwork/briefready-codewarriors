@@ -1,12 +1,13 @@
-// What the checks really stopped. A promise counts as blocked when the client's
-// words don't support it. When only the AI's label failed to fit a real quote,
+// What the checks held back. An item counts when the first answer treated it as
+// agreed and the client's words don't. When only the AI's label failed to fit a real quote,
 // the client may well have asked for it, so it is listed to check instead.
 
 import { normalizeValue } from "./checker";
 import type { AnalyzeResponse, DroppedProposal, Field } from "./contracts";
 
-// The AI got the shape of the item wrong, or there is no project to attach it to yet.
-const NOT_A_PROMISE = ["unsupported-limit", "no-deliverable"];
+// The AI got the shape of the item wrong, there is no project to attach it to yet, or the
+// words are about something else, such as a logo the client already has.
+const NOT_A_PROMISE = ["unsupported-limit", "no-deliverable", "background"];
 
 export function blockedPromises(result: AnalyzeResponse): { blocked: string[]; check: DroppedProposal[] } {
   const same = (field: string, value: string) => `${field}|${normalizeValue(field as Field, value)}`;

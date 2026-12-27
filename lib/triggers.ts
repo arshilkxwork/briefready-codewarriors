@@ -211,6 +211,22 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
   { re: /^\s+no\s+need\b/i, label: "no need" },
 ];
 
+// "Actually scrap login" and "Scrap login and blog". Without "the", the verb only counts
+// as an order: "users can cancel orders" and "a scrap dealer" describe the product.
+const ORDER_LEAD = String.raw`(?:(?:ok(?:ay)?|so|no|wait|now|then|just|also)[\s,]+)*`;
+const ORDER_CUE = String.raw`(?:actually|please|pls|sorry|let['’]?s)[\s,]+`;
+const DROP_ORDER_RE = new RegExp(String.raw`(?:(?:^|[.!?;:\n])\s*${ORDER_LEAD}(?:scrap|ditch|forget)`
+  + String.raw`|(?:^|[.!?;:,\n–—]|\s(?:but|and|so)\s)\s*${ORDER_LEAD}${ORDER_CUE}${ORDER_LEAD}(?:scrap|ditch|forget|cancel|drop|remove))`
+  + String.raw`\s+(?:about\s+)?(?:the\s+)?(?:(?!(?:add|need|want|include|keep|just)\b)[\w-]+(?:\s+[\w-]+)?\s+(?:and|or|aur)\s+(?:the\s+)?)?$`, "i");
+// "Forget login issues" and "cancel bookings after 24 hours" aren't about the item itself.
+const DROP_ENDS_RE = /^\s*(?:$|[.,;:!?\n–—]|(?:pages?|features?|buttons?|now|for\s+now|if|unless|until|and|aur|or|but|then|please|instead|completely|entirely|altogether|too|as\s+well|from|since|because|we|it)\b)/i;
+// before and after: the client's message on each side of the item.
+export function dropOrder(before: string, after: string): string | null {
+  const hit = DROP_ORDER_RE.exec(before);
+  if (!hit || !DROP_ENDS_RE.test(after) || startsRequest(after)) return null;
+  return hit[0].replace(/^[\s.!?;:,–—]+/, "").trim();
+}
+
 // A feature exclusion can be followed by the scope it applies to
 // ("no login for 5 pages"). Only inspect the quantity's own phrase.
 export function quantityPrefix(pre: string): string {

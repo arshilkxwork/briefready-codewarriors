@@ -4,7 +4,7 @@ const limits = [
   ["at_most", /\b(?:zyada|jyada) se (?:zyada|jyada)\b|\b(?:is|us)?se (?:zyada|jyada|zada|upar)(?: [a-z]+){0,2} (?:nahi[n]?|nhi[n]?|nai|mat|na)\b|\bupto\b|से (?:ज़?्?यादा|ज्यादा|ऊपर)(?: [\u0900-\u097F]+)? नहीं/i],
   ["at_least", /\b(?:is|us)?se kam(?: [a-z]+){0,2} (?:nahi[n]?|nhi[n]?|nai|mat|na)\b/i],
   ["below", /\b(?:ke|k|se) n(?:ee|i)ch(?:e|ay)\b|से कम/i],
-  ["at_least", /\bnothing\s+(?:less than|under|below)\b|\d\s*(?:k|lakhs?|lacs?|thousand)?\s*\+(?!\s*\d)/i],
+  ["at_least", /\bnothing\s+(?:less than|under|below)\b|\d\s*(?:k|lakhs?|lacs?|thousand)?\s*\+(?!\s*(?:\d|(?:GST|VAT|tax(?:es)?|hosting|domain)\b))/i],
   ["at_most", /\bnothing\s+(?:more than|over|above|beyond)\b|(?<!\d\s*(?:-|–|to|se)\s*\d+\s*k?[\s,]+)\bnot\s+(?:a\s+\w+\s+)?more\s*$|\bke\s+bh(?:ee|i)tar\b|\d\s*(?:k|lakhs?|lacs?|thousand)?\s+(?:tops|limit)\b|\b(?:budget|price)\s+(?:cap|limit)\b/i],
   ["at_most", /(?:\b(?:not|never|cannot|[a-z]+n['’]t))\s+(?:[a-z]+\s+){0,3}?(?:more than|over|above|beyond|exceed(?:ing)?|cross(?:ing)?|later than|longer than)\b/i],
   ["at_least", /(?:\b(?:not|never|cannot|[a-z]+n['’]t))\s+(?:[a-z]+\s+){0,3}?(?:less than|fewer than|under|below)\b/i],
@@ -13,6 +13,8 @@ const limits = [
   ["below", /\b(?:under|below|less than|fewer than|se kam)\b|</i],
   ["above", /\b(?:above|more than|over|se (?:zyada|jyada|upar))\b|>/i],
 ] as const;
+// "50k + GST": the tax is paid on top, so the amount itself is before tax.
+export const TAX_ON_TOP_RE = /\s*(?:\+|\bplus\b)\s*(?:\d+(?:\.\d+)?\s*%\s*)?(GST|VAT|tax(?:es)?)\b/i;
 export const limitLabels = {
   at_most: "at most", at_least: "at least", below: "under", above: "over",
 } as const;

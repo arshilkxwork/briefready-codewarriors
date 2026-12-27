@@ -392,6 +392,7 @@ a.btn {
 .quote-check input { padding: .6rem; border: 1px solid var(--line); border-radius: .5rem; width: 10rem; max-width: 100%; }
 .quote-check .row-actions { margin-block: .6rem; }
 .quote-check p { margin: .3rem 0; }
+.costly ul { margin: .2rem 0 .5rem; padding-left: 1.2rem; }
 
 .results {
   margin-top: 36px;
