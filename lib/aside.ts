@@ -67,6 +67,10 @@ const NOT_DUE_RE = /^\s*ke\s+baad\b/i;
 
 const OWNED_BEFORE_RE = /\b(?:(?:i|we)\s+(?:already\s+)?(?:have|own)\s+(?:an?\s+|our\s+(?:own\s+)?)?|(?:mere|hamare|humare)\s+pa+s\s+(?:(?:ek|already)\s+)*)$/i;
 const OWNED_AFTER_RE = /^\s+(?:(?:is|are)\s+(?:already\s+)?(?:ready|live|done)|we\s+(?:already\s+)?have|already\s+(?:hai|bana|bani)|toh?\s+(?:already\s+)?hai|hai\s+(?:mere|hamare|humare)\s+pa+s|(?:ban|bana)\s+(?:chuk[ai]|gay[ai]|hua|hui)|ready\s+hai|done)\b/i;
+// "Logo ready." says it exists. "Need the logo ready by Friday" is a request.
+const READY_RE = /^\s+(?:is\s+)?(?:already\s+)?ready\s*$/i;
+// "Swiggy handles our orders": another service does this today.
+const DONE_ELSEWHERE_RE = /\b(?:Swiggy|Zomato|Dunzo|Blinkit|Zepto|Amazon|Flipkart|Meesho|Practo|BookMyShow|Dineout|EazyDiner|Instagram|WhatsApp)\s+(?:already\s+)?(?:handles?|takes?|manages?|does)\s+(?:all\s+)?(?:our|my|the)\s+(?:online\s+)?$/i;
 const YOURS_RE = /\b(?:your|aapk[ia]|tumhar[ia])\s+$/i;
 const EVERYONE_RE = /\b(?:everyone|everybody|every\s+(?:business|shop|company|brand))\s+(?:needs|has|is\s+making|wants)\b/i;
 
@@ -97,10 +101,11 @@ export function describesSomethingElse(
     return hit(/^\s+(?:pe|par)\s+(?:thi|tha|hai|h)\b/i.exec(post) ?? /\bknows\s+$/i.exec(pre), "describes what exists today");
   }
   if (field === "feature") {
-    return hit(/\b(?:i|we)(?:['’]?ll|\s+will)\s+(?:make|do|send|transfer)\s+(?:the\s+|full\s+|advance\s+)?payment\b|\bpayment\b.{0,20}\bkar\s+(?:dung[ai]|denge)\b|\blet['’]?s\s+chat\b|\byour\s+reviews\b/i.exec(context), "is about working together, not a feature");
+    return hit(DONE_ELSEWHERE_RE.exec(pre), "is how it works today, not a request") ?? hit(/\b(?:i|we)(?:['’]?ll|\s+will)\s+(?:make|do|send|transfer)\s+(?:the\s+|full\s+|advance\s+)?payment\b|\bpayment\b.{0,20}\bkar\s+(?:dung[ai]|denge)\b|\blet['’]?s\s+chat\b|\byour\s+reviews\b/i.exec(context), "is about working together, not a feature");
   }
   if (field === "deliverable" && /\b(?:i|we)\s+(?:love|like|enjoy)\s+(?:seeing|browsing|looking at)\b/i.test(pre)
     && !ASKS_RE.test(pre)) return {text: pre.trim(), reason:"describes an interest, not a request for work"};
+  if (field === "deliverable" && !ASKS_RE.test(pre) && READY_RE.test(post)) return {text: post.trim(), reason:"says it already exists"};
   // With no other deliverable, "I have a website" is the site this job is about.
   if (field === "deliverable" && otherDeliverable && !/\b(?:redesign|redo|revamp|update|upgrade|improve|fix|change)\b/i.test(context)) {
     return hit(OWNED_BEFORE_RE.exec(pre) ?? OWNED_AFTER_RE.exec(post), "says it already exists")

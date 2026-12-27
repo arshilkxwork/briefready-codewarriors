@@ -187,7 +187,8 @@ function clauseAround(text: string, start: number, end: number, bounds: { start:
   }
 
   const afterText = text.slice(end, bounds.end);
-  const stop = afterText.search(/[.!;,\n]|\s(?:but|lekin|par|magar|and|aur|or|also|plus)\s/i);
+  // "A blog but later" and "a blog would also be nice" are still about the blog.
+  const stop = afterText.search(/[.!;,\n]|\s(?:(?:but|lekin|par)(?!\s+(?:later|not\s+now|baad\s+m\w+)\b)|magar|and|aur|or|also(?!\s+be\b)|plus)\s/i);
   const qmark = afterText.indexOf("?");
   let postEnd = stop === -1 ? afterText.length : stop;
   // Keep a question mark that closes this clause so the question rule can see it.
