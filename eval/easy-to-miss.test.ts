@@ -22,6 +22,7 @@ describe("languages and a page for each", () => {
     ["Need a website in Hindi and English.", "Hindi and English"], ["Website chahiye, hindi aur english dono mein.", "hindi aur english"],
     ["Need a bilingual website.", "bilingual"], ["Need a website in Hindi, Marathi and English.", "Hindi, Marathi and English"],
     ["Need a website with a page per service.", "page per service"], ["Need a website, separate page for each branch.", "separate page for each branch"],
+    ["Website chahiye. Har course ka alag page.", "Har course ka alag page"],
     ["Need a website with one page for each product.", "page for each product"],
   ])("%s", (text, value) => {
     const { items } = localAnalysis(text);
@@ -54,10 +55,33 @@ describe("languages and a page for each", () => {
   });
   it("never takes 4 doctors for a 4-page site", () => {
     const r = live(CLINIC, said("deliverable", "site"), said("pages", "4", "a page for each of our 4 doctors"));
+    const each = r.items.find((i) => i.field === "feature");
+    expect(each).toMatchObject({ value: "page for each of our 4 doctors", status: "Confirmed" });
+    expect(each?.reason).not.toContain("the price covers");
     expect(r.items.find((i) => i.field === "pages")).toMatchObject({ status: "Unclear" });
     expect(r.missingFields).toContain("pages");
     const five = "Need a website, 5 pages with a page for each service.";
     expect(live(five, said("deliverable", "website"), said("pages", "5", "5 pages with a page for each service")).items.find((i) => i.field === "pages")).toMatchObject({ status: "Confirmed" });
+  });
+  it("keeps the AI's doubt about the doctor pages", () => {
+    const r = live(CLINIC, said("deliverable", "site"), said("pages", "4", "a page for each of our 4 doctors", { proposedStatus: "Unclear" }));
+    expect(short(r.items)).toContain("Unclear feature page for each of our 4 doctors");
+  });
+  it.each(["bilingual", "Bilingual website", "multilingual support", "both languages"])("keeps the client's words when the AI says %s", (value) => {
+    const r = live(CLINIC, said("deliverable", "site"), said("feature", value, "Hindi and English both"));
+    expect(short(r.items)).toContain("Confirmed feature Hindi and English");
+    expect(r.dropped).toEqual([]);
+  });
+  it("still drops languages the client didn't name", () => {
+    expect(live("Need a website with a blog.", said("deliverable", "website"), said("feature", "bilingual", "blog")).dropped).toHaveLength(1);
+  });
+  it.each([
+    ["before 1 Feb", "below"], ["before 1 Feb", "at_most"], ["by 1 Feb", "at_most"], ["1 Feb tak", "at_most"],
+  ] as const)("keeps “%s” when the AI calls it %s", (when, qualifier) => {
+    expect(live(`Need a website live ${when}.`, said("deliverable", "website"), said("deadline", "1 Feb", when, { qualifier })).items.find((i) => i.field === "deadline")).toMatchObject({ status: "Confirmed" });
+  });
+  it("still doubts a limit the client never wrote", () => {
+    expect(live("Need a website. Launch is 1 Feb.", said("deliverable", "website"), said("deadline", "1 Feb", "Launch is 1 Feb", { qualifier: "below" })).items.find((i) => i.field === "deadline")).toMatchObject({ status: "Unclear" });
   });
   it("leaves the builder's words out", () => {
     const chat = "Riya: Need a website\nYou: Hindi and English both?\nRiya: let me think";
