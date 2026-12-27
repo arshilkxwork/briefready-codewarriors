@@ -1,6 +1,7 @@
 import type { ReviewItem } from "./contracts";
 import { hinglish } from "./hindi";
 import { CURRENCY, currencyIn } from "./currency";
+import { TAX_ON_TOP_RE } from "./precision";
 
 // Work in hundredths. Reject ranges, unsupported units and ambiguous grouping.
 export function amount(text: string) {
@@ -21,14 +22,16 @@ export function budgetLimit(items: ReviewItem[]) {
     || !["below","at_most","above","at_least"].includes(b.qualifier)) return null;
   // The AI sometimes keeps the limit word in the value ("under 50k"). The
   // qualifier already holds the limit, so read the amount if there is only one.
-  const figures = hinglish(b.value).match(new RegExp(String.raw`(?:${CURRENCY}\s*)?\d[\d,.]*\s*(?:k|thousand|haz+a+r|haja+r|lakhs?|lacs?|l|crores?|cr)?(?:\s*${CURRENCY})?(?![\p{L}\p{N}])`, "giu")) ?? [];
-  const parsed = amount(b.value) ?? (figures.length === 1 ? amount(figures[0]) : null);
+  const tax = TAX_ON_TOP_RE.exec(b.value)?.[1];
+  const value = b.value.replace(TAX_ON_TOP_RE, "");
+  const figures = hinglish(value).match(new RegExp(String.raw`(?:${CURRENCY}\s*)?\d[\d,.]*\s*(?:k|thousand|haz+a+r|haja+r|lakhs?|lacs?|l|crores?|cr)?(?:\s*${CURRENCY})?(?![\p{L}\p{N}])`, "giu")) ?? [];
+  const parsed = amount(value) ?? (figures.length === 1 ? amount(figures[0]) : null);
   const quoted = currencyIn(b.quote);
   if (!parsed || quoted === "mixed" || (quoted && parsed.currency && quoted !== parsed.currency)) return null;
-  return {...parsed, currency: quoted || parsed.currency, edge:b.qualifier};
+  return {...parsed, currency: quoted || parsed.currency, edge:b.qualifier, ...(tax && { tax })};
 }
 
-type Limit = NonNullable<ReturnType<typeof budgetLimit>>;
+type Limit = Omit<NonNullable<ReturnType<typeof budgetLimit>>, "tax"> & { tax?: string };
 
 export function checkPrice(limit: Limit, text: string): { fits: boolean | null; price: string; message: string } {
   const price = amount(text);
@@ -46,12 +49,13 @@ export type Verdict = { level: "stop" | "ask" | "go"; word: string; detail: stri
 const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 // "Safe" needs a price that fits and nothing left for the client to decide.
-export function quoteVerdict(at: { limit: Limit | null; limitText: string; price: string; unclear: number; proposed: number; missing: number; stale: boolean }): Verdict {
+export function quoteVerdict(at: { limit: Limit | null; limitText: string; price: string; unclear: number; proposed: number; missing: number; stale: boolean; openEnded?: string[] }): Verdict {
   if (at.stale) return { level: "ask", word: "Not yet", detail: "The request changed. Check it again first." };
   const checked = at.limit && at.price.trim() ? checkPrice(at.limit, at.price) : null;
   if (checked?.fits === false) return { level: "stop", word: "Blocked", detail: `${checked.price} breaks the client’s limit (${at.limitText})` };
   const waiting = [at.unclear && count(at.unclear, "unclear item"), at.proposed && count(at.proposed, "unapproved proposal")].filter(Boolean).join(" and ");
   if (waiting) return { level: "ask", word: "Ask first", detail: `${checked?.fits ? `${checked.price} fits, but ` : ""}${waiting} could change the work` };
+  if (at.openEnded?.length) return { level: "ask", word: "Ask first", detail: `${checked?.fits ? `${checked.price} fits, but ` : ""}“${at.openEnded[0]}” has no limit. Agree one before you quote` };
   if (at.missing && checked?.fits) return { level: "ask", word: "Ask first", detail: `${checked.price} fits, but ${count(at.missing, "detail is", "details are")} missing` };
   if (checked?.fits && !at.limit?.currency) return { level: "ask", word: "Ask first", detail: "The amount fits numerically. Confirm the client’s currency first." };
   if (checked?.fits) return { level: "go", word: "Safe", detail: `${checked.price} fits (${at.limitText}) and 0 unapproved items` };

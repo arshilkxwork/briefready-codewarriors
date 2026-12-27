@@ -4,8 +4,9 @@ import { currencyIn } from "./currency";
 // an item away. It never raises a status.
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
-import { limitIn, limitLabels, precisionContext, withLimit } from "./precision";
-import { describesSomethingElse } from "./aside";
+import { limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit } from "./precision";
+import { describesSomethingElse, isPaymentSchedule } from "./aside";
+import { isServiceTerm, mislabelledService } from "./costly";
 import { listRuling } from "./lists";
 import { ownAdvice, pastProject, revisedLater } from "./past";
 import { clientWording } from "./sameWords";
@@ -30,6 +31,7 @@ import {
   VAGUE_PATTERNS,
   BARE_ORDER_RE,
   couldGoEitherWay,
+  dropOrder,
   exclusionAround,
   followsExcludedList,
   quantityPrefix,
@@ -209,8 +211,10 @@ type Working = {
   component?: string;
 };
 
-export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckResult {
+export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckResult {
   const { original, masked, thread, clientName } = ctx;
+  // Hosting and revisions belong with the scope. The status stays as proposed.
+  const proposals = proposed.map((p): Proposal => mislabelledService(p.field, p.value, p.quote, masked.masked) ? { ...p, field: "feature" } : p);
   const dropped: DroppedProposal[] = [];
   const working: Working[] = [];
   const usedStarts = new Set<number>();
@@ -242,6 +246,7 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       const c = clauseAround(original, r.start, r.end, m ? { start: m.start, end: m.end } : { start: 0, end: original.length });
       return p.polarity === "exclude"
         ? !!exclusionAround(c.pre.split(/\s(?:and|aur|or|plus|also|&)\s/i).pop() ?? "", original.slice(r.start, r.end), c.post)
+          || !!dropOrder(original.slice(m?.start ?? 0, r.start), original.slice(r.end, m?.end ?? original.length))
         : !match(BACKGROUND_PATTERNS, c.full) && !EARLIER_ONE_RE.test(c.pre)
           // Next to hearsay, only the client's own "I need a website" counts.
           && (p.field !== "deliverable" || !match(ATTRIBUTED_PATTERNS, original)
@@ -370,6 +375,12 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     const bounds = msg ? { start: msg.start, end: msg.end } : { start: 0, end: original.length };
     const clause = clauseAround(original, range.start, range.end, bounds);
     const context = clause.full;
+    // The quote may hold more than the item: "scrap login" for login.
+    const named = Math.max(0, quote.toLowerCase().indexOf(value.toLowerCase()));
+    const namedEnd = quote.toLowerCase().includes(value.toLowerCase()) ? range.start + named + value.length : range.end;
+    if (p.field === "feature" && isPaymentSchedule(original.slice(range.start - clause.pre.length, range.start + named), value, original.slice(namedEnd, range.end) + clause.post)) {
+      return drop(`${q(quote)} says when the client pays, not what to build.`, true);
+    }
 
     const speaker: Speaker = thread.isThread ? speakerRole(thread, msg?.name, clientName) : "client";
 
@@ -391,6 +402,10 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     };
 
     const reasons: string[] = [];
+    if (proposed[k].field !== p.field) {
+      item.rulesApplied.push("service-term");
+      reasons.push(`${q(value)} is something the price covers, so it is listed with the scope`);
+    }
     const lower = (rule: string, reason: string, qualifier?: Qualifier) => {
       item.status = "Unclear";
       item.rulesApplied.push(rule);
@@ -619,8 +634,15 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       ? listRuling(original.slice(bounds.start, bounds.end), range.start - bounds.start, range.end - bounds.start) : null;
     const list = item.polarity === "exclude" && followsExcludedList(original.slice(bounds.start, range.start))
       && !requestAfterList(original.slice(bounds.start, range.start), original.slice(range.end, bounds.end));
-    const exclusion = list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : limit?.negated ? null : ruling?.kind === "no" ? { text: ruling.text }
-      : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, numeric ? quantitySuffix(clause.post) : clause.post) ?? ownWords;
+    const ordered = numeric ? null : dropOrder(original.slice(bounds.start, range.start + named), original.slice(namedEnd, bounds.end));
+    // "Scrap login if it costs extra" leaves login open.
+    const onlyIf = ordered && /^\s*((?:if|unless|until)\b[^.!?;,\n]*)/i.exec(original.slice(namedEnd, bounds.end));
+    if (onlyIf) {
+      item.polarity = "include";
+      lower("tentative", `Check the condition ${q(onlyIf[1].trim())}`, "tentative");
+    }
+    const exclusion = onlyIf ? null : list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : limit?.negated ? null : ruling?.kind === "no" ? { text: ruling.text }
+      : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, numeric ? quantitySuffix(clause.post) : clause.post) ?? ownWords ?? (ordered ? { text: ordered } : null);
     if (ruling?.kind === "later") lower("tentative", `listed under ${q(ruling.text)}`, "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";
     // "No COD, only UPI payments" stops the list at "only".
@@ -692,6 +714,16 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
       if (Math.max(...numbersIn(evidence)) !== Math.max(...numbersIn(value)) ||
           currency === "mixed" || currency !== currencyIn(value)) {
         lower("amount-unit", "Check the currency and scale in " + q(evidence));
+      }
+    }
+    // Keep "+ GST" with the amount, so the brief and price check don't read it as the full price.
+    if (p.field === "budget" && item.polarity === "include" && !TAX_ON_TOP_RE.test(item.value)) {
+      const tax = TAX_ON_TOP_RE.exec(original.slice(namedEnd, bounds.end));
+      if (tax && /^[\s,]*$/.test(original.slice(namedEnd, namedEnd + tax.index))) {
+        item.value = `${item.value} ${tax[0].trim()}`;
+        item.sourceEnd = Math.max(item.sourceEnd, namedEnd + tax.index + tax[0].length);
+        item.quote = original.slice(item.sourceStart, item.sourceEnd);
+        reasons.push(`${tax[1]} is on top of this amount`);
       }
     }
     if (approx && item.qualifier === "none") {
@@ -821,16 +853,36 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
     if (["pages", "budget", "deadline"].includes(a.item.field)) continue;
     if (normalizeValue(a.item.field, a.item.value) !== normalizeValue(b.item.field, b.item.value)) continue;
     if (a.item.status !== "Confirmed" || b.item.status !== "Confirmed") continue;
-    const loser = b.item.polarity === "exclude" || b.hasCorrectionMarker ? a : null;
+    // "Scrap login. Actually keep login.": merging kept only the first request, so look for a later one.
+    const again = b.item.polarity === "exclude" ? working.find((w) => w.order > b.order && w.item.polarity === "include" && w.item.status === "Confirmed"
+      && w.item.field === b.item.field && normalizeValue(w.item.field, w.item.value) === normalizeValue(b.item.field, b.item.value)) : null;
+    if (again?.hasCorrectionMarker) {
+      again.item.history.push({ value: b.item.value, quote: b.item.quote, sourceStart: b.item.sourceStart, sourceEnd: b.item.sourceEnd, reason: "superseded" });
+      items[items.indexOf(a)] = again;
+      b.item.status = "Unclear";
+      b.item.rulesApplied.push("replaced");
+      continue;
+    }
+    const loser = !again && b.item.polarity === "exclude" || b.hasCorrectionMarker && b.item.polarity === "include" ? a : null;
     if (loser) { b.item.history.push({ value: a.item.value, quote: a.item.quote, sourceStart: a.item.sourceStart, sourceEnd: a.item.sourceEnd, reason: "superseded" }); a.item.status = "Unclear"; a.item.rulesApplied.push("replaced"); }
     else for (const w of [a, b]) { w.item.status = "Unclear"; w.item.qualifier = "conflict"; w.item.reason = "Unclear: wanted in one place and ruled out in another"; }
   }
   items = items.filter((w) => !w.item.rulesApplied.includes("replaced"));
+  // The model may return only the first mention of something the client dropped later.
+  for (const { item } of items) {
+    if (item.field !== "feature" || item.polarity !== "include" || item.status !== "Confirmed") continue;
+    const order = droppedLater(original, item.sourceEnd, item.value);
+    if (!order) continue;
+    item.status = "Unclear";
+    item.rulesApplied.push("revised");
+    item.reason = `Unclear: the client changed this afterwards (${q(order)})`;
+  }
 
   // No clear deliverable: nothing may be Confirmed. A page count also counts
   // as a deliverable ("3 pages chahiye" is a request for a site with pages).
   const hasDeliverable = items.some(
-    (w) => ["deliverable", "feature", "pages"].includes(w.item.field) && w.item.polarity === "include" && !w.item.rulesApplied.includes("background"),
+    (w) => ["deliverable", "feature", "pages"].includes(w.item.field) && w.item.polarity === "include" && !w.item.rulesApplied.includes("background")
+      && !(w.item.field === "feature" && isServiceTerm(w.item.value)),
   );
   const requestType = hasDeliverable ? "project" : "no-clear-deliverable";
   if (!hasDeliverable) {
@@ -848,6 +900,20 @@ export function checkProposals(proposals: Proposal[], ctx: CheckContext): CheckR
   const final = items.sort((a, b) => a.order - b.order).map((w) => w.item);
   for (const it of final) assertNotRaised(it);
   return { items: final, dropped, requestType };
+}
+
+function droppedLater(text: string, from: number, value: string): string | null {
+  const name = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  // "Scrap blog comments" isn't about the blog.
+  const again = new RegExp(`(?<![\\p{L}\\p{N}])${name}(?=\\s*(?:[.,;!?\\n]|$|(?:now|and|but|please)\\b))`, "giu");
+  let order: string | null = null;
+  // The last mention decides, so "scrap login. Actually keep login" keeps it.
+  for (const m of text.slice(from).matchAll(again)) {
+    const at = from + m.index;
+    const verb = dropOrder(text.slice(0, at), text.slice(at + m[0].length));
+    order = verb && `${verb} ${m[0]}`;
+  }
+  return order;
 }
 
 const NO_WAIT_GAP_RE = /^([\s\S]{0,160}?)[\s,.;!…–—-]*\bno,?\s+wait\s*[,.…–—-]*\s*(?:(?:make\s+it|(?:(?:i|we)\s+)?(?:want|need))\s+)?(?:(?:an?|the)\s+)?$/i;

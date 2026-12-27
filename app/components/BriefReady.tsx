@@ -649,7 +649,7 @@ export default function BriefReady() {
           {receipt && <ReceiptResult state={receipt} onAddAnyway={(r) => { setReceipt(null); addReply(withoutReceipt(r)); }} />}
 
           {result.requestType === "project" && <>
-            <QuoteCheck key={analyzedText} items={result.items} missing={result.missingFields.length} proposed={proposed} stale={stale} />
+            <QuoteCheck key={analyzedText} items={result.items} text={analyzedText} missing={result.missingFields.length} proposed={proposed} stale={stale} />
             <BlockedBanner key={analyzedText + clientName + origin.kind} result={result} text={analyzedText} live={origin.kind === "live" && !stale} onShow={() => openStep("step-checks")} />
             <StepNav steps={[
               { id: "step-decisions", label: "Decisions", count: unclear },

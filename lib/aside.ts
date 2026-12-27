@@ -36,6 +36,23 @@ function jobPrice(pre: string, context: string, post: string): string {
   return /^(?:for|in|within)$/i.test(lead) ? rest.replace(FREE_DELIVERY_RE, " ") : rest;
 }
 
+// "Half the payment now, half later" is how the client pays. "Users can pay an
+// advance payment" and "part payment option" are features.
+const PAY_PART_RE = /\b(?:half|quarter|advance|upfront|remaining|balance|rest|first|second|final|full|initial|\d+\s*%)\s+(?:of\s+)?(?:(?:the|your|my|our)\s+)?$/i;
+const PAY_WHEN_RE = /^\s+(?:up\s?front|in\s+advance|terms|in\s+(?:two|three|\d+)\s+(?:parts|instal?lments)|(?:is\s+|will\s+be\s+)?(?:half|\d+\s*%|after\s+(?:delivery|completion|launch|handover)))\b/i;
+const PAY_FEATURE_RE = /^\s*(?:options?|features?|pages?|links?|buttons?|gateway|systems?|support|methods?|integration|reminders?|tracking)\b/i;
+const END_USER_RE = /\b(?:customers?|users?|guests?|patients?|students?|buyers?|members?|visitors?|they)\b/i;
+export function isPaymentSchedule(pre: string, value: string, post: string): boolean {
+  if (!/^payments?$/i.test(value.trim()) || PAY_FEATURE_RE.test(post) || END_USER_RE.test(pre + post)) return false;
+  return PAY_PART_RE.test(pre) || PAY_WHEN_RE.test(post);
+}
+
+// "My boss will decide the budget next week" dates the decision, not the work.
+const WILL = String.raw`(?:will|['’]ll|shall|let['’]?s|let\s+us|going\s+to|(?:have|has|need|needs)\s+to)\s+(?:(?!not\b)[\w]+\s+){0,2}?`;
+const DECIDES = String.raw`(?:decide|discuss|talk|meet|get\s+back|let\s+you\s+know|revert|confirm|pay)`;
+const DECISION_BEFORE_RE = new RegExp(String.raw`(?:\b|(?<=\w))${WILL}${DECIDES}\b(?![^.!?\n]*\b(?:need|want|deliver\w*|launch\w*|live|ready|finish\w*|done|complete\w*)\b)`, "i");
+const DECISION_AFTER_RE = new RegExp(String.raw`^\s*,?\s*(?:(?:my|our|the)\s+)?\w+(?:\s+|(?=['’]))${WILL}${DECIDES}\b`, "i");
+
 const OTHER_SPAN_RE = /^\s*(?:ago|long|old|trial|a\s+week|free|(?:of\s+)?support|warranty|se(?!\s+(?:pehle|kam|zyada|jyada|upar)\b))\b/i;
 const NOT_DUE_RE = /^\s*ke\s+baad\b/i;
 
@@ -63,6 +80,7 @@ export function describesSomethingElse(
       ?? /\b(?:emailed|sent|called|spoke|visited)\b/i.exec(pre)
       ?? (/^(?:today|tomorrow)$/i.test(quote) ? /^['’]s\b/i.exec(post) : null);
     return hit(other && /^(?:call|open|closed)$/i.test(other[0]) && dueDate(...job) ? null : other, "gives a date for something else")
+      ?? hit(DECISION_BEFORE_RE.exec(pre) ?? DECISION_AFTER_RE.exec(post), "gives a date for a decision, not for the work")
       ?? hit(OTHER_SPAN_RE.exec(post), "is a length of time, not a due date")
       ?? hit(NOT_DUE_RE.exec(post) ?? /\bnot\s+before\s+$/i.exec(pre), "says when it can start, not when it is due");
   }

@@ -1,0 +1,50 @@
+// Words that can cost more than the price shows. The client did ask for these, so
+// their status doesn't change. The freelancer sees a warning before quoting.
+import { BACKGROUND_PATTERNS, OTHER_PRICE_PATTERNS, firstMatch } from "./triggers";
+
+export type CostlyTerm = { quote: string; kind: "open-ended" | "extra-cost"; advice: string };
+
+const EXTRA = String.raw`(?:hosting|domain(?:\s+name)?|maintenance|SSL|stock\s+(?:photos?|images?))`;
+const ROUNDS = String.raw`(?:revisions?|changes|edits|corrections|iterations|rounds)`;
+const RULES: { kind: CostlyTerm["kind"]; re: RegExp; advice: string }[] = [
+  { kind: "open-ended", re: new RegExp(String.raw`\b(?:unlimited|endless|as\s+many)\s+(?:free\s+)?(?:design\s+)?${ROUNDS}\b`, "gi"), advice: "Agree how many rounds the price covers." },
+  { kind: "open-ended", re: /\b(?:unlimited|lifetime)\s+(?:free\s+)?(?:support|maintenance|updates|hosting|pages|designs|concepts)\b/gi, advice: "Agree an amount or an end date." },
+  { kind: "extra-cost", re: new RegExp(String.raw`\b(?:including|includes?|incl\.?|included|with\s+free|free)\s+(?:the\s+)?(?:${EXTRA}\s*(?:,|and|&|\+)\s*)?${EXTRA}\b|\b${EXTRA}(?:\s+(?:and|&)\s+${EXTRA})?\s+(?:(?:is|are|should\s+be|must\s+be)\s+)?(?:included|free)\b`, "gi"), advice: "Add this cost to your price, or agree who pays." },
+];
+const REFUSED_RE = /\b(?:no|not|without|excluding|except|don['’]?t|doesn['’]?t|isn['’]?t|aren['’]?t)\s+(?:[\w'’]+\s+){0,3}$/i;
+// "3 revisions" in a later message settles "unlimited revisions".
+const ROUNDS_AGREED_RE = new RegExp(String.raw`\b(?:\d+|one|two|three|four|five)\s+(?:rounds?\s+of\s+)?${ROUNDS}\b`, "i");
+
+export function costlyTerms(text: string): CostlyTerm[] {
+  const found: (CostlyTerm & { at: number })[] = [];
+  for (const { kind, re, advice } of RULES) {
+    for (const m of text.matchAll(re)) {
+      const start = Math.max(...[".", "!", "?", "\n", ";"].map((c) => text.lastIndexOf(c, m.index - 1))) + 1;
+      const end = m.index + m[0].length;
+      const sentence = text.slice(start, end + text.slice(end).search(/[.!?;\n]|$/));
+      if (/^\s*Q:/.test(sentence) || REFUSED_RE.test(text.slice(start, m.index))) continue;
+      if (firstMatch(BACKGROUND_PATTERNS, sentence) || firstMatch(OTHER_PRICE_PATTERNS, sentence)) continue;
+      if (/revision|change|edit|correction|iteration|round/i.test(m[0]) && ROUNDS_AGREED_RE.test(text.slice(end))) continue;
+      const quote = m[0].replace(/\s+/g, " ");
+      if (!found.some((f) => f.quote.toLowerCase() === quote.toLowerCase())) found.push({ quote, kind, advice, at: m.index });
+    }
+  }
+  return found.sort((a, b) => a.at - b.at).map(({ quote, kind, advice }) => ({ quote, kind, advice }));
+}
+
+const FILLER = String.raw`(?:web|site|the|an?|and|with|for|is|are|free|incl\.?|includ(?:ing|es?|ed)|exclud(?:ing|es?|ed)|no|yearly|lifetime|unlimited|\d+|one|years?|months?|names?|certificate|[&,+])`;
+const SERVICE_RE = new RegExp(String.raw`^(?:${FILLER}(?!\w)\s*)*\b(?:hosting|domain|SSL|maintenance)\b(?:\s*(?:${FILLER}|hosting|domain|SSL|maintenance)(?!\w))*$`, "i");
+const ALLOWANCE_RE = new RegExp(String.raw`^(?:(?:unlimited|endless|free|as|many|up|to|with|includ(?:ing|es)|\d+|one|two|three|four|five|rounds?|of|design)\s+)+${ROUNDS}(?:\s+(?:included|free|allowed|as\s+(?:i|we)\s+(?:want|need|like)))?$`, "i");
+// "Hosting included" or "3 revisions": what the price covers. It isn't a function
+// of the product, and "WordPress hosting" still names a platform.
+export const isServiceTerm = (value: string) => SERVICE_RE.test(value.trim()) || ALLOWANCE_RE.test(value.trim());
+
+const FINISH_RE = /^\s*A:|\b(?:done|finish\w*|complet\w*|after|once|when|until|accept\w*|approv\w*|final)\b/i;
+// The AI may file these under "Done when" or Platform. "Finished after 3 revisions" does belong there.
+export function mislabelledService(field: string, value: string, quote: string, text: string): boolean {
+  if (!isServiceTerm(value)) return false;
+  if (field === "platform") return true;
+  if (field !== "definitionOfDone" || FINISH_RE.test(quote)) return false;
+  const at = text.indexOf(quote);
+  return at < 0 || !FINISH_RE.test(text.slice(0, at).split(/[.!?;,\n]/).pop() + quote + text.slice(at + quote.length).split(/[.!?;,\n]/)[0]);
+}

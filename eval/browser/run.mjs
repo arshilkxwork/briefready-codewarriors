@@ -621,7 +621,7 @@ await check("What the checks blocked is shown at the top", async () => {
   await page.locator(".checks-table").waitFor();
   await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
   await shot("11-top-of-results");
-  return same(line, "BriefReady blocked 2 unconfirmed promises");
+  return same(line, "2 items held back until the client agrees");
 });
 await check("The banner never boasts about something the client asked for", async () => {
   const ask = async (words) => {
@@ -631,11 +631,11 @@ await check("The banner never boasts about something the client asked for", asyn
     await page.locator(".source-live").waitFor();
     return page.locator(".blocked-line > strong").innerText();
   };
-  same(await ask("Bhai ek online store banana hai sarees ke liye, razorpay chahiye"), "No unconfirmed promises to block");
+  same(await ask("Bhai ek online store banana hai sarees ke liye, razorpay chahiye"), "Nothing had to be held back");
   same(await shown(), "confirmed online store; confirmed razorpay");
   await page.evaluate(() => window.scrollTo(0, document.querySelector(".results").offsetTop));
   await shot("13-online-store");
-  same(await ask("Need a website with a noticeboard."), "No unconfirmed promises to block");
+  same(await ask("Need a website with a noticeboard."), "Nothing had to be held back");
   const look = await page.locator(".blocked-check").innerText();
   if (!look.includes("“noticeboard”")) throw new Error(look);
   await shot("14-check-label");

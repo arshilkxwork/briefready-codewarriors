@@ -181,6 +181,8 @@ function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Questio
         allowsFreeText: true,
       };
     case "deadline":
+      // The date belongs to something else, so ask for this one from scratch.
+      if (item.rulesApplied.includes("background")) return { ...questionForMissing("deadline", items), itemId: item.id };
       return {
         ...base,
         text: `What date does “${quotedVague(item)}” mean?`,

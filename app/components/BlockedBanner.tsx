@@ -10,8 +10,8 @@ export default function BlockedBanner({ result, text, live, onShow }: { result: 
   const short = (v: string) => `“${v.length > 40 ? v.slice(0,39) + "…" : v}”`;
   return <section className={`blocked${n ? "" : " blocked-none"}`} aria-label="What the checks changed">
     <p className="blocked-line">
-      <strong>{n ? `BriefReady blocked ${n} unconfirmed ${n === 1 ? "promise" : "promises"}` : "No unconfirmed promises to block"}</strong>
-      {n > 0 && <span> {names.slice(0,4).map(short).join(", ")}{n > 4 && ` and ${n - 4} more`} looked confirmed at first. {n === 1 ? "It isn’t." : "They aren’t."}</span>}
+      <strong>{n ? `${n} ${n === 1 ? "item" : "items"} held back until the client agrees` : "Nothing had to be held back"}</strong>
+      {n > 0 && <span> {names.slice(0,4).map(short).join(", ")}{n > 4 && ` and ${n - 4} more`} looked confirmed at first. The client’s words don’t confirm {n === 1 ? "it" : "them"}.</span>}
       {" "}<button type="button" className="link-btn" onClick={onShow}>See before and after</button>
     </p>
     {check.length > 0 && <p className="blocked-check">
