@@ -219,6 +219,15 @@ export function unmatched(result: AnalyzeResponse, text: string, start: number):
     .filter((g) => (g.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).some((w) => !ACTIONS.has(w)));
 }
 
+// A probable removal of an existing feature must be clarified before
+// unrelated additions can commit both versions of that decision.
+export function pendingRemoval(baseline: Baseline, diff: ScopeDiff): ScopeItem | undefined {
+  return baseline.items.find(b => b.polarity === "include" && THINGS.includes(b.field)
+    && !diff.dropped.some(d => d.before === b) && !diff.changed.some(c => c.before === b)
+    && diff.open.some(o => o.from === "new message" && o.item.polarity === "exclude"
+      && comparable(o.item.field, b.field) && (key(o.item) === key(b) || near(o.item.value, b.value))));
+}
+
 export function changeCount(diff: ScopeDiff): number {
   return diff.added.length + diff.changed.length + diff.dropped.length;
 }

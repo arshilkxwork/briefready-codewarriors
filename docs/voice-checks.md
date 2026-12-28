@@ -57,3 +57,7 @@ The review has a link to the client's own page. They change the words there and 
 > Hi, I need a website for my cafe, with a menu and table booking. Five pages. No login. My budget is under fifty thousand rupees. Maybe online orders later.
 
 We made it in three voices and sent each through the live transcription once. All three transcripts kept the pages, the exclusion, the limit and the "maybe". This is clear, synthetic English. It says nothing about Hindi or about real WhatsApp recordings.
+
+## Current speech routing
+
+The recordings above used Whisper Large V3 Turbo. Selecting Hindi or Hinglish now requests Whisper Large V3 once, with the Hindi hint. English and automatic detection still use Turbo. The editor reminds reviewers to check negation, amounts and mixed-language words even when the service returns no uncertainty flag. The historical scores do not measure the new model. Never infer missing words from a recording that cannot be understood.

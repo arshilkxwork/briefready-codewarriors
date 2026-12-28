@@ -69,6 +69,7 @@ export const DIRECT_REQUEST_RE =
 
 export const ATTRIBUTED_PATTERNS: Trigger[] = [
   { re: /\b(?:customers?|clients?|users?|members?|visitors?|staff|employees?|they)\s+(?:(?:keep|keeps|kept|are|is|were|was|(?:have|has|had)\s+been)\s+)?(?:asking|ask|asks|requesting|pushing)\s+for\b/i, label: "third-party request" },
+  { re: /\b(?:our|my|their)\s+(?:customers?|users?|members?|visitors?|clients?|staff)\s+(?:would\s+(?:love|like)|needs?(?!\s+to\b))\s+(?:an?\s+|the\s+)?(?!to\b)/i, label: "third-party preference" },
   // Look for reported speech, regardless of the speaker's name or job.
   // Skip request introductions and descriptive relative clauses. An
   // organisation can request work on its own behalf ("our school wants").

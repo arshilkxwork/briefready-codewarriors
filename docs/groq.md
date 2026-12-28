@@ -6,7 +6,7 @@ Groq [lists rate limits per model](https://console.groq.com/docs/rate-limits), s
 
 `lib/savedAnswers.json` holds real answers from the live site to the README message, its "max" version and the 50k trap. They appear, labelled as saved, only when the live AI fails. An edited message gets a local draft.
 
-Voice notes use the same key with `whisper-large-v3-turbo`. The app accepts files up to 4 MB, three a minute for one address and eight a minute for each server instance. The recording is sent as it is and isn't stored by BriefReady.
+Voice notes use the same key with `whisper-large-v3` for the Hindi or Hinglish selector and `whisper-large-v3-turbo` for English and automatic detection. Each upload makes one request. Check audio quotas for both models. The app accepts files up to 4 MB, three a minute for one address and eight a minute for each server instance. The recording is sent as it is and isn't stored by BriefReady.
 
 Do not store credentials in Git or expose them to browser code. The original request goes to the server, where likely identifiers are masked before contacting the provider. Review the output and remove sensitive information from requests.
 

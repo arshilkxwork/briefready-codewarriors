@@ -186,6 +186,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
       </div>}
       {review && <>
         <p className="voice-done" role="status">{review.unsure && "Parts were hard to hear. "}
+          {!added && (language === "hi" || /[\u0900-\u097f]/.test(review.heard)) && "Check Hindi and English words against the audio, especially नहीं, मत and amounts in rupees. "}
           {added ? review.fromClient ? "Added the text your client sent back." : "Reviewed transcript added." : "Replay the recording before adding this text. Check every “no”, page count, amount, currency and date. Even a clear-sounding transcript can be wrong."}</p>
         {review.cues.length > 0 && <div aria-label="Original spoken evidence" className="voice-evidence">
           {review.cues.map((c,i)=><button key={i} type="button" className="link-btn voice-cue" onClick={()=>play(c.start)}>

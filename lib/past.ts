@@ -137,3 +137,14 @@ export function revisedLater(text: string, start: number, end: number, field: st
     ?? DROPPED_NEXT_RE.exec(text.slice(to, until));
   return hit ? hit[0].replace(/^\W+/, "").trim() : null;
 }
+
+// Read only the clause containing the item, even when a provider quotes a
+// whole sentence. "We discussed X and now we need Y" commits only to Y.
+export function uncommittedScope(before: string, after: string): string | undefined {
+  const lead = before.split(/[.!?;,\n]|\b(?:but|however|instead)\b|\band\s+(?=(?:now\s+)?(?:(?:we|i)\s+)?(?:need|want|require|decided to|agreed to|please)\b)/i).pop() ?? "";
+  const past = /\b(?:we|i)(?:['’]ve|\s+have)?\s+(?:(?:originally|once|previously|initially|earlier|already)\s+)?(?:wanted|needed|required|discussed|considered|talked about|(?:were|was) going to|(?:are|am) (?:dropping|removing))\b/i.exec(lead);
+  if (past) return past[0];
+  const existing = /\b(?:we|i)\s+(?:have|own)\s+(?:(?:an?|the|our|my)\s+)?$/i.test(lead) && /^\s+already\b/i.exec(after);
+  if (existing) return existing[0].trim();
+  return /^(?:\s+was\s+(?:a must|needed|required|wanted)|[ \t]*[,;][ \t]*(?:but )?not now)\b/i.exec(after)?.[0].trim();
+}
