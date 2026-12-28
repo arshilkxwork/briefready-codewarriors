@@ -13,6 +13,8 @@ const limits = [
   ["below", /\b(?:under|below|less than|fewer than|se kam)\b|</i],
   ["above", /\b(?:above|more than|over|se (?:zyada|jyada|upar))\b|>/i],
 ] as const;
+// An inclusive tax phrase belongs to the quoted total, not the feature list.
+export const TAX_INCLUDED_RE = /\b(?:(?:including|inclusive of|incl\.?)\s+(?:GST|VAT|tax(?:es)?)|(?:GST|VAT|tax(?:es)?)\s+(?:included|inclusive))\b(?!\s+(?:integration|invoices?|support|calculat\w*|reports?)\b)/i;
 // "50k + GST": the tax is paid on top, so the amount itself is before tax.
 export const TAX_ON_TOP_RE = /\s*(?:\+|\bplus\b)\s*(?:\d+(?:\.\d+)?\s*%\s*)?(GST|VAT|tax(?:es)?)\b/i;
 export const limitLabels = {
@@ -43,7 +45,7 @@ export function limitIn(text: string) {
   const normalized = text.replace(/\s+/g, " ").replace(/<=/g, "≤").replace(/>=/g, "≥");
   for (const [kind, pattern] of limits) {
     const hit = pattern.exec(normalized);
-    if (hit) return { kind, word: hit[0], negated: /^(?:not|never|cannot|[a-z]+n['’]t)\b|\b(?:nahi[n]?|nhi[n]?|nai|mat|na)$/i.test(hit[0]) };
+    if (hit) return { kind, word: hit[0], negated: /^(?:no|nothing|not|never|cannot|[a-z]+n['’]t)\b|\b(?:nahi[n]?|nhi[n]?|nai|mat|na)$/i.test(hit[0]) };
   }
   return null;
 }

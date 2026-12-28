@@ -1,7 +1,7 @@
 import type { ReviewItem } from "./contracts";
 import { hinglish } from "./hindi";
 import { CURRENCY, currencyIn } from "./currency";
-import { TAX_ON_TOP_RE } from "./precision";
+import { TAX_INCLUDED_RE, TAX_ON_TOP_RE } from "./precision";
 
 const MARK = String.raw`${CURRENCY}(?:\s*${CURRENCY})?`;
 const PRICE_RE = new RegExp(String.raw`^(?:(${MARK})\s*)?(\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.(\d{1,2}))?\s*(k|thousand|हज[़]?ार|haz+a+r|haja+r|lakhs?|lacs?|l|crores?|cr)?(?:\s*(${MARK}))?(?:\s*\/-)?$`, "iu");
@@ -34,7 +34,7 @@ function readBudget(items: ReviewItem[], allowed: ReviewItem["qualifier"][]) {
   // The AI sometimes keeps the limit word in the value ("under 50k"). The
   // qualifier already holds the limit, so read the amount if there is only one.
   const tax = TAX_ON_TOP_RE.exec(b.value)?.[1];
-  const value = b.value.replace(TAX_ON_TOP_RE, "");
+  const value = b.value.replace(TAX_ON_TOP_RE, "").replace(TAX_INCLUDED_RE, "").trim();
   const figures = hinglish(value).match(new RegExp(String.raw`(?:${MARK}\s*)?\d[\d,.]*\s*(?:k|thousand|haz+a+r|haja+r|lakhs?|lacs?|l|crores?|cr)?(?:\s*${MARK})?(?![\p{L}\p{N}])`, "giu")) ?? [];
   // A stated figure has to be the whole value: "40k for design" isn't the full budget.
   const parsed = isStated(b.qualifier) ? amount(value.trim().replace(ABOUT_RE, "").replace(RANGE_TOP_RE, ""))

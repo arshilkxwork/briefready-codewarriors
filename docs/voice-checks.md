@@ -12,11 +12,23 @@ Three synthetic recordings went through the public transcription endpoint before
 
 Hindi lost seven pages, reversed the login exclusion and changed the currency. Hinglish obscured the exclusion even though the model reported confidence. A reviewer must now listen and accept or correct the transcript before any words go into the request. Choose the spoken language before upload. Replay controls use the provider's segment times when available. Corrected quotes replay from the last words that were heard correctly. The recording and its transcript stay in this tab, through a refresh, until the reviewer discards or clears them or closes the tab. Recordings over about 2.5 MB don't survive a refresh, and the page says so.
 
+## Production retest · 28 December 2026
+
+We replayed the same three synthetic WAVs once each against the public transcription route on release `7b15db0`. We used English for the first and Hindi or Hinglish for the other two. All returned HTTP 200 with timed cues from Whisper large v3 turbo. The provider returned `unsure: false` for all three.
+
+| Clip | Returned text | Review |
+|---|---|---|
+| English | I need a website with 5 pages. No login. The budget is under 50,000 rupees. | All key details preserved. |
+| Hindi | मुझे साथ पेज की में साइट चाहे. लोगिन नहीं चाहे. बगजच अलीस तर यार रूप्ये है. | The page count and budget are unreliable. |
+| Hinglish | मगगेक मेब साइट चाहे विवफ अटक फॉर्म अब लोग इन मतलगा वफ पज़ प्लीज प्लीज | The contact form, login exclusion and page count are unclear. |
+
+Only English preserved the full request. A language hint alone did not solve the problem. Replay the recording, check quantities and exclusions, and paste the client's correction if needed. The warning appears even when the provider reports no uncertainty. This small synthetic test cannot measure accuracy in the field.
+
 ## How to repeat
 
 Generate mono PCM WAV with eSpeak NG 1.52, 145 words per minute and 22,050 Hz. Use en-us for English, hi for Hindi and concatenate hi, en-us, hi, en-us for the four Hinglish phrases. Use each clip once in a fresh draft. Record the language setting, exact words, uncertainty flag and any changes to quantities, currency and exclusions. Recheck every decision against playback.
 
-The three clips are synthetic. They cannot estimate accuracy on real WhatsApp notes. The new language hints and review controls were tested with fixtures only. Consented client testing remains pending.
+The three clips are synthetic. They cannot estimate accuracy on real WhatsApp notes. The client correction flow was tested with fixtures. Consented client testing remains pending.
 
 ## Second run after the language setting was added
 
