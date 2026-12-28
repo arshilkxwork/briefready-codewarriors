@@ -3,6 +3,7 @@
 // wanted, so whatever the page gets right comes from our checks.
 const realFetch = globalThis.fetch;
 const WORDS = [
+  ["feature", "booking form"],
   ["deliverable", "website"], ["deliverable", "landing page"], ["deliverable", "app"],
   ["feature", "WhatsApp button"], ["feature", "login"], ["feature", "dark mode"], ["feature", "blog"], ["definitionOfDone", "fix it"],
 ];
@@ -17,7 +18,7 @@ globalThis.fetch = async (url, options) => {
   // Stands in for speech-to-text: it can't hear, so it returns the same words each time.
   if (String(url).endsWith("/audio/transcriptions")) {
     const file = options.body.get("file");
-    if (!(file instanceof File) || file.size < 100 || options.body.get("model") !== "whisper-large-v3-turbo") return Response.json({ error: {} }, { status: 400 });
+    if (!(file instanceof File) || file.size < 100 || options.body.get("model") !== (options.body.get("language") === "hi" ? "whisper-large-v3" : "whisper-large-v3-turbo")) return Response.json({ error: {} }, { status: 400 });
     // What Whisper answers when nobody speaks.
     if (new Uint8Array(await file.arrayBuffer()).subarray(44).every((b) => b === 0)) return Response.json({ text: "Thank you.", segments: [{ text: " Thank you.", start: 0, end: 29.98, no_speech_prob: 0, avg_logprob: -0.2 }] });
     return Response.json({ text: "Website chahiye with login. Maybe blog later.", segments: [{ text: " Website chahiye with login.", start:0, end:0.5, no_speech_prob: 0.01, avg_logprob: -0.2 }, { text: " Maybe blog later.", start:0.5, end:1, no_speech_prob: 0.01, avg_logprob: -0.2 }] });

@@ -55,7 +55,10 @@ export async function transcribe(audio: Blob, kind: AudioKind, language?: "hi" |
   const form = new FormData();
   // A fixed name: the original one can hold a person's name or a phone number.
   form.set("file", new File([audio], `voice-note.${kind}`, { type: TYPES[kind] }));
-  form.set("model", SPEECH_MODEL);
+  // Use the full multilingual decoder for explicitly selected Hindi or
+  // Hinglish. Keep one upload per recording and report the actual model.
+  const model = language === "hi" ? "whisper-large-v3" : SPEECH_MODEL;
+  form.set("model", model);
   form.set("response_format", "verbose_json");
   form.set("temperature", "0");
   if (language) form.set("language", language);
@@ -69,7 +72,7 @@ export async function transcribe(audio: Blob, kind: AudioKind, language?: "hi" |
     if (response.status === 400 || response.status === 413 || response.status === 422) return fail("bad_audio", `The speech service couldn't read that recording. ${TYPE_INSTEAD}`);
     if (!response.ok) return fail("provider_error", `The speech service returned an error (${response.status}). ${TYPE_INSTEAD}`);
     const { text, unsure, cues } = readTranscript(await response.json());
-    return text ? { ok: true, text, model: SPEECH_MODEL, unsure, cues } : fail("no_speech", "No speech was heard in that recording. Play it back to check it, or type what the client said.");
+    return text ? { ok: true, text, model, unsure, cues } : fail("no_speech", "No speech was heard in that recording. Play it back to check it, or type what the client said.");
   } catch {
     return signal.aborted ? fail("timeout", `The recording took too long to read. ${TYPE_INSTEAD}`)
       : fail("provider_error", `Couldn't reach the speech service. ${TYPE_INSTEAD}`);

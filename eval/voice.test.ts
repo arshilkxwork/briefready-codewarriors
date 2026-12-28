@@ -133,3 +133,11 @@ it("answers silence with a clear message, not a transcript", async () => {
   expect(res.status).toBe(422);
   expect((await res.json()).error).toMatchObject({ code: "no_speech", message: expect.stringContaining("No speech was heard") });
 });
+
+it("uses a single full multilingual model call for Hindi or Hinglish, even if confidence appears high", async () => {
+  groq.mockResolvedValue(heard("वेबसाइट चाहिए।"));
+  const res = await send(OGG, {"x-speech-language":"hi"});
+  expect(groq).toHaveBeenCalledTimes(1);
+  expect(groq.mock.calls[0][1].body.get("model")).toBe("whisper-large-v3");
+  expect(await res.json()).toMatchObject({model:"whisper-large-v3",text:"वेबसाइट चाहिए।"});
+});

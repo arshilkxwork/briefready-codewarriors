@@ -108,5 +108,38 @@
       "Confirmed | pages | 5 | include | at_most"
     ],
     "reason": "No more than 5 pages sets an inclusive page cap, identical to Max 5 pages. The separate 60k amount remains a stated budget without a cap. Tested in final-scope.test.ts."
+  },
+  {
+    "text": "Hi, I'm Rahul (rahul@example.com, +91 00000 00000). Need a website with a booking form.",
+    "now": [
+      "Confirmed | deliverable | website | include | none",
+      "Confirmed | feature | booking form | include | none"
+    ],
+    "reason": "Preserve the explicit words “booking form” instead of truncating to “booking”. This keeps local and AI versions aligned for an exact removal."
+  },
+  {
+    "text": "a booking form",
+    "now": [
+      "Confirmed | feature | booking form | include | none"
+    ],
+    "reason": "Preserve the explicit words “booking form” instead of truncating to “booking”. This keeps local and AI versions aligned for an exact removal."
+  },
+  {
+    "text": "Need a website with a booking form.",
+    "now": [
+      "Confirmed | deliverable | website | include | none",
+      "Confirmed | feature | booking form | include | none"
+    ],
+    "reason": "Preserve the explicit words “booking form” instead of truncating to “booking”. This keeps local and AI versions aligned for an exact removal."
+  },
+  {
+    "text": "a booking form, the price list, a chat button, the offers page, a photo slider, the opening hours, a careers page, the privacy page, a video, the social links, a search, the FAQ.",
+    "now": [
+      "Confirmed | feature | booking form | include | none",
+      "Confirmed | feature | chat button | include | none",
+      "Confirmed | feature | search | include | none",
+      "Confirmed | feature | FAQ | include | none"
+    ],
+    "reason": "Preserve the explicit words “booking form” instead of truncating to “booking”. This keeps local and AI versions aligned for an exact removal."
   }
 ]

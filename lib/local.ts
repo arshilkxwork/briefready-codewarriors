@@ -101,7 +101,8 @@ function candidates(text: string) {
       const swapped = inSwap ? field === "feature" || field === "platform" : swaps.some((s) => s.verb === "instead" && s.start < m.index + m[0].length + 40 && s.end > m.index);
       const uncertain = eitherWay || !swapped && ( !exclude && /\b(?:or|ya|for example|instead of|in (?:place|lieu) of|rather than|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
-        && !/\b(?:can|could) you\b/i.test(before));
+        && !/\b(?:can|could) you\b/i.test(before)
+        && !(field === "feature" && /^cart$/i.test(m[0]) && /^\s*(?:customers|users|buyers) can add (?:items|products) to (?:their |the |a )?$/i.test(before)));
       hits.push({ start: m.index, item: {
         field, value: m[1]?.toLowerCase().split(/\s*(?:[-–]|\bto\b|\bse\b)\s*/).map((n) => PAGE_WORDS[n] ?? n).join("-") ?? m[2] ?? m[0].replace(/^between\s+(\S.*?)\s+and\s+/i, "$1-").replace(/\s+/g, " "), quote: m[0], qualifier: "none",
         polarity: exclude ? "exclude" : "include", supersedes: [],

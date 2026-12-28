@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FollowUp } from "@/lib/storedDraft";
 import type { ReviewItem } from "@/lib/contracts";
-import { changeCount, changeOrderText, compareScope, laterMessage, nextVersion, saveVersion, scopeLine, scopeText, unmatched, type Baseline, type ScopeDiff } from "@/lib/changes";
+import { changeCount, changeOrderText, compareScope, laterMessage, nextVersion, pendingRemoval, saveVersion, scopeLine, scopeText, unmatched, type Baseline, type ScopeDiff } from "@/lib/changes";
 import { MAX_INPUT_CHARS } from "@/lib/contracts";
 import { budgetLimit, checkExtra, clientCurrency, extraProblem, priceLabel, statedBudget } from "@/lib/quote";
 import { FIRST_WAIT_MS, FULL_WAIT_MS, readAnalysis } from "@/lib/http";
@@ -119,6 +119,7 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
   }
 
   const diff = seen?.diff;
+  const unresolved = diff && pendingRemoval(baseline, diff);
   const n = diff ? changeCount(diff) : 0;
   // The new message can move the limit too, so read it from the version that would be saved.
   const next = diff && n > 0 ? nextVersion(baseline, diff).items.map((i) => ({ ...i, status: "Confirmed" }) as ReviewItem) : [];
@@ -171,9 +172,10 @@ export default function ScopeChanges({ items, price, proposed, baseline, onBasel
         </div>
         <p id="extra-check" role="status" className={extraCheck.problem ? "extra-problem" : "group-note"}>{extraCheck.text}</p>
       </section>}
+      {unresolved && <p role="status" className="group-note">Before saving, confirm whether to remove “{scopeText(unresolved)}”. Use its full name in the later message and check again.</p>}
       {(n > 0 || diff.open.length > 0) && <div className="row-actions">
         <CopyButton variant="primary" disabled={n > 0 && wrongExtra} label="Copy change-order message" getText={() => changeOrderText(baseline, diff, terms, (quote) => { const moment = momentOf(quote); return moment && clock(moment.start); })} />
-        {n > 0 && <button type="button" className="btn btn-secondary" disabled={wrongExtra} onClick={() => { onBaseline(nextVersion(baseline, diff, new Date(), terms), message, terms.price); }}>
+        {n > 0 && <button type="button" className="btn btn-secondary" disabled={wrongExtra || !!unresolved} onClick={() => { onBaseline(nextVersion(baseline, diff, new Date(), terms), message, terms.price); }}>
           Client agreed: save version {baseline.version + 1}</button>}
       </div>}
     </div>}

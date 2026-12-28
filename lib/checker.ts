@@ -10,7 +10,7 @@ import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./asid
 import { isServiceTerm, mislabelledService } from "./costly";
 import { countsPerItem, inClientWords } from "./named";
 import { listRuling } from "./lists";
-import { ownAdvice, pastProject, revisedLater, withdrawalAfter } from "./past";
+import { ownAdvice, pastProject, revisedLater, uncommittedScope, withdrawalAfter } from "./past";
 import { clientWording } from "./sameWords";
 import { swapsIn, type Swap } from "./swaps";
 import { disputed, undecided } from "./undecided";
@@ -384,6 +384,21 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       if (isForeign(named) && valued !== named && (!valued || valued === "$" || valued === "₹")) value = named + value;
     }
 
+    // Local and AI readers may both quote just "booking". Only expand the
+    // label when the original explicitly names a form at that exact span.
+    if (p.field === "feature" && /^(?:online )?booking$/i.test(value)) {
+      const index = quote.toLowerCase().indexOf(value.toLowerCase());
+      if (index >= 0) {
+        const end = range.start + index + value.length;
+        const suffix = /^[ \t]+form\b/i.exec(original.slice(end));
+        if (suffix) {
+          value += " form";
+          range = {start:range.start, end:Math.max(range.end, end + suffix[0].length)};
+          quote = original.slice(range.start, range.end);
+        }
+      }
+    }
+
     // Numbers in the value must appear in the quote.
     let vNums = valueNumbers(value);
     if (vNums.length > 0) {
@@ -592,6 +607,10 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     const numberFix = p.polarity === "include" ? fixAt(p.field, original, bounds, range) : { replaces: null, replaced: null };
     const revised = p.polarity === "include" ? withdrawalAfter(original.slice(namedEnd, bounds.end)) ?? revisedLater(original, range.start, range.end, p.field) ?? numberFix.replaced?.words ?? null : null;
     if (revised) lower("revised", `the client changed this afterwards (${q(revised)})`);
+    if (!accepted && item.polarity === "include" && ["feature", "deliverable", "platform"].includes(p.field)) {
+      const cue = uncommittedScope(original.slice(bounds.start, range.start + named), original.slice(namedEnd, bounds.end));
+      if (cue) lower("uncommitted", `${q(cue)} does not confirm this work for the current brief`, "tentative");
+    }
     const advice = ownAdvice(original, range.start);
     if (advice) lower("attributed", `${q(advice)}: your advice, not the client's decision`, "attributed");
 
@@ -1275,6 +1294,14 @@ function mergeDuplicates(list: Working[]): Working[] {
     if (SINGLE_VALUE_FIELDS.includes(w.item.field) && !w.component && last.item.polarity === "include" && list.some((o) => o.order > first.order && o.order < last.order
       && o.item.field === w.item.field && o.item.polarity === "include" && !o.item.rulesApplied.some((r) => r === "background" || r === "start-date")
       && normalizeValue(o.item.field, o.item.value) !== normalizeValue(w.item.field, w.item.value))) {
+      out[out.indexOf(twin)] = last;
+      continue;
+    }
+    // Only prefer an independently confirmed, later request for the same
+    // item. A later withdrawal or another tentative mention still wins doubt.
+    if (first.item.rulesApplied.includes("uncommitted") && last.item.status === "Confirmed"
+      && last.item.speaker === "client" && last.item.sourceStart > first.item.sourceStart
+      && /\b(?:(?:we|i) (?:now )?(?:need|want|require)|(?:please )?(?:add|build|include))\b/i.test(last.context)) {
       out[out.indexOf(twin)] = last;
       continue;
     }

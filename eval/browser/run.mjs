@@ -724,6 +724,38 @@ await check("Scope changes · no network falls back to local rules and says so",
   return note;
 });
 
+await check("Booking form · confirm exact removal across modes, refresh and repeat", async () => {
+  await fresh();
+  await page.locator("#request").fill("Need a website with a booking form.");
+  await button("Check with AI").click();
+  await page.locator(".results").waitFor();
+  await openSteps();
+  await button("Save as version 1").click();
+  await page.locator("#later").fill("Add a gallery. Drop booking.");
+  await button("Find changes locally").click();
+  const save = button("Client agreed: save version 2");
+  await page.getByText(/Before saving, confirm whether to remove/).waitFor();
+  same(await save.isDisabled(), true);
+  const follow = "Add a gallery. Drop the booking form. Maybe add login later.";
+  await page.locator("#later").fill(follow);
+  await button("Find changes locally").click();
+  await page.locator(".change-dropped").waitFor();
+  same(await page.locator(".change-dropped li strong").innerText(), "Features · booking form");
+  await save.click();
+  await page.locator(".saved-version summary").filter({hasText:"Version 2"}).waitFor();
+  await page.reload();
+  await page.locator(".saved-version").waitFor();
+  await openSteps();
+  const share = (await page.locator(".client-preview label").allTextContents()).map(s => s.trim());
+  for (const line of ["Features · gallery", "Not included · booking form", "To confirm · Features · login"])
+    same(share.includes(line), true);
+  same(share.some(s => s.startsWith("Features ·") && s.includes("booking")), false);
+  await page.locator("#later").fill(follow);
+  await button("Find changes locally").click();
+  await page.getByText("No decided change to version 2.").waitFor();
+  return share.join(" / ");
+});
+
 await check("Agreed changes survive refresh, update the share lines and print the same brief", async () => {
   await locally("Need a website. 5 pages with login. Budget under 50k.");
   await button("Save as version 1").click();
@@ -810,6 +842,7 @@ await check("Voice note · transcript goes in the box, can be edited, then check
   same(await page.locator("#request").inputValue(), "");
   await button("I have permission, transcribe").click();
   await page.locator(".voice-done").waitFor();
+  same((await page.locator(".voice-done").innerText()).includes("amounts in rupees"),true);
   same(await page.locator("#request").inputValue(), "");
   await page.locator(".voice-cue").last().click();
   await button("Use reviewed transcript").click();
@@ -1029,6 +1062,9 @@ await check("Voice note · wrong, empty and oversized files, and no network", as
 await check("Historical and withdrawn features cannot pass the price check", async () => {
   const messages = [
     ["We used to need a cart.", "cart"],
+    ["We discussed adding login.", "login"],
+    ["We wanted a blog before, not now.", "blog"],
+    ["We wanted a cart last time.", "cart"],
     ["Our customers keep asking for an app but we have no plans to build one.", "app"],
     ["We need a cart. That's no longer the case.", "cart"],
   ];
