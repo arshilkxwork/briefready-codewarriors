@@ -2,7 +2,7 @@
 
 **Would you quote 50k for a job with a budget under 50k?**
 
-Clients send work as chats and voice notes. A freelancer can copy every number correctly and still promise the wrong thing: a price on the wrong side of a limit, or a feature only somebody's trainer wanted. BriefReady turns the message into a brief in which every item shows the client's own words, and anything the client hasn't agreed to stays a question.
+Clients send work as chats and voice notes. A freelancer can copy every number correctly and still promise the wrong thing: a price on the wrong side of a limit, or a feature only somebody's trainer wanted. BriefReady turns the message into a brief in which you can check each decision against the original words, flag uncertainty and ask for approval.
 
 [Try BriefReady](https://briefready-lyart-nine.vercel.app/) (no sign-in) · [Round 3 report](docs/BriefReady-Round-3.pdf) · [Features, architecture and roadmap](docs/product.md) · [Test it by hand](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
@@ -12,7 +12,7 @@ Clients send work as chats and voice notes. A freelancer can copy every number c
 
 ## Try it in one minute
 
-Paste this message and choose **Check with AI**. **Check locally** does the same without a network.
+Paste this message and choose **Check with AI**. **Check locally** uses a smaller set of rules in the loaded page. The two modes can disagree.
 
 > Need a website. Budget under 50k. Need 5 pages minimum. My trainer thinks we need an app. Maybe add login later.
 
@@ -30,7 +30,7 @@ Change **under** to **max** and check again. Exactly 50,000 now fits.
 
 We named these on [page 4 of our Round 2 report](docs/BriefReady-Round-2.pdf).
 
-**1. Verified approvals.** Tick the items to share under **Share and approve** and create a signed link that stops working after 3, 7, 14 or 30 days. The client answers Approve, Change or Not sure to each one and sends back a dated receipt. If anyone edits the link or the reply, the check fails and nothing is added. The approval stays with the brief, and either side can check the receipt later at [/receipt](https://briefready-lyart-nine.vercel.app/receipt). You can also lock a link with a recipient code sent through another channel. *Limit:* the code shows that someone had both the link and the code. We don't verify names, because the event asked for no login or OTP. [Receipt](docs/evidence/receipt.png)
+**1. Verified approvals.** Tick the items to share under **Share and approve** and create a signed link that stops working after 3, 7, 14 or 30 days. The client answers Approve, Change or Not sure to each one and sends back a dated receipt. If anyone edits the link or the reply, the check fails and nothing is added. The approval stays with the brief, and either side can check the receipt later at [/receipt](https://briefready-lyart-nine.vercel.app/receipt). You can also lock a link with a recipient code sent through another channel. *Limit:* the code shows that someone had both the link and the code. Names are self-reported. Ordinary links open without a login or OTP. [Receipt](docs/evidence/receipt.png)
 
 **2. Scope change tracker.** Save an agreed version, then paste the client's next message. Added, changed, dropped and undecided work appears beside the client's wording. Enter an extra price and time, and one message asks the client to agree to the work and its price together. Saving the new version updates the brief, checklist, price check and share options. *Limit:* you set the price; the app doesn't suggest one. [Scope changes](docs/evidence/scope-changes.png)
 
@@ -48,7 +48,7 @@ To see the change tracker work, check “Need a website. 5 pages with login. Bud
                                         ↓
               Confirmed / Unclear / Missing → brief → share → changes
 
-**Code can lower a status or remove a proposal. It can never raise one.** The AI only suggests items. The [checker](lib/checker.ts) then looks for each quote in the original message, reads who said it, and applies the limits, exclusions and corrections. If the AI skips an opinion or a “maybe” that the local patterns know, code adds it as Unclear. A request that nothing in the brief covers also becomes an Unclear item with its own question, and the price can't be called Safe while one is open.
+**Code can lower a status or remove a proposal. It can never raise one.** The AI only suggests items. The [checker](lib/checker.ts) then looks for each quote in the original message, reads who said it, and applies the limits, exclusions and corrections. If the AI skips an opinion or a “maybe” that the local patterns know, code adds it as Unclear. Detected gaps can become questions or warnings. **Safe** applies only to captured scope. Check the original for omissions or misunderstood intent.
 
 The AI is `openai/gpt-oss-20b` on Groq, with `openai/gpt-oss-120b` and then Cloudflare Workers AI as backups. Claude is used only when no Groq key is set. If all of them fail, you get a labelled local draft. There is no database. Drafts live in the browser tab. [More on the architecture](docs/product.md#architecture-and-data-flow)
 
@@ -89,11 +89,11 @@ npm run build
 npm run eval:offline
 ```
 
-More than 2,800 unit tests pass, and 111 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
+More than 2,900 unit tests pass, and 113 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
 
 Every push also runs main's own tests against the new code, compares the results for more than 2,500 messages with main, and looks for committed keys and known vulnerabilities. [How the checks work](.github/workflows/merge-safety.yml)
 
-**Against a plain prompt.** We sent 24 new invented messages through the live site once each way, with the same AI model. The messages, answers and scoring were fixed first. [Full comparison](docs/plain-comparison.md)
+**Against a plain prompt.** On 23 December, before Round 3, we sent 24 new invented messages through the live site once each way, with the same AI model. The messages, answers and scoring were fixed first. [Full comparison](docs/plain-comparison.md)
 
 | | BriefReady | Plain prompt |
 |---|---|---|
@@ -103,7 +103,7 @@ Every push also runs main's own tests against the new code, compares the results
 What testing found:
 
 - Our own rules wrongly confirmed nine items in ten new messages. The checker removed all nine, but missed two real requirements. [Method and tables](docs/checks.md)
-- Of three early synthetic voice notes, only the English one came back whole. The Hindi one lost its “no login”. That is why a person must accept every transcript. [Transcripts](docs/voice-checks.md)
+- In the 28 December retest with language selection, only the English sample preserved all details. Hindi and Hinglish lost details without a low-confidence warning. That is why a person must accept every transcript. [Transcripts](docs/voice-checks.md)
 
 **Not measured yet:** all our test messages are synthetic. No freelancer has used BriefReady on real client work, none of the [five volunteers for the timing study](docs/study.md) has taken part, and nobody independent has labelled our cases. We make no claim about time saved.
 

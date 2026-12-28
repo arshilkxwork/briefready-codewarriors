@@ -10,7 +10,7 @@ import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./asid
 import { isServiceTerm, mislabelledService } from "./costly";
 import { countsPerItem, inClientWords } from "./named";
 import { listRuling } from "./lists";
-import { ownAdvice, pastProject, revisedLater } from "./past";
+import { ownAdvice, pastProject, revisedLater, withdrawalAfter } from "./past";
 import { clientWording } from "./sameWords";
 import { swapsIn, type Swap } from "./swaps";
 import { disputed, undecided } from "./undecided";
@@ -590,7 +590,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
 
     if (looseRange && valueNumbers(value).length > 1) lower("unsupported-range", `the client didn't give a range in ${q(quote)}`, "conflict");
     const numberFix = p.polarity === "include" ? fixAt(p.field, original, bounds, range) : { replaces: null, replaced: null };
-    const revised = p.polarity === "include" ? revisedLater(original, range.start, range.end, p.field) ?? numberFix.replaced?.words ?? null : null;
+    const revised = p.polarity === "include" ? withdrawalAfter(original.slice(namedEnd, bounds.end)) ?? revisedLater(original, range.start, range.end, p.field) ?? numberFix.replaced?.words ?? null : null;
     if (revised) lower("revised", `the client changed this afterwards (${q(revised)})`);
     const advice = ownAdvice(original, range.start);
     if (advice) lower("attributed", `${q(advice)}: your advice, not the client's decision`, "attributed");

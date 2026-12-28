@@ -1025,6 +1025,38 @@ await check("Voice note · wrong, empty and oversized files, and no network", as
 
 // ------------------------------------------------ page layout and exports
 
+await check("Historical and withdrawn features cannot pass the price check", async () => {
+  const messages = [
+    ["We used to need a cart.", "cart"],
+    ["Our customers keep asking for an app but we have no plans to build one.", "app"],
+    ["We need a cart. That's no longer the case.", "cart"],
+  ];
+  const seen = [];
+  for (const [message, value] of messages) {
+    const items = await locally(`Need a website with a contact form. ${message} 5 pages by 20 February. I will supply the text and photos. Done when live on my domain. Budget under ₹50k.`);
+    same(items.includes("unclear " + value), true);
+    same(items.includes("confirmed " + value), false);
+    await page.locator("#quote-price").fill("49000");
+    const verdict = await page.locator(".verdict").innerText();
+    same(verdict.startsWith("Ask first"), true);
+    seen.push(value + " · " + verdict.replace(/\s+/g, " "));
+  }
+  return seen.join(" / ");
+});
+
+await check("No more than includes the boundary and separates the advance", async () => {
+  await locally("Need a website. No more than ₹50,000 including GST. 50% advance.");
+  const price = page.locator("#quote-price");
+  await price.fill("50000");
+  const at = await page.locator(".verdict").innerText();
+  same(at.includes("₹50,000 fits"), true);
+  same((await page.locator(".quote-check").innerText()).includes("50% advance"), true);
+  await price.fill("50001");
+  const over = await page.locator(".verdict").innerText();
+  same(over.startsWith("Blocked"), true);
+  return [at, over].join(" / ");
+});
+
 await check("A request the rules missed is listed before the price", async () => {
   await locally(`${N}Donation page is a must. We run a dental clinic.`);
   const list = page.locator(".quote-check .maybe-missed");

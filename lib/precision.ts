@@ -43,7 +43,7 @@ export function limitIn(text: string) {
   const normalized = text.replace(/\s+/g, " ").replace(/<=/g, "≤").replace(/>=/g, "≥");
   for (const [kind, pattern] of limits) {
     const hit = pattern.exec(normalized);
-    if (hit) return { kind, word: hit[0], negated: /^(?:not|never|cannot|[a-z]+n['’]t)\b|\b(?:nahi[n]?|nhi[n]?|nai|mat|na)$/i.test(hit[0]) };
+    if (hit) return { kind, word: hit[0], negated: /^(?:no|nothing|not|never|cannot|[a-z]+n['’]t)\b|\b(?:nahi[n]?|nhi[n]?|nai|mat|na)$/i.test(hit[0]) };
   }
   return null;
 }

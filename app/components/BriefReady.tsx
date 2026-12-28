@@ -544,7 +544,7 @@ export default function BriefReady() {
       <section className="intake" aria-labelledby="intake-title">
         <h1 id="intake-title"><span>Paste the client&apos;s message.</span> <span>See what they actually agreed to.</span></h1>
         <p className="lede">
-          See what&apos;s confirmed, unclear and missing, with the client&apos;s own words as evidence and questions ready to send back.
+          Start with text or a voice note. Check what’s confirmed or missing, send a signed link for approval, then compare later requests in <strong>Changes</strong>.
         </p>
 
         <form

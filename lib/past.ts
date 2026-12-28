@@ -112,6 +112,13 @@ export function pageCorrectionAfter(rest: string) {
   return { quote, value: hit[2], offset: hit[0].indexOf(hit[1]) };
 }
 
+// A pronoun can withdraw the immediately preceding decision. Stay in the
+// same speaker turn and don't reach past another named requirement.
+const WITHDRAWAL_RE = /^[ \t]*(?:[.!?;,][ \t]*)?(?:(?:but|actually|however)[, \t]+)?(?:that(?:['’]s| is) no longer the case|(?:we|i) no longer (?:need|want|require) (?:it|that|this)|(?:we|i)(?:['’]ve| have)? changed (?:our|my) minds?|(?:it|that)(?:['’]s| is) no longer (?:needed|required|wanted))\b(?=[ \t]*(?:[.!?;,]|$))/i;
+export function withdrawalAfter(after: string): string | undefined {
+  return WITHDRAWAL_RE.exec(after)?.[0].replace(/^[.!?;,\s]+/, "");
+}
+
 // "We had said 7 pages, make it 4": the 7 was replaced, so it can't be Confirmed.
 export function revisedLater(text: string, start: number, end: number, field: string): string | null {
   const [from, to] = sentenceAround(text, start);

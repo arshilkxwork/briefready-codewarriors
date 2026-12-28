@@ -4,6 +4,7 @@
 export type Trigger = { re: RegExp; label: string; before?: boolean };
 
 export const TENTATIVE_PATTERNS: Trigger[] = [
+  { re: /\bno\s+(?:current\s+)?plans?\s+to\b/i, label: "not planned" },
   { re: /\b(?:needs?|requires?)\s+(?:(?:the|our|my)\s+)?(?:[\w'’-]+\s+){0,2}(?:approval|sign[ -]?off)\b/i, label: "approval required" },
   { re: /\b(?:deciding|undecided|haven['’]?t decided|have not decided)\s+(?:(?:on\s+)?(?:whether|if)|about|on)\b/i, label: "decision pending" },
   { re: /\bonly\s+(?:after|once|when)\s+(?:[\w'’-]+\s+){0,4}(?:approv(?:e|es|ed|al)|signs?\s+off|sign-off)\b/i, label: "conditional approval" },
@@ -67,6 +68,7 @@ export const DIRECT_REQUEST_RE =
   /\b(?:could|can|would|will)\s+you\s+(?:please\s+)?(?:build|make|create|design|develop|do|set\s*up|help|code|redo|revamp|add|include|integrate|implement)\b|\bplease\s+(?:add|include|integrate)\b|\b(?:bhi\s+)?daal\s+do\b|\bbana\s+(?:sakte|doge|do|dena|denge)\b|\bbanwan[ae]\b/i;
 
 export const ATTRIBUTED_PATTERNS: Trigger[] = [
+  { re: /\b(?:customers?|clients?|users?|members?|visitors?|staff|employees?|they)\s+(?:(?:keep|keeps|kept|are|is|were|was|(?:have|has|had)\s+been)\s+)?(?:asking|ask|asks|requesting|pushing)\s+for\b/i, label: "third-party request" },
   // Look for reported speech, regardless of the speaker's name or job.
   // Skip request introductions and descriptive relative clauses. An
   // organisation can request work on its own behalf ("our school wants").
@@ -443,7 +445,7 @@ export const BACKGROUND_PATTERNS: Trigger[] = [
   { re: /\b(?:friend|neighbou?r|cousin|brother|sister|uncle|aunt)\s+(?:has|have|had|uses|runs)\b/i, label: "someone else's business" },
   { re: /\b(?:saw|seen|visited|came\s+across)\s+(?:a|an|one|some|this|that)\b/i, label: "something they saw" },
   { re: /\bother\s+(?:shops?|stores?|compan(?:y|ies)|business(?:es)?|brands?|sites?|websites?|apps?)\s+(?:has|have|use|uses)\b/i, label: "other businesses" },
-  { re: /\bused\s+to\s+(?:have|be|cost|run|use)\b/i, label: "used to" },
+  { re: /\bused\s+to\s+(?:have|be|cost|run|use|need|want|require|plan)\b/i, label: "used to" },
   { re: /\b(?:previous|last|old|earlier)\s+(?:freelancer|designer|developer|agency)\b[^.!?\n]{0,20}\b(?:promised|gave|made|built)\b/i, label: "an earlier freelancer" },
   { re: /\b(?:friend|dusr[ei]\s+(?:shops?|log\w*)|other\s+shops?)\s+ke\s+(?:shop\s+)?(?:paas|pass|pe)\b/i, label: "someone else's" },
   { re: /\byour\s+(?:current|existing|old)\b/i, label: "your current one" },
