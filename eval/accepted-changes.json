@@ -100,5 +100,13 @@
       "Confirmed | feature | bilingual | include | none"
     ],
     "reason": "“Make it bilingual” is a direct request that the local patterns used to miss."
+  },
+  {
+    "text": "Budget 60k. No more than 5 pages.",
+    "now": [
+      "Confirmed | budget | 60k | include | none",
+      "Confirmed | pages | 5 | include | at_most"
+    ],
+    "reason": "No more than 5 pages sets an inclusive page cap, identical to Max 5 pages. The separate 60k amount remains a stated budget without a cap. Tested in final-scope.test.ts."
   }
 ]

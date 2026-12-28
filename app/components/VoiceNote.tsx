@@ -177,8 +177,8 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
       {!review && <div className="voice-row">
         <p>{isSample ? "This is a computer voice reading an invented request, so nobody's permission is needed. Groq receives the recording."
           : "Only continue with the speaker's permission. Groq receives the entire recording, including names."}</p>
-        <p className="group-note">Hindi and Hinglish can lose numbers or reverse a “no”. Check the wording against the audio or ask the client to correct it.</p>
-        <label>Spoken language <select value={language} disabled={busy} onChange={e=>setLanguage(e.target.value)}>
+        <span className="group-note" id={id+"-caution"}>Hindi and Hinglish can lose numbers or reverse a “no”. Check the wording against the audio or ask the client to correct it.</span>
+        <label>Spoken language <select aria-describedby={id+"-caution"} value={language} disabled={busy} onChange={e=>setLanguage(e.target.value)}>
           <option value="auto">Auto-detect</option><option value="hi">Hindi or Hinglish</option><option value="en">English</option>
         </select></label>
         <button type="button" className="btn btn-secondary" onClick={()=>void transcribe()} disabled={busy || disabled}>

@@ -806,6 +806,7 @@ await check("Voice note · transcript goes in the box, can be edited, then check
   await fresh();
   await voice("note.wav", wav());
   await page.getByLabel("Spoken language").selectOption("hi");
+  same(await page.getByText(/Hindi and Hinglish can lose numbers/).isVisible(), true);
   same(await page.locator("#request").inputValue(), "");
   await button("I have permission, transcribe").click();
   await page.locator(".voice-done").waitFor();
@@ -1048,6 +1049,8 @@ await check("No more than includes the boundary and separates the advance", asyn
   await locally("Need a website. No more than ₹50,000 including GST. 50% advance.");
   const price = page.locator("#quote-price");
   await price.fill("50000");
+  same((await page.locator(".quote-check").innerText()).includes("at most ₹50,000 including GST"), true);
+  same(await page.locator(".maybe-missed").count(), 0);
   const at = await page.locator(".verdict").innerText();
   same(at.includes("₹50,000 fits"), true);
   same((await page.locator(".quote-check").innerText()).includes("50% advance"), true);

@@ -47,3 +47,27 @@ it("keeps numeric page boundaries inclusive", () => {
   expect(localAnalysis("Need a website. No fewer than 6 pages.").items.find(i => i.field === "pages"))
     .toMatchObject({status:"Confirmed", polarity:"include", qualifier:"at_least"});
 });
+
+it("applies the ceiling to pages without turning the budget into a ceiling", () => {
+  const { items } = localAnalysis("Budget 60k. No more than 5 pages.");
+  expect(items).toMatchObject([
+    {field:"budget", value:"60k", status:"Confirmed", polarity:"include", qualifier:"none"},
+    {field:"pages", value:"5", status:"Confirmed", polarity:"include", qualifier:"at_most"},
+  ]);
+  expect(budgetLimit(items)).toBeNull();
+});
+
+it.each(["including GST", "inclusive of VAT", "tax included"])("retains %s in the total, not as an extra charge", suffix => {
+  const text = "Need a website. No more than ₹50,000 " + suffix + ". 50% advance.";
+  const budget = "₹50,000 " + suffix;
+  const live = buildAnalysis(prepare(text), [{ field:"budget", value:"₹50,000", quote:budget,
+    polarity:"include", proposedStatus:"Confirmed", qualifier:"none", supersedes:[], note:"" },
+    { field:"deliverable", value:"website", quote:"website", polarity:"include", proposedStatus:"Confirmed",
+      qualifier:"none", supersedes:[], note:"" }], {kind:"live", model:"fixture"});
+  for (const result of [localAnalysis(text), live]) {
+    expect(result.items.find(i => i.field === "budget")).toMatchObject({value:budget,quote:budget});
+    const limit = budgetLimit(result.items);
+    expect(limit).toMatchObject({cents:5_000_000,edge:"at_most"});
+    expect(limit?.tax).toBeUndefined();
+  }
+});

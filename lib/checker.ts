@@ -5,7 +5,7 @@ import { codeBeside, currencyIn, isForeign } from "./currency";
 
 import type { DroppedProposal, Field, HistoryEntry, Qualifier, ReviewItem, Speaker, Status } from "./contracts";
 import { conditionalAmounts } from "./conditional";
-import { firmAfter, limitIn, limitLabels, precisionContext, TAX_ON_TOP_RE, withLimit, withoutCoin } from "./precision";
+import { firmAfter, limitIn, limitLabels, precisionContext, TAX_INCLUDED_RE, TAX_ON_TOP_RE, withLimit, withoutCoin } from "./precision";
 import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./aside";
 import { isServiceTerm, mislabelledService } from "./costly";
 import { countsPerItem, inClientWords } from "./named";
@@ -798,6 +798,16 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       if (Math.max(...numbersIn(evidence)) !== Math.max(...numbersIn(value)) ||
           currency === "mixed" || currency !== currencyIn(value)) {
         lower("amount-unit", "Check the currency and scale in " + q(evidence));
+      }
+    }
+    if (p.field === "budget" && item.polarity === "include" && !TAX_INCLUDED_RE.test(item.value)) {
+      const tail = original.slice(namedEnd, bounds.end);
+      const included = TAX_INCLUDED_RE.exec(tail);
+      if (included && /^[ \t,]*$/.test(tail.slice(0, included.index))) {
+        item.value += " " + included[0];
+        item.sourceEnd = Math.max(item.sourceEnd, namedEnd + included.index + included[0].length);
+        item.quote = original.slice(item.sourceStart, item.sourceEnd);
+        reasons.push("Tax is already included in this amount");
       }
     }
     // Keep "+ GST" with the amount, so the brief and price check don't read it as the full price.
