@@ -15,7 +15,11 @@ export default function QuoteCheck({ items, text, clientName, left, byAI, onEdit
   const terms = paymentTerms(text, clientName);
   const missed = [...items.filter(i => i.status === "Unclear" && i.rulesApplied.includes(NOT_COVERED)).map(i => ({ words: i.quote, asked: true })),
     ...[...left.requests, ...left.words].map(words => ({ words, asked: false }))];
-  const verdict = quoteVerdict({ limit, limitText: budget ? formatValue(budget) : "", price, proposed, missing, stale, missed: left.requests, leftOut: left.words,
+  // A later exclusion can move the original request into history, leaving
+  // no visible Unclear items even though the client reversed a decision.
+  const reversal = items.find(i => i.status === "Confirmed" && i.polarity === "exclude"
+    && i.history.some(h => h.reason === "superseded" && h.value.trim().toLowerCase() === i.value.trim().toLowerCase()));
+  const verdict = quoteVerdict({ reversal: reversal?.value, limit, limitText: budget ? formatValue(budget) : "", price, proposed, missing, stale, missed: left.requests, leftOut: left.words,
     unclear: items.filter(i => i.status === "Unclear").length,
     openEnded: costly.filter(c => c.kind === "open-ended").map(c => c.quote) });
   return <section className={`step quote-check verdict-${verdict.level}`} aria-label="Before quoting">

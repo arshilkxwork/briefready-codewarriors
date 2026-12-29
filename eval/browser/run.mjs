@@ -1091,6 +1091,14 @@ await check("Voice note · wrong, empty and oversized files, and no network", as
 
 // ------------------------------------------------ page layout and exports
 
+await check("A reversed feature blocks Safe even with a complete brief", async () => {
+  await locally("Need a website with a contact form. Add login. No login. 5 pages by 20 February. I will supply the text and photos. Done when live on my domain. Budget under ₹50k.");
+  await page.locator("#quote-price").fill("49000");
+  const verdict = await page.locator(".verdict").innerText();
+  same(verdict.startsWith("Ask first"),true);
+  same(verdict.includes("requested and then excluded"),true);
+  return verdict;
+});
 await check("Rejections stay excluded in the price check and after reload", async () => {
   const request = "Need a website with a contact form. Keep login out of this build. 5 pages by 20 February. I will supply the text and photos. Done when live on my domain. Budget under ₹50k.";
   await locally(request);

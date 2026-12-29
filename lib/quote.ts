@@ -112,11 +112,12 @@ const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? on
 const inShort = (words: string) => { const w = words.replace(/[.।\s]+$/, ""); return w.length > 90 ? w.slice(0, 89).trimEnd() + "…" : w; };
 
 // "Safe" needs a price that fits, nothing left for the client to decide and every part of the message in the brief.
-export function quoteVerdict(at: { limit: Limit | null; limitText: string; price: string; unclear: number; proposed: number; missing: number; stale: boolean; missed?: string[]; leftOut?: string[]; openEnded?: string[] }): Verdict {
+export function quoteVerdict(at: { reversal?: string; limit: Limit | null; limitText: string; price: string; unclear: number; proposed: number; missing: number; stale: boolean; missed?: string[]; leftOut?: string[]; openEnded?: string[] }): Verdict {
   if (at.stale) return { level: "ask", word: "Not yet", detail: "The request changed. Check it again first." };
   const checked = at.limit && at.price.trim() ? checkPrice(at.limit, at.price) : null;
   if (checked?.fits === false) return { level: "stop", word: "Blocked", detail: `${checked.price} breaks the client’s limit (${at.limitText})` };
   if (checked?.over) return { level: "ask", word: "Ask first", detail: `${checked.price} is above the client’s budget (${at.limitText})` };
+  if (at.reversal) return { level: "ask", word: "Ask first", detail: `“${inShort(at.reversal)}” was requested and then excluded. Confirm the final decision before quoting.` };
   const waiting = [at.unclear && count(at.unclear, "unclear item"), at.proposed && count(at.proposed, "unapproved proposal")].filter(Boolean).join(" and ");
   if (waiting) return { level: "ask", word: "Ask first", detail: `${checked?.fits ? `${checked.price} fits, but ` : ""}${waiting} could change the work` };
   if (at.missed?.length) return { level: "ask", word: "Ask first", detail: `${checked?.fits ? `${checked.price} fits, but ` : ""}the brief doesn’t cover “${inShort(at.missed[0])}”. Ask the client first` };
