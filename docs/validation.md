@@ -2,9 +2,17 @@
 
 ## Latest run
 
-[111 Chrome checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52128684623) on a production build. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request.
+[116 Chrome checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52485214973) on a production build. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request.
 
 [The speech trial](voice-checks.md) covers three synthetic recordings, including two serious errors. [Earlier judge-case tests](judge-regressions.md) are kept as a record. The [narrated demo](BriefReady-demo.mp4) shows the Round 2 version.
+
+## Public site · 29 December 2026
+
+We tested production before merging these changes. Two synthetic requests went through the live AI route (openai/gpt-oss-20b). Both returned HTTP 200. “Login was in the old quote” took 6.208 seconds and “We have decided to postpone login” took 1.018 seconds. Both returned Unclear for login. The same phrases failed locally before this patch. The new tests exercise local extraction and overconfident proposals with short and full quotes.
+
+In a separate browser session, an empty request showed “Paste a client request”. A six-page pottery website with a gallery, optional login and a limit under ₹40k blocked ₹40,000. At ₹39,999 it said “Ask first”. We selected only login, opened a signed review and created a synthetic approval receipt. Refresh interrupted the first check. Reapplying the reply confirmed login and the result survived refresh. Running the next comparison twice produced one added contact form, one change from six to eight pages and one dropped gallery. Version 2 offered “Not included · gallery” on the sharing screen.
+
+These are synthetic workflow checks. No client received the link. The public release did not include the new local rules during this test.
 
 ## Round 3 checks by hand
 

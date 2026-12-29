@@ -1,4 +1,4 @@
-# Voice checks · 27 December 2026
+# Voice checks · 27–29 December 2026
 
 Three synthetic recordings went through the public transcription endpoint before the language selector and mandatory review were added. One attempt per clip. All three responses returned HTTP 200 from Whisper large v3 turbo. Only the English transcript preserved the full request.
 
@@ -23,6 +23,20 @@ We replayed the same three synthetic WAVs once each against the public transcrip
 | Hinglish | मगगेक मेब साइट चाहे विवफ अटक फॉर्म अब लोग इन मतलगा वफ पज़ प्लीज प्लीज | The contact form, login exclusion and page count are unclear. |
 
 Only English preserved the full request. A language hint alone did not solve the problem. Replay the recording, check quantities and exclusions, and paste the client's correction if needed. The warning appears even when the provider reports no uncertainty. This small synthetic test cannot measure accuracy in the field.
+
+## Production retest · 29 December 2026
+
+We sent the same three synthetic recordings once each to the public site before this patch. Each returned HTTP 200, timed cues and `unsure: false`. The spoken requests are in the first table.
+
+| Clip | Model | Returned text | Decision risk |
+|---|---|---|---|
+| English | whisper-large-v3-turbo | I need a website with 5 pages. No login. The budget is under 50,000 rupees. | Preserved all details. |
+| Hindi | whisper-large-v3 | मुझे साथ पेज की मेब साइट चाहे, लोग नहीं चाहे, बज़त 40 फ़गार रूप यहे. | Lost the seven-page count, login wording and reliable rupee amount. |
+| Hinglish | whisper-large-v3 | मुझे एक मेब साइट चाहे विद अ कंटक्ट फॉर्म अबी लॉगिन मतलगादा 5 पेज़ेस प्लीज | The text includes 5, but the contact form and login instruction are unclear. |
+
+Only English preserved every key detail. Choosing the larger model did not reliably preserve Hindi or mixed-language instructions. These three clips do not establish a population accuracy rate.
+
+The browser regression replays the two failed responses above. For draft audio transcripts in Devanagari, the reviewer must check numbers and exclusions against the recording. Editing clears that check. A correction returned through the client page has a separate review path. No words are silently inferred. When we supplied the intended text manually, local analysis recovered seven pages, the Hindi budget and excluded login for the first correction, and five pages, contact form and excluded login for the second.
 
 ## How to repeat
 
@@ -60,4 +74,4 @@ We made it in three voices and sent each through the live transcription once. Al
 
 ## Current speech routing
 
-The recordings above used Whisper Large V3 Turbo. Selecting Hindi or Hinglish now requests Whisper Large V3 once, with the Hindi hint. English and automatic detection still use Turbo. The editor reminds reviewers to check negation, amounts and mixed-language words even when the service returns no uncertainty flag. The historical scores do not measure the new model. Never infer missing words from a recording that cannot be understood.
+The 27 and 28 December recordings used Whisper Large V3 Turbo. Selecting Hindi or Hinglish now requests Whisper Large V3 once, with the Hindi hint. English and automatic detection still use Turbo. The editor reminds reviewers to check negation, amounts and mixed-language words even when the service returns no uncertainty flag. The 29 December table reports both model names. Never infer missing words from a recording that cannot be understood.
