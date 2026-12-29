@@ -144,6 +144,7 @@ const OLD_DOCUMENT = String.raw`(?:old|earlier|prior|previous|original|outdated|
 const OLD_LIST = new RegExp(String.raw`\b${OLD_DOCUMENT}\s+(?:had|included|listed|mentioned|contained|covered|specified|called for)\b|\b(?:in|on|from|under)\s+(?:(?:our|the|my|an?)\s+)?${OLD_DOCUMENT}`, "i");
 const OLD_ITEM = new RegExp(String.raw`^\s+(?:(?:is|was|were|are|had been)\s+)?(?:(?:included|listed|mentioned|covered|specified)\s+)?(?:in|on|from|under)\s+(?:(?:our|the|my|an?)\s+)?${OLD_DOCUMENT}`, "i");
 const DEFER = /\b(?:postpon(?:e[ds]?|ing)|deferr?(?:ed|ing)|defers?|put off|pushed back|push back|shelv(?:e[ds]?|ing))\b/i;
+const OLD_PROJECT = /^\s+(?:was|were|had been)\s+(?:only\s+)?(?:for|part of|on|in)\s+(?:(?:our|my|the|an?)\s+)?(?:old|earlier|prior|previous|original|last)\s+(?:site|website|app|build|project|release|version|quote|brief|proposal)\b/i;
 const HELD = /^\s+(?:(?:is|are|was|were|has been|have been|will be|should be|can be)\s+)?(?:postponed|deferred|on hold|shelved|pushed back|superseded|replaced)\b/i;
 
 // A shared predicate can follow a list ("login, blog and gallery were
@@ -151,7 +152,7 @@ const HELD = /^\s+(?:(?:is|are|was|were|has been|have been|will be|should be|can
 function listPredicate(after: string): string | undefined {
   let rest = after;
   for (let n = 0; n < 12; n++) {
-    const hit = OLD_ITEM.exec(rest) ?? HELD.exec(rest);
+    const hit = OLD_ITEM.exec(rest) ?? OLD_PROJECT.exec(rest) ?? HELD.exec(rest);
     if (hit) {
       if (n > 0 && /^\s+(?:is|was|has)\b/i.test(rest)) break;
       return hit[0].trim();

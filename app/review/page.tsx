@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { checkLink, CHOICES, getReceipt, readSigned, approvalRecord, stamp, withName, type Failure, type Receipt, type SignedReview } from "@/lib/approval";
+import { checkLink, CHOICES, getReceipt, readSigned, approvalRecord, safeNote, stamp, withName, type Failure, type Receipt, type SignedReview } from "@/lib/approval";
 import { unlockReview } from "@/lib/recipient";
 import { readReview } from "@/lib/share";
 import CopyButton from "../components/CopyButton";
@@ -123,7 +123,7 @@ export default function ClientPage() {
   const closed = !!signed && seal !== "valid";
   const count = lines.filter((_,i)=>answers[i]).length;
   const done = count === lines.length;
-  const reply = ["My scope review", ...lines.map((line,i)=> (i+1) + ". " + answers[i] + " · " + line), note.trim()].filter(Boolean).join("\n");
+  const reply = ["My scope review", ...lines.map((line,i)=> (i+1) + ". " + answers[i] + " · " + line), safeNote(note)].filter(Boolean).join("\n");
   // The name is for the receipt. Without one, the chat already shows who sent this.
   const full = receipt ? approvalRecord(withName(reply, name), receipt) : reply;
   // A receipt covers these exact answers, so a new answer needs a new one.

@@ -18,6 +18,10 @@ const NO_TAIL = String.raw`(?:(?:kuch|koi)\s+(?:bhi\s+)?)?na?hi+n?\s+(?:chahiye|
 const LATER_TAIL = String.raw`(?:can\s+(?:come\s+)?|will\s+come\s+)?later|baad\s+m(?:e|ei|ein|ai)n?|not\s+now|can\s+wait|abhi\s+nahi|in\s+phase\s*(?:2|two)`;
 const JOINED_RE = new RegExp(String.raw`^(?:\s*,\s*${ENTRY})*\s*,?\s*(?:and|aur|&)\s+${ENTRY}\s+(?:(${NO_TAIL})|(${LATER_TAIL}))(?![\p{L}])`, "iu");
 const COMMAS_RE = new RegExp(String.raw`^(?:\s*,\s*${ENTRY})+\s+(?:(?:kuch|koi)\s+(?:bhi\s+)?nahi\s+(?:chahiye|chaiye)|(?:are\s+not|aren['’]?t)\s+(?:needed|required|necessary))(?![\p{L}])`, "iu");
+// "Login, blog nahi chahiye" can apply to both or only the last item, so keep earlier entries open.
+const COMMAS_UNSURE_RE = new RegExp(String.raw`^(?:\s*,\s*${ENTRY})+\s+(?:(${NO_TAIL})|(${LATER_TAIL}))(?![\p{L}])`, "iu");
+
+const COMMAS_SKIP_RE = /\b(?:chahiye|chaiye|must|required|needed|skip|avoid|no|without|except|remove|delete|drop|had\s+(?:asked|wanted|said|planned))\b/i;
 
 export function listRuling(text: string, start: number, end: number): ListRuling | null {
   const segment = text.slice(0, start).split(/[.!?;\n]/).pop() ?? "";
@@ -31,8 +35,9 @@ export function listRuling(text: string, start: number, end: number): ListRuling
   const after = text.slice(end).split(/[.!?;\n]/)[0];
   const commas = COMMAS_RE.exec(after);
   if (commas) return { kind: "no", text: commas[0].replace(/^.*\s(?=(?:kuch|koi|are)\b)/i, ""), sure: true };
-  const joined = JOINED_RE.exec(after);
-  return joined ? { kind: joined[1] ? "no" : "later", text: joined[1] ?? joined[2], sure: false } : null;
+  const commasUnsure = !COMMAS_SKIP_RE.test(segment) && !COMMAS_SKIP_RE.test(text.slice(start, end)) ? COMMAS_UNSURE_RE.exec(after) : null;
+  const unsure = commasUnsure ?? JOINED_RE.exec(after);
+  return unsure ? { kind: unsure[1] ? "no" : "later", text: unsure[1] ?? unsure[2], sure: false } : null;
 }
 
 const PROJECT = String.raw`(?:website|site|app|landing\s+page|logo|store|portal|dashboard)`;

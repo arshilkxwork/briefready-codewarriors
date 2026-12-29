@@ -785,6 +785,44 @@ await check("Agreed changes survive refresh, update the share lines and print th
   return share.join(" / ");
 });
 
+await check("Two omitted features stay out of approval, including after a refresh", async () => {
+  await locally("Need a website with a contact form. Leave out login and blog. 5 pages by 20 February. I will supply the text and photos. Done when live on my domain. Budget under ₹50k.");
+  await page.locator("#quote-price").fill("49000");
+  await page.reload();
+  await page.locator(".results").waitFor();
+  await openSteps();
+  for (const name of ["login","blog"]) {
+    await page.getByLabel("Not included · " + name,{exact:true}).waitFor();
+    same(await page.getByLabel("Features · " + name,{exact:true}).count(),0);
+  }
+  await page.getByLabel("Features · contact form",{exact:true}).waitFor();
+  return "login and blog both excluded";
+});
+
+await check("Two more pages with two removals survives save, reload and numeric replay", async () => {
+  await locally("Need a website with a contact form. Add a gallery. 5 pages.");
+  await button("Save as version 1").click();
+  await page.locator("#later").fill("Two more pages. Leave out gallery and contact form.");
+  await button("Find changes locally").click();
+  await page.locator(".change-changed").waitFor();
+  same(await page.locator(".change-changed li strong").innerText(),"Pages · 5 pages → Pages · 7 pages");
+  same(await page.locator(".change-dropped li strong").count(),2);
+  await button("Client agreed: save version 2").click();
+  await page.reload();
+  await page.locator(".saved-version").waitFor();
+  await openSteps();
+  await page.locator("#step-decisions .item-why").filter({hasText:"5 + 2 = 7 pages"}).waitFor();
+  for (const name of ["gallery","contact form"]) {
+    await page.getByLabel("Not included · " + name,{exact:true}).waitFor();
+    same(await page.getByLabel("Features · " + name,{exact:true}).count(),0);
+  }
+  await page.locator("#later").fill("2 more pages.");
+  await button("Find changes locally").click();
+  await page.getByText(/This relative message already set/).waitFor();
+  same(await button("Client agreed: save version 3").count(),0);
+  return "5 + 2 = 7, two removals, replay blocked";
+});
+
 await check("Scope changes · relative total, replay and explicit exception", async () => {
   await locally("Need a website. 5 pages with login and checkout. Budget under ₹50k.");
   await button("Save as version 1").click();

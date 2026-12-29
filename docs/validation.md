@@ -1,10 +1,28 @@
 # How to challenge BriefReady
 
-## Latest run
+## Combined release checks
 
-[119 Chrome checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52494144417) on a production build. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request.
+[PR #123 checks](https://github.com/arshilkxwork/briefready-codewarriors/pull/123/checks) exercise the combined branch including Bhavya’s changes from #122. Local verification passed 3,097 tests. Comparing against main at 38e0df5 covered 3,321 messages. Two previously missing shorthand budgets became Unclear and the comparison reported zero unsafe changes. These messages come from project tests and samples.
+
+For a strict budget of “under ₹1.5L”, ₹1,50,000 is blocked and ₹1,49,999 fits. With “can spend 2.5L, 3L if its really good”, local mode asks for confirmation. For a temporary refusal such as “Do not add checkout until launch”, the decision stays open and keeps the exclusion direction.
+
+## Recorded browser run before integration
+
+[121 Chrome checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52551667665) on a production build. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request.
 
 [The speech trial](voice-checks.md) covers three synthetic recordings, including two serious errors. [Earlier judge-case tests](judge-regressions.md) are kept as a record. The [narrated demo](BriefReady-demo.mp4) shows the Round 2 version.
+
+### Check removals and written page counts
+
+On the public site after #121, “Leave out login and blog” left blog included, and “Login was for the old site” confirmed login. The change tracker also kept the contact form when asked to remove it alongside a gallery. These synthetic checks used **Check locally** on the deployed site.
+
+To repeat the regression tests on the updated build, try the following steps.
+
+1. Check “Need a website with a contact form. Leave out login and blog.” In Share, both login and blog belong under **Not included**. Refresh and check again. Replace the exclusion with “Login was for the old site.” Login should be **Unclear**.
+2. Start a fresh draft with “Need a website with a contact form. Add a gallery. 5 pages.” Save version 1. Compare “Two more pages. Leave out gallery and contact form.” The result should show seven pages and two dropped features.
+3. Save version 2 for this example and refresh. Check that the signed review lists seven pages and the two exclusions separately. Compare “2 more pages.” again. The saved total stays seven until the client supplies a new total.
+
+The local production build passed these steps. Recognition of written page changes covers one through ten. Conditions and competing counts still require confirmation. No new provider calls or volunteer trials were used.
 
 ### Reproduce the quote and approval checks
 

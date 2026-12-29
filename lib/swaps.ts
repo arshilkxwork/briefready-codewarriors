@@ -6,7 +6,7 @@ type Span = { start: number; end: number; text: string };
 export type Swap = { out: Span[]; into: Span; start: number; end: number; text: string; says: "sure" | "unsure" | "refused"; verb: string };
 
 // Bounded gaps, so a long run of spaces stays quick to read.
-const CUE = String.raw`(?:ok(?:ay)?|no|wait|now|then|just|also|actually|please|pls|sorry|hey|hi|let['’]?s|maybe|perhaps|kindly|(?:can|could|would|will|should|shall|may|might)\s{1,3}(?:you|we|i)|(?:we|i)(?:['’]d|\s{1,3}would)?\s{1,3}(?:want|like|need|prefer|may|might|could|decided|have\s{1,3}decided)(?:\s{1,3}to)?|(?:we|i)(?:['’](?:re|m)|\s{1,3}are|\s{1,3}am)\s{1,3}(?:thinking|considering)(?:\s{1,3}(?:of|about))?|don['’]?t|do\s{1,3}not|never|no\s{1,3}need\s{1,3}to)`;
+const CUE = String.raw`(?:ok(?:ay)?|no|wait|now|then|just|also|actually|please|pls|sorry|hey|hi|let['’]?s|maybe|perhaps|kindly|(?:don['’]?t|do\s{1,3}not)\s{1,3}forget\s{1,3}to|(?:(?:i|we)(?:['’]m|['’]re|\s{1,3}(?:am|are))\s{1,3})?not\s{1,3}sure\s{1,3}(?:(?:if|whether)\s{1,3})?(?:we|i)\s{1,3}should|(?:can|could|would|will|should|shall|may|might)\s{1,3}(?:you|we|i)|(?:we|i)(?:['’]d|\s{1,3}would)?\s{1,3}(?:want|like|need|prefer|may|might|could|decided|have\s{1,3}decided)(?:\s{1,3}to)?|(?:we|i)(?:['’](?:re|m)|\s{1,3}are|\s{1,3}am)\s{1,3}(?:thinking|considering)(?:\s{1,3}(?:of|about))?|don['’]?t|do\s{1,3}not|never|no\s{1,3}need\s{1,3}to)`;
 // "Users can change login to ..." describes the product, so the verb must open the request.
 const ORDER_RE = new RegExp(String.raw`((?:^|[.!?;:,\n–—]|\s(?:but|and|so)(?=\s))\s{0,3})((?:${CUE}[\s,]{1,3})*)(swap(?:ping)?|replac(?:e|ing)|switch(?:ing)?(?:\s{1,3}from)?|chang(?:e|ing)(?:\s{1,3}from)?)(\s{1,3}(?:out\s{1,3})?)([^.!?;:,\n]{2,60}?)(\s{1,3}(?:for|with|by|to)\s{1,3})([^.!?;:,\n]{2,80})`, "giu");
 const INSTEAD_OF = String.raw`(?:instead\s{1,3}of|in\s{1,3}place\s{1,3}of|in\s{1,3}lieu\s{1,3}of|rather\s{1,3}than)`;
@@ -16,7 +16,7 @@ const JAGAH_RE = /([\p{L}\p{N}-]+(?:\s{1,3}[\p{L}\p{N}-]+)?)(\s{1,3}(?:(?:ki|ke)
 
 const LEAD_WORDS_RE = /^(?:(?:the|our|my|this|that|an?|existing|current|old|new|simple|normal|regular|basic|proper|use|add|have|include|put|do|want|need|we|i|please|just|only|ek)\s+)+/i;
 const KIND_WORD_RE = /\s+(?:features?|pages?|sections?|options?|buttons?|system|module|wala|wali)$/i;
-const NAME_ENDS_RE = /\s+(?:on|in|at|for|from|to|with|by|before|because|since|so|but|if|unless|then|please|pls|now|instead|completely|chahiye|chaiye|karo|kar|kr|laga|lagao|lagana|rakho|rakh|daal|dal|do|de|dena|hona|ho|add)\b.*$/iu;
+const NAME_ENDS_RE = /\s+(?:on|in|at|for|from|to|with|by|before|because|since|so|but|if|unless|then|please|pls|now|instead|completely|mat|mt|nahi|nhi|chahiye|chaiye|karo|kar|kr|laga|lagao|lagana|rakho|rakh|daal|dal|do|de|dena|hona|ho|add)\b.*$/iu;
 
 function names(text: string, at: number): Span[] {
   const out: Span[] = [];
@@ -32,7 +32,11 @@ function names(text: string, at: number): Span[] {
 
 const SIGN_IN_RE = /\b(?:log[ -]?in|sign[ -]?(?:in|up)|OTP|passwords?|registration|authentication)\b/i;
 const PAY_RE = /\b(?:payments?|COD|cash on delivery|UPI|Razorpay|Stripe|PayPal|Paytm)\b/i;
-const UNSURE_RE = /\b(?:maybe|perhaps|if|agar|unless|possibly|thinking|considering|might|may|shayad|(?:can|could|should|shall|would)\s+(?:we|i))\b/i;
+const UNSURE_RE = /\b(?:maybe|perhaps|if|agar|unless|possibly|thinking|considering|might|may|shayad|unsure|not\s+(?:sure|certain|decided|now|yet|today|right\s+now|this\s+(?:week|month))|(?:can|could|should|shall|would)\s+(?:we|i))\b/i;
+const NEGATION_RE = /\b(?:don['’]?t|do\s+not|never|no\s+need|no\s+thanks|not|mat|mt)\b/i;
+const REMINDER_BEFORE_RE = /\b(?:don['’]?t|do\s+not|never)\s+(?:forget|miss|skip)(?:\s+to)?\s*$/i;
+const SAFE_BEFORE_UNSURE_RE = /\bnot\s+(?:sure|certain|decided)\b/gi;
+const SAFE_AFTER_RE = /(?:,\s*(?:(?:don['’]?t|do\s+not)\s+(?:forget|miss|skip)(?:\s+(?:it|that|this))?|not\s+(?:later|tomorrow|next\s+(?:week|month|year)|after\s+launch|in\s+phase\s+\d|sure|certain|decided|now|yet|today|right\s+now|this\s+(?:week|month))|mat\s+(?:bh?(?:oo|u)l\w*|chh?od\w*))|^\s+(?:mat|mt)\s+(?:bh?(?:oo|u)l\w*|chh?od\w*))(?=\s*(?:[.!?;,]|$))/gi;
 
 export function swapsIn(text: string): Swap[] {
   const swaps: Swap[] = [];
@@ -42,9 +46,14 @@ export function swapsIn(text: string): Swap[] {
     if (/^\s*Q:/i.test(text.slice(text.lastIndexOf("\n", from - 1) + 1))) return;
     const rest = /^[^.!?;\n]*[.!?;]?/.exec(text.slice(to))?.[0] ?? "";
     const sentence = text.slice(lineStart, to) + rest;
+    // Fail-closed: any negation refuses the swap unless it is only a known reminder, timing contrast or uncertainty.
+    const beforeSwap = text.slice(lineStart, from).split(/[,;]/).pop() ?? "";
+    const beforeCleaned = beforeSwap.replace(REMINDER_BEFORE_RE, "").replace(SAFE_BEFORE_UNSURE_RE, "");
+    const restCleaned = rest.replace(SAFE_AFTER_RE, "");
+    const refused = NEGATION_RE.test(beforeCleaned) || NEGATION_RE.test(text.slice(from, to)) || NEGATION_RE.test(restCleaned);
     // "I had asked for a blog instead of a cart" is an earlier wish.
     const earlier = /\bhad\s+(?:asked|wanted|said|planned)\b/i.test(sentence) && !/\b(?:now|ab)\b/i.test(sentence);
-    const says = /\b(?:don['’]?t|do\s+not|never|no\s+need\s+to|not|mat)\b/i.test(sentence) ? "refused"
+    const says = refused ? "refused"
       : earlier || UNSURE_RE.test(sentence) || /\?$/.test(sentence) && !/\b(?:can|could|would|will)\s+you\b/i.test(sentence)
         || /\s(?:or|ya)\s/i.test(sentence) ? "unsure" : "sure";
     swaps.push({ out, into, start: from, end: to, text: text.slice(from, to).trim(), says, verb });

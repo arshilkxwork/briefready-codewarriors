@@ -1,3 +1,4 @@
+import { conditionalAmounts } from "./conditional";
 import { coveredRefusal } from "./rejection";
 // "We need real-time inventory synchronisation" can match no known feature. It is still a
 // request, so it becomes an Unclear item with its own question and never passes silently.
@@ -30,7 +31,23 @@ const same = (a: string, b: string) => a.toLowerCase().includes(b.toLowerCase())
 // "Half upfront" has its own line beside the price.
 function unlisted(text: string, result: AnalyzeResponse) {
   const paid = paymentTerms(text, result.thread.clientName);
+  // A conditional budget already asks for confirmation. Only suppress
+  // fragments tied to that exact amount, never work inside a condition.
+  const pending = conditionalAmounts(text).filter(c => result.items.some(i =>
+    i.field === "budget" && i.status === "Unclear" && i.sourceStart === c.low.start
+    && i.reason.includes(c.high.text) && i.reason.includes(c.condition)));
+  const coveredCondition = (condition: string, end: number) => {
+    if (/^if (?:it['’]?s |it is |the (?:work|design) is )?(?:really |very )?(?:good|great|excellent|possible)$/i.test(condition)) return true;
+    const feature = /^if (?:you |we )?(?:add|include|build) (?:an? |the )?(.+)$/i.exec(condition)?.[1];
+    return feature && result.items.some(i => i.field === "feature" && i.status === "Unclear"
+      && i.sourceStart === end - feature.length && i.sourceEnd === end && i.value.toLowerCase() === feature.toLowerCase());
+  };
   return leftOver(text, result.items, result.thread.clientName).filter(l =>
+    !pending.some(c =>
+      (/^(?:(?:we|i) )?can (?:spend|pay)$/i.test(l.quote) && l.at < c.low.start
+        && /^\s*$/.test(text.slice(l.at + l.quote.length, c.low.start))) ||
+      (l.at === c.high.start && l.quote === c.high.text + " " + c.condition
+        && coveredCondition(c.condition, l.at + l.quote.length))) &&
     !paid.some(p => same(p, l.quote.replace(/\s+/g, " "))) &&
     !result.items.some(i => i.sourceStart < l.at+l.quote.length && i.sourceEnd > l.at &&
       (i.polarity === "exclude" || i.status === "Unclear") && coveredRefusal(l.quote,i.value)));

@@ -6,7 +6,8 @@ import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
 import { limitIn } from "./precision";
-import { CURRENCY_CODES } from "./currency";
+import { conditionalAmounts } from "./conditional";
+import { CURRENCY_CODES, currencyIn } from "./currency";
 import { listRuling } from "./lists";
 import { BACKGROUND_PATTERNS, couldGoEitherWay, dropOrder, exclusionAround, firstMatch, OCCASION, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
 import { lastFix, numberFixes } from "./numberFix";
@@ -33,7 +34,7 @@ const fields: [Field, RegExp][] = [
   ["platform", /\b(?:WordPress|Shopify|Webflow|React|Next\.js|Wix|Flutter|Figma)\b/gi],
   ["pages", /\b(\d+(?:\s*(?:[-–]|to|se)\s*\d+)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|cha+r|pa+nch|chhe|saat|aath|nau|das)(?:\s*(?:[-–]|\bto\b|\bse\b)\s*(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|ek|do|teen|cha+r|pa+nch|chhe|saat|aath|nau|das))?)\s*[- ]?(?:(?:public|private)\s+)?pages?\b(?!\s+(?:for\s+(?:each|every)|per)\b)|\b(?:pages\s*[:=]|(?:page\s+count|number\s+of\s+pages|total\s+pages)\s*(?:[:=]|(?:(?:should|must|will|to|is|now|be|from\s+\d+\s+to)\s+){0,4}))\s*(\d+)\b/gi],
   ["deadline", new RegExp(NAMED_DATE + "|" + /\b(?:\d+\s*(?:weeks?|days?|months?|din|hafte)|\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b(?!\s*(?:-|–|to)?\s*\d*\s*(?:pages?|k|lakh)\b)|\d{4}-\d\d-\d\d|(?:next )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month)|tomorrow|today(?!['’]s\b)|kal|parso|quickly|ASAP|jaldi|soon|urgent)\b/.source, "gi")],
-  ["budget", withCodes(/\bbetween\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r|rupees|INR|USD|EUR|GBP)\b|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*)\d[\d,.]*(?:\s*(?:k|lakh|lac|crore|cr|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakh|lac|crore|cr|thousand|haz+a+r)(?:\s+(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?))?\b|\b\d[\d,.]*\s*(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?<![\w.,+])\d{5,7}(?=\s+for\s+(?:(?:an? |the )?(?:website|app)|\d+ pages?)\b)|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi)],
+  ["budget", withCodes(/\bbetween\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakhs?|lacs?|l|crores?|cr|thousand|haz+a+r)?\s+and\s+(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*(?:\s*(?:k|lakhs?|lacs?|l|crores?|cr|thousand|haz+a+r))?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*|\b)\d[\d,.]*\s*(?:k|lakhs?|lacs?|l|crores?|cr|thousand|haz+a+r)?\s*(?:[-–—]|to|se)\s*(?:[₹$£€]\s*|(?:INR|USD|EUR|GBP|Rs\.?)\s*)?\d[\d,.]*\s*(?:k|lakhs?|lacs?|l|crores?|cr|thousand|haz+a+r|rupees|INR|USD|EUR|GBP)\b|(?:[₹$£€]\s*|\b(?:INR|USD|EUR|GBP|Rs\.?)\s*)\d[\d,.]*(?:\s*(?:k|lakhs?|lacs?|l|crores?|cr|thousand))?\b|\b\d[\d,.]*\s*(?:k|lakhs?|lacs?|crores?|cr|thousand|haz+a+r|l(?=\s*(?:[.,;:!?\n)\]–—-]|$|(?:budget|max|min|limit|tak|ke|se|is|for|or|only|approx\w*|ish|rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?|to|and|website|site|app|me|mein|main|plus|gst|tax|below|under|above|over|around|about)\b)))(?:\s+(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?))?\b|\b\d[\d,.]*\s*(?:rupees?|INR|USD|EUR|GBP|dollars?|euros?|pounds?)\b|(?<=\bbudget\b[^.!?\n\d]{0,25})\d[\d,]{2,}(?:\s*(?:[-–—]|to|se)\s*\d[\d,]{2,})?\b(?!\s*(?:pages?|days?|weeks?|months?))|(?<![\w.,+])\d{5,7}(?=\s+for\s+(?:(?:an? |the )?(?:website|app)|\d+ pages?)\b)|\b\d[\d,]{2,}(?=\s+(?:se\s+(?:upar|zyada|jyada|kam)|ke\s+andar)\b)/gi)],
   ["style", /\b(?:modern|simple|clean|premium|professional|stylish|sleek|minimal|accha|beautiful)\b/gi],
   ["contentOwner", /\b(?:logo|content|photos|text|images) (?:hum|main) (?:bhej )?(?:denge|dunga|dungi)\b/gi],
   ["contentOwner", /\b(?:I|we|you)(?:'ll| will| can)? (?:supply|provide|send|write|handle) (?:the )?(?:copy|content|text|images|photos|logo)(?: and (?:text|images|photos|logo))?\b/gi],
@@ -75,6 +76,11 @@ function candidates(text: string) {
     const ruling = field === "feature" || field === "platform" ? listRuling(text, start, start + value.length) : null;
     return ruling?.kind === "no" && ruling.sure;
   };
+  // A bare L may be a volume. In a conditional pair, verify the base
+  // amount and currency before treating it as an agreed price.
+  const ambiguousLakh = new Set(/\d\s*l\b/i.test(text) ? conditionalAmounts(text)
+    .filter(c => /^\d+(?:\.\d+)?\s*l$/i.test(c.low.text) && !currencyIn(c.high.text))
+    .map(c => c.low.start) : []);
   const swaps = swapsIn(text).filter((s) => s.says === "sure");
   for (const [field, re] of fields) {
     for (const m of text.matchAll(re)) {
@@ -99,7 +105,8 @@ function candidates(text: string) {
         (exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || !numeric && dropOrder(text.slice(0, m.index), text.slice(m.index + m[0].length)) !== null || ruledOut(field, m.index, m[0]) || (field === "feature" || field === "platform") && surelyExcluded(line, text.slice(m.index + m[0].length)));
       const inSwap = swaps.some((s) => m.index < s.end && m.index + m[0].length > s.start);
       const swapped = inSwap ? field === "feature" || field === "platform" : swaps.some((s) => s.verb === "instead" && s.start < m.index + m[0].length + 40 && s.end > m.index);
-      const uncertain = eitherWay || !swapped && ( !exclude && /\b(?:or|ya|for example|instead of|in (?:place|lieu) of|rather than|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
+      const checkCurrency = field === "budget" && ambiguousLakh.has(m.index);
+      const uncertain = checkCurrency || eitherWay || !swapped && ( !exclude && /\b(?:or|ya|for example|instead of|in (?:place|lieu) of|rather than|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before)
         && !(field === "feature" && /^cart$/i.test(m[0]) && /^\s*(?:customers|users|buyers) can add (?:items|products) to (?:their |the |a )?$/i.test(before)));
@@ -107,7 +114,7 @@ function candidates(text: string) {
         field, value: m[1]?.toLowerCase().split(/\s*(?:[-–]|\bto\b|\bse\b)\s*/).map((n) => PAGE_WORDS[n] ?? n).join("-") ?? m[2] ?? m[0].replace(/^between\s+(\S.*?)\s+and\s+/i, "$1-").replace(/\s+/g, " "), quote: m[0], qualifier: "none",
         polarity: exclude ? "exclude" : "include", supersedes: [],
         proposedStatus: uncertain && !/\bno problem if\b/i.test(before) ? "Unclear" : "Confirmed",
-        note: "Check the surrounding condition or alternative.",
+        note: checkCurrency ? "Confirm the currency and base amount for this conditional budget." : "Check the surrounding condition or alternative.",
       } });
       if (field === "pages" && !exclude && hits.length < 40) {
         // "5 pages, wait, 7" leaves out the second "pages".

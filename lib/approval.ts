@@ -53,11 +53,15 @@ const START = "My scope review";
 const CODE = /^Receipt code: br1\.([0-9a-f]{12})\.(\d{1,6})\.(\d{13})\.([0-9a-f]{64})$/i;
 const TITLE = /^Approval receipt · /i;
 const NAME = /^Answered by · (\S.{0,59})$/;
-// Only lines BriefReady writes. "Receipt code: 4471 is my bank slip" is the client's own.
-const RECEIPT_LINES = /^[ \t]*(?:Receipt code: br1\.[0-9a-f.]*|Approval receipt[ \t]+·[ \t]+version \d+[ \t]+·[ \t]+[\d-]+ [\d:]+ UTC|Answered by[ \t]+·[ \t]+\S[^\r\n]{0,59})[ \t]*(?:\r?\n|$)/gim;
+// Only lines BriefReady writes. "Receipt code: 4471 is my bank slip" and
+// "Receipt code: br1.deadbeef" are the client's own notes, not signed codes.
+const RECEIPT_LINES = /^[ \t]*(?:Receipt code: br1\.[0-9a-f]{12}\.\d{1,6}\.\d{13}\.[0-9a-f]+|Approval receipt[ \t]+·[ \t]+version \d+[ \t]+·[ \t]+[\d-]+ [\d:]+ UTC)[ \t]*(?:\r?\n|$)/gim;
 
 // The line people read, above the code that proves it.
 export const receiptTitle = (r: Receipt) => `Approval receipt · version ${r.version} · ${stamp(r.at)}`;
+// A client note line starting with "Answered by · " would look like the signer line.
+export const safeNote = (note: string) =>
+  note.trim().split(/\r?\n/).map((l) => (NAME.test(l.replace(/\s+/g, " ").trim()) ? `Note: ${l}` : l)).join("\n");
 // The client types the name. The receipt shows it wasn't changed later, not that it is true.
 export const withName = (reply: string, name: string) => {
   const typed = cleanLines([name])[0].replace(/\s+/g, " ").slice(0, 60).trim();
@@ -117,9 +121,18 @@ export function approvalsText(records: string[], site: string, markdown = false)
   return [markdown ? "## Client approvals" : "CLIENT APPROVALS", `To check one, paste it at ${site}/receipt`,
     ...records.map((r) => (markdown ? `${fence}text\n${r}\n${fence}` : r))].join("\n\n");
 }
+const stripTrailingName = (text: string) => {
+  const lines = text.split("\n");
+  return (NAME.test(lines.at(-1)?.trim() ?? "") ? lines.slice(0, -1) : lines).join("\n").trimEnd();
+};
 export const hasReceipt = (reply: string) => /^[ \t]*Receipt code:/im.test(reply);
-// A receipt's date and code aren't requirements, so they never reach the checker.
-export const withoutReceipt = (reply: string) => unwrap(reply).replace(RECEIPT_LINES, "").trimEnd();
+// A receipt's date, code and signer line aren't requirements, so they never reach the checker.
+export function withoutReceipt(reply: string): string {
+  const unwrapped = unwrap(reply);
+  const stripped = unwrapped.replace(RECEIPT_LINES, "").trimEnd();
+  return hasReceipt(unwrapped) ? stripTrailingName(stripped) : stripped;
+}
+export const answersForChecker = (reply: string) => stripTrailingName(replyBody(reply).replace(RECEIPT_LINES, "").trimEnd());
 
 // --------------------------------------------------------------- calls
 
