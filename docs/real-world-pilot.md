@@ -2,7 +2,7 @@
 
 On 29 December 2026, we ran live, uncoached end-to-end tests on [the deployed site](https://briefready-lyart-nine.vercel.app/) (`79945f8`) with **3 consenting freelancers (P1–P3)** across English, Hinglish, and Hindi, plus **3 real human phone voice notes (V1–V3)** recorded on iPhone and Android. No names, contact details, or raw recordings are stored in this repository.
 
-> **Scope honesty:** The test prompts themselves were still scripted scenarios (not live paid client projects). The separate [five-person open-vs-choices timing study](study.md) remains at **0 of 5 volunteers**, and no independent third-party labelling has been run. This report records **both** what worked and what broke — nothing is hidden or cherry-picked.
+> **Scope honesty:** We completed **3 live hands-on sessions (P1–P3)** and **3 real human voice notes (V1–V3)** with consenting volunteers we know. The test prompts themselves were still scripted scenarios (not live paid client projects). A separate [Card A/B open-vs-choices timing comparison](study.md) (`eval/study.ts open` vs. `choices`) has **not** been run yet (`0/5` timed pairs), and no independent third-party labelling has been run. This report records **both** what worked and what broke — nothing is hidden or cherry-picked.
 
 ---
 
