@@ -12,7 +12,7 @@ Clients send work as chats and voice notes. A freelancer can copy every number c
 
 ## Real-world pilot · 29 December 2026
 
-We ran live, uncoached sessions on the deployed site with **3 consenting testers** (English, Hinglish, Hindi; 10–20 min each) and **3 real human phone voice notes** (iPhone English 12s, Android Hindi 17s, Android Hinglish 15s). **[Read the full honest report (wins, bugs, and model-vs-code causes)](docs/real-world-pilot.md).**
+We ran live sessions on the deployed site with **3 consenting testers** (English, Hinglish, Hindi; 10–20 min each) and **3 real human phone voice notes** (iPhone English 12s, Android Hindi 17s, Android Hinglish 15s). **[Read the full honest report (wins, bugs, and model-vs-code causes)](docs/real-world-pilot.md).**
 
 - **What worked live:** All 3 testers said they would use BriefReady before a real quote. Strict/inclusive limits (`₹45,000` / `₹40,000` / `₹50,000` Blocked, `30,000 max` fits), Hinglish/Hindi exclusions (`mat dalna`, `नहीं चाहिए`), tentative flags (`Maybe`, `शायद`), duplicate-reply protection, and signed receipt generation (`81e499cc7142`) worked. Real human Hindi and Hinglish voice notes transcribed far better than our earlier robot TTS clips, and BriefReady automatically warned on Whisper's `"साथ पेज"` (*"with page"*) homophone error even when the human missed it.
 - **What broke (reported honestly):** In Hindi **Changes**, `"2 पेज और जोड़ दो।"` turned **`5 pages → 2 pages`**. On an 8-second free-tier AI timeout, the unpunctuated Devanagari Hinglish local fallback wrongly excluded **`मैप`** (`No मैप`) and dropped `approximate` on **`35,000 के आसपास`**. A polite Hindi reply inflated `Unclear 1 → 6`, and 2 of 3 testers skipped **Create my approval receipt**.
