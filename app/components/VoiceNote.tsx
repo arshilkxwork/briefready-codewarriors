@@ -26,6 +26,7 @@ export function Replay({ moment, play }: { moment: Moment; play: Playback["play"
 export default function VoiceNote({ id, disabled, sample = false, onText, onPlayback }: { sample?: boolean; onPlayback?: (p: Playback | null)=>void; id: string; disabled?: boolean; onText: (text: string, before: string) => void }) {
   const [note,setNote] = useState<Note | null>(null);
   const [review,setReview] = useState<Transcript | null>(null);
+  const [detailsChecked,setDetailsChecked] = useState(false);
   const [added,setAdded] = useState(false);
   // The text already in the request, so a later correction replaces it.
   const [used,setUsed] = useState("");
@@ -66,6 +67,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
     selection.current++;
     running.current?.abort();
     running.current = null;
+    setDetailsChecked(false);
     setNote(null);
     onPlayback?.(null);
     setReview(null);
@@ -148,6 +150,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
   // A reply from the client's page replaces the text, wherever it was pasted.
   function edit(value: string) {
     if (!review) return;
+    setDetailsChecked(false);
     const reply = takeTranscriptReply(value);
     setReview({...review, text:reply ?? value, fromClient:reply !== null});
   }
@@ -159,6 +162,8 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
     void player.play().catch(()=>setError("Use the audio controls to replay this recording."));
   }
 
+  // The provider missed amounts and exclusions even at high confidence.
+  const verifyDetails = review && /[\u0900-\u097f]/.test(review.heard) && !review.fromClient;
   const path = review && transcriptPath(review.text);
   return <div className={over ? "voice is-over" : "voice"}
     onDragOver={e=>{ if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
@@ -192,7 +197,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
           {review.cues.map((c,i)=><button key={i} type="button" className="link-btn voice-cue" onClick={()=>play(c.start)}>
             Play {clock(c.start)} · {c.text}</button>)}
         </div>}
-        {added ? <button type="button" className="btn btn-secondary" disabled={disabled} onClick={()=>setAdded(false)}>Correct the transcript</button> : <>
+        {added ? <button type="button" className="btn btn-secondary" disabled={disabled} onClick={()=>{setDetailsChecked(false);setAdded(false);}}>Correct the transcript</button> : <>
           <label>Review transcript<textarea rows={4} maxLength={MAX_TRANSCRIPT} value={review.text}
             onPaste={e=>{ const pasted = e.clipboardData.getData("text"); if (takeTranscriptReply(pasted)) { e.preventDefault(); edit(pasted); } }}
             onChange={e=>edit(e.target.value)}/></label>
@@ -211,7 +216,9 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
               <CopyButton label="Copy transcript as text" getText={()=>`Please check this voice-note transcript, especially quantities, currency, dates and exclusions. Reply with the corrected text if anything is wrong.\n\n${review.text.trim()}`}/>
             </>}
           </div>}
-          <button className="btn btn-primary" type="button" disabled={disabled || !review.text.trim()}
+          {verifyDetails && <p><label><input type="checkbox" checked={detailsChecked}
+            onChange={e=>setDetailsChecked(e.target.checked)}/> I checked the numbers and exclusions against the recording.</label></p>}
+          <button className="btn btn-primary" type="button" disabled={disabled || !review.text.trim() || (!!verifyDetails && !detailsChecked)}
             onClick={()=>{
               const text = review.text.trim();
               onPlayback?.({transcript:text, cues:review.cues, play});

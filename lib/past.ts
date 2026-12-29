@@ -138,9 +138,26 @@ export function revisedLater(text: string, start: number, end: number, field: st
   return hit ? hit[0].replace(/^\W+/, "").trim() : null;
 }
 
+// Limit these cues to the named item. A new instruction can follow the
+// old list without punctuation ("postpone login and add a cart").
+const OLD_DOCUMENT = String.raw`(?:old|earlier|prior|previous|original|outdated|superseded|last)\s+(?:quotes?|quotations?|proposals?|briefs?|scope|estimates?|contracts?|specs?|plans?|drafts?|versions?)\b`;
+const OLD_LIST = new RegExp(String.raw`\b${OLD_DOCUMENT}\s+(?:had|included|listed|mentioned|contained|covered|specified|called for)\b|\b(?:in|on|from|under)\s+(?:(?:our|the|my|an?)\s+)?${OLD_DOCUMENT}`, "i");
+const OLD_ITEM = new RegExp(String.raw`^\s+(?:(?:is|was|were|are|had been)\s+)?(?:(?:included|listed|mentioned|covered|specified)\s+)?(?:in|on|from|under)\s+(?:(?:our|the|my|an?)\s+)?${OLD_DOCUMENT}`, "i");
+const DEFER = /\b(?:postpon(?:e[ds]?|ing)|deferr?(?:ed|ing)|defers?|put off|pushed back|push back|shelv(?:e[ds]?|ing))\b/i;
+const HELD = /^\s+(?:(?:is|are|was|were|has been|have been|will be|should be|can be)\s+)?(?:postponed|deferred|on hold|shelved|pushed back|superseded|replaced)\b/i;
+
+function outdatedScope(before: string, after: string): string | undefined {
+  const lead = before.split(/[.!?;\n]|\b(?:but|however|instead)\b|(?:,|\band\b)\s*(?=(?:now\s+)?(?:(?:we|i)\s+)?(?:need|want|require|please|add|include|keep|build|approved|decided to|agreed to)\b)/i).pop() ?? "";
+  const cue = OLD_ITEM.exec(after) ?? HELD.exec(after) ?? OLD_LIST.exec(lead) ?? DEFER.exec(lead)
+    ?? (/^\s+with\b/i.test(after) ? /\b(?:replaced?|swapped|swapping|replacing)\s+(?:(?:the|a)\s+)?$/i.exec(lead) : null);
+  return cue?.[0].trim();
+}
+
 // Read only the clause containing the item, even when a provider quotes a
 // whole sentence. "We discussed X and now we need Y" commits only to Y.
 export function uncommittedScope(before: string, after: string): string | undefined {
+  const outdated = outdatedScope(before, after);
+  if (outdated) return outdated;
   const lead = before.split(/[.!?;,\n]|\b(?:but|however|instead)\b|\band\s+(?=(?:now\s+)?(?:(?:we|i)\s+)?(?:need|want|require|decided to|agreed to|please)\b)/i).pop() ?? "";
   const past = /\b(?:we|i)(?:['’]ve|\s+have)?\s+(?:(?:originally|once|previously|initially|earlier|already)\s+)?(?:wanted|needed|required|discussed|considered|talked about|(?:were|was) going to|(?:are|am) (?:dropping|removing))\b/i.exec(lead);
   if (past) return past[0];
