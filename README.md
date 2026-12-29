@@ -17,7 +17,7 @@ We ran live, uncoached sessions on the deployed site with **3 consenting testers
 - **What worked live:** All 3 testers said they would use BriefReady before a real quote. Strict/inclusive limits (`₹45,000` / `₹40,000` / `₹50,000` Blocked, `30,000 max` fits), Hinglish/Hindi exclusions (`mat dalna`, `नहीं चाहिए`), tentative flags (`Maybe`, `शायद`), duplicate-reply protection, and signed receipt generation (`81e499cc7142`) worked. Real human Hindi and Hinglish voice notes transcribed far better than our earlier robot TTS clips, and BriefReady automatically warned on Whisper's `"साथ पेज"` (*"with page"*) homophone error even when the human missed it.
 - **What broke (reported honestly):** In Hindi **Changes**, `"2 पेज और जोड़ दो।"` turned **`5 pages → 2 pages`**. On an 8-second free-tier AI timeout, the unpunctuated Devanagari Hinglish local fallback wrongly excluded **`मैप`** (`No मैप`) and dropped `approximate` on **`35,000 के आसपास`**. A polite Hindi reply inflated `Unclear 1 → 6`, and 2 of 3 testers skipped **Create my approval receipt**.
 - **Why some errors happened:** BriefReady uses **free-tier models** (`openai/gpt-oss-20b` and Groq Whisper) so judges need no API key — upgrading to a stronger, lower-latency paid model and speech tier would reduce timeouts, wide quotes, and homophones. The `5 → 2` Hindi delta, unpunctuated `No मैप` bleed, `Unclear` Hindi noise, and `/review` receipt discoverability are **our own code/UI issues**, not just the model.
-- **Still not measured:** The test prompts were scripted (not live paid client jobs), and the separate [5-person timing study](docs/study.md) remains at **0 of 5 volunteers**.
+- **Still not measured:** We ran **3 live hands-on sessions (P1–P3)** and **3 real human voice notes (V1–V3)** with consenting volunteers we know, using scripted prompts (not live paid client jobs). A separate [Card A/B open-vs-choices timing comparison](docs/study.md) has not been run yet.
 
 ## Try it in one minute
 
@@ -114,7 +114,7 @@ What testing found:
 - Our own rules wrongly confirmed nine items in ten new messages. The checker removed all nine, but missed two real requirements. [Method and tables](docs/checks.md)
 - In the 29 December retest with Whisper Large V3 for Hindi and Hinglish, only the English sample preserved all details. Hindi and Hinglish lost details without a low-confidence warning. Verify numbers and exclusions before accepting a Devanagari draft. [Transcripts](docs/voice-checks.md)
 
-**Not measured yet:** all test prompts are scripted/synthetic (no live paid client job yet), none of the [five volunteers for the timing study](docs/study.md) has taken part (`0/5`), and nobody independent has labelled our cases. We make no claim about time saved. For the 3-person live pilot and 3 real human voice notes run on 29 December 2026, see the [real-world pilot report](docs/real-world-pilot.md).
+**Not measured yet:** all test prompts are scripted/synthetic (no live paid client job yet), the separate [Card A/B open-vs-choices timing comparison](docs/study.md) (`eval/study.ts`) has not been run yet, and nobody independent has labelled our cases. We make no claim about time saved. For the **3-person live pilot (P1–P3)** and **3 real human voice notes (V1–V3)** completed on 29 December 2026, see the [real-world pilot report](docs/real-world-pilot.md).
 
 ## Privacy and limits
 
