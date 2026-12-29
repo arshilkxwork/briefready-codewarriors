@@ -15,7 +15,7 @@ Freelancers and small studios use BriefReady before quoting a job and when a cli
 | Price | Check a price against strict or inclusive limits. Try a boundary. See Blocked, Ask first, Check first or Safe. Missing details, unresolved proposals, an unspecified currency and detected gaps prevent Safe. Read the original as implicit context can still be missed. No currency conversion or automatic fee setting. |
 | Edit | Review project, pages, features, exclusions, platform, style, content ownership, deadline, budget and completion criteria. Edit or undo fields, change checklist lines and keep unapproved edits labelled Proposed. |
 | Ask | Choose and copy questions with reply hints, open WhatsApp, paste client answers and recheck. Review client choices of Approve, Change or Not sure, including free text. |
-| Share | Select the lines to share and sign them for 3, 7, 14 or 30 days. Lock the link with a recipient code if needed. Open the client's page before sending it. Pasted replies are checked against their receipt, approvals are kept with the brief, and either side can check a receipt at /receipt or print it. |
+| Share | Choose included and excluded features individually. An edited section remains one proposal. Select the lines to share and sign them for 3, 7, 14 or 30 days. Lock the link with a recipient code if needed. Open the client's page before sending it. Pasted replies are checked against their receipt, approvals are kept with the brief, and either side can check a receipt at /receipt or print it. |
 | Revise | Save an agreed version. Compare a typed or spoken follow-up locally or with AI. See added, changed, dropped, unchanged and undecided work, plus wording that wasn't read. Add a price and time, then copy one message that asks the client to agree to both. Save the next version after agreement. |
 | Deliver and recover | Copy text or Markdown, download a text file or print to PDF. Restore the typed request, draft, edits, price, unsent reply, baseline and pending comparison on refresh. Clear removes them. The client's unsent answers and receipt also survive a refresh of the review page. Voice notes up to about 2.5 MB and recipient codes come back too, until the tab is closed. |
 
@@ -40,7 +40,7 @@ No application database is required. The server receives unmasked text before ma
 
 ## Evidence and release checks
 
-- The suite includes 2,976 unit tests, 116 Chrome checks and 12 HTTP checks. [Runs](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain) · [every passing check](evidence/browser.txt). A stand-in supplies the AI answers and transcripts.
+- The suite includes 3,007 unit tests, 119 Chrome checks and 12 HTTP checks. [Runs](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain) · [every passing check](evidence/browser.txt). A stand-in supplies the AI answers and transcripts.
 - Each push compares the results for more than 2,500 messages with main. Intended differences are recorded in eval/accepted-changes.json.
 - Earlier rounds of testing: [judge-case regressions](judge-regressions.md).
 - Production signing on 27 December first returned HTTP 503. After configuration and redeployment, sign, check, receipt and check-receipt each returned HTTP 200.

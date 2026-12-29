@@ -2,9 +2,15 @@
 
 ## Latest run
 
-[116 Chrome checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52485214973) on a production build. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request.
+[119 Chrome checks and 12 HTTP checks](evidence/browser.txt) passed in [GitHub Actions](https://github.com/arshilkxwork/briefready-codewarriors/actions/runs/52494144417) on a production build. A stand-in supplied the AI answers and the voice transcript, so this run says nothing about live AI or speech quality. GitHub runs the same checks on every pull request.
 
 [The speech trial](voice-checks.md) covers three synthetic recordings, including two serious errors. [Earlier judge-case tests](judge-regressions.md) are kept as a record. The [narrated demo](BriefReady-demo.mp4) shows the Round 2 version.
+
+### Reproduce the quote and approval checks
+
+Use **Check locally** with “Need a website with a contact form. Add login. No login. 5 pages by 20 February. I will supply the text and photos. Done when live on my domain. Budget under ₹50k.” Enter 49000. Both “Add login. No login.” and the reverse order produced **Ask first**. Replacing those two sentences with “Keep login out of this build.” produced **Safe** with login excluded.
+
+With “Need a website. Add a contact form and gallery. No login or blog.” select just the two included features in Share. The signed client view returned “Approve · Features · contact form” and “Change · Features · gallery” independently. These were local browser checks with synthetic inputs. Existing links keep their original signed lines. Create a new link to separate an older combined selection.
 
 ## Public site · 29 December 2026
 

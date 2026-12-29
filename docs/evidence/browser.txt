@@ -1,5 +1,5 @@
-GitHub Actions run 52485214973, job 162369372161, on commit 0ed724f.
-PASS lines only, without timestamps. Stand-in text and speech responses. 12 HTTP checks and 116 Chrome checks.
+GitHub Actions run 52494144417, job 162399468107, on commit 44b1514.
+PASS lines only, without timestamps. Stand-in text and speech responses. 12 HTTP checks and 119 Chrome checks.
 
 PASS  home page: HTTP 200, has "See what they actually agreed to"
 PASS  client review page: HTTP 200, has "BriefReady"
@@ -104,6 +104,9 @@ PASS  Voice note · a recording too big to keep says so
 PASS  Voice note · the sample recording plays and is transcribed without a file
 PASS  Voice note · silence isn't turned into words
 PASS  Voice note · wrong, empty and oversized files, and no network
+PASS  A reversed feature blocks Safe even with a complete brief
+PASS  Rejections stay excluded in the price check and after reload
+PASS  Client can approve one feature and change another independently
 PASS  Deferred work is only offered as a question after refresh
 PASS  Historical and withdrawn features cannot pass the price check
 PASS  No more than includes the boundary and separates the advance

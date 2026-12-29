@@ -75,3 +75,7 @@ We made it in three voices and sent each through the live transcription once. Al
 ## Current speech routing
 
 The 27 and 28 December recordings used Whisper Large V3 Turbo. Selecting Hindi or Hinglish now requests Whisper Large V3 once, with the Hindi hint. English and automatic detection still use Turbo. The editor reminds reviewers to check negation, amounts and mixed-language words even when the service returns no uncertainty flag. The 29 December table reports both model names. Never infer missing words from a recording that cannot be understood.
+
+## Replay of recorded outputs · 29 December
+
+The regression tests replay the previous Hindi and Hinglish transcripts without calling the provider. The editor flags “साथ पेज” for a page-count check and “मतलगादा” for a possible negative. In the latter transcript, local checking now leaves लॉगिन unclear. With the corrected words “अभी लॉगिन मत लगाना”, it excludes login. The Hindi budget remains unconfirmed. These checks cover two known transcription errors. They do not measure fresh audio accuracy or recover missing words.
