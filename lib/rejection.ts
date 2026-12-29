@@ -1,3 +1,4 @@
+import { featureContext } from "./featureContext";
 import { outdatedScope } from "./past";
 import type { ReviewItem } from "./contracts";
 
@@ -94,11 +95,13 @@ export function conflictingScope(text:string, items:ReviewItem[]):string | null 
     const name = i.value.trim().toLowerCase().replace(/^(?:an?|the)\s+/,"").replace(/\s+/g," ");
     if (seen.has(name) && seen.get(name)!==i.polarity) return i.value;
     seen.set(name,i.polarity);
-    if (i.polarity !== "include" || !name || text.slice(i.sourceStart,i.sourceEnd)!==i.quote) continue;
+    if (!name || text.slice(i.sourceStart,i.sourceEnd)!==i.quote) continue;
     const offset = i.quote.toLowerCase().indexOf(i.value.toLowerCase());
     if (offset<0) continue;
     const at=i.sourceStart+offset;
     const before = text.slice(0,at), after = text.slice(at+i.value.length);
+    if (i.field === "feature" && featureContext(before, after)) return i.value;
+    if (i.polarity !== "include") continue;
     if (explicitRejection(before,after) || outdatedScope("",after)) return i.value;
   }
   return null;

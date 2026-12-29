@@ -1,3 +1,4 @@
+import { featureContext } from "./featureContext";
 import { listCondition } from "./rejection";
 import { codeBeside, currencyIn, isForeign } from "./currency";
 // The checker. The model proposes items; this code verifies each one against
@@ -918,6 +919,22 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       reasons.push("Excluded at launch; the later phase is not committed");
     }
     if (phaseExclusion && item.polarity === "include") lower("future-phase", "A later phase is only a possibility", "tentative");
+    if (p.field === "feature" && quote.toLowerCase().includes(value.toLowerCase())) {
+      const start = range.start + named;
+      const guard = featureContext(original.slice(bounds.start, start), original.slice(namedEnd, bounds.end));
+      if (guard) {
+        if (guard.rule === "issue-object") item.rulesApplied.push("background");
+        if (guard.rule === "audience" || guard.rule === "issue-object") {
+          item.sourceStart = start - (guard.prefix?.length ?? 0);
+          item.sourceEnd = namedEnd + (guard.suffix?.length ?? 0);
+          item.quote = original.slice(item.sourceStart, item.sourceEnd);
+        }
+        if (guard.rule === "audience" && item.rulesApplied.includes("client-review")
+          && line.trimEnd().endsWith(" · " + item.quote)) {
+          item.rulesApplied.push("audience");
+        } else lower(guard.rule, guard.reason);
+      }
+    }
     item.reason = composeReason(item, reasons, p.note, masked, context);
     working.push({ item, order: range.start, hasCorrectionMarker: correction, context });
   });
@@ -1029,6 +1046,13 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     if (["pages", "budget", "deadline"].includes(a.item.field)) continue;
     if (normalizeValue(a.item.field, a.item.value) !== normalizeValue(b.item.field, b.item.value)) continue;
     if (a.item.status !== "Confirmed" || b.item.status !== "Confirmed") {
+      if ([a, b].some(w => w.item.rulesApplied.some(r => r === "audience" || r === "check-audience"))) {
+        for (const w of [a, b]) {
+          w.item.status = "Unclear";
+          w.item.qualifier = "conflict";
+          w.item.reason = "Unclear: check which users need access and which are excluded";
+        }
+      }
       // "Nobody wants a login. Need a website with login."
       const [wanted, refused] = a.item.polarity === "include" ? [a, b] : [b, a];
       if (wanted.item.status === "Confirmed" && /“(?:nobody|no[\s-]?one|none)\b/i.test(refused.item.reason)) {
@@ -1086,7 +1110,10 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
   }
 
   const final = items.sort((a, b) => a.order - b.order).map((w) => w.item);
-  for (const it of final) assertNotRaised(it);
+  for (const it of final) {
+    if (it.status === "Confirmed" && it.rulesApplied.includes("audience")) it.value = it.quote;
+    assertNotRaised(it);
+  }
   return { items: final, dropped, requestType };
 }
 
@@ -1325,7 +1352,17 @@ function mergeDuplicates(list: Working[]): Working[] {
     const settled = [a, b].findIndex((x) => x.rulesApplied.includes("client-review") && x.status === "Confirmed");
     // A later "Change" reopens it.
     const reopened = [a, b].some((x) => x.rulesApplied.includes("client-change") && settled >= 0 && x.sourceStart > [a, b][settled].sourceStart);
-    if (settled >= 0 && !reopened && a.status !== b.status) {
+    if ([a, b].every(x => x.rulesApplied.includes("audience")) && a.quote.toLowerCase() !== b.quote.toLowerCase()) {
+      a.history.push({value:b.quote, quote:b.quote, sourceStart:b.sourceStart, sourceEnd:b.sourceEnd, reason:"conflict"});
+      a.status = "Unclear";
+      a.qualifier = "conflict";
+      a.reason = "Unclear: the messages name different groups for this feature";
+      a.rulesApplied.push("audience-conflict");
+      continue;
+    }
+    const limited = [a, b].find(x => x.rulesApplied.includes("audience"));
+    const sameAudience = !limited || (!limited.rulesApplied.includes("audience-conflict") && [a, b][settled]?.quote.toLowerCase() === limited.quote.toLowerCase());
+    if (settled >= 0 && sameAudience && !reopened && a.status !== b.status) {
       const [now, before] = settled === 0 ? [twin, w] : [w, twin];
       now.item.history.push({ value: before.item.value, quote: before.item.quote, sourceStart: before.item.sourceStart, sourceEnd: before.item.sourceEnd, reason: "superseded" });
       out[out.indexOf(twin)] = now;
@@ -1338,6 +1375,11 @@ function mergeDuplicates(list: Working[]): Working[] {
     if ((asked[0] && hearsay[1]) || (asked[1] && hearsay[0])) {
       if (asked[1]) out[out.indexOf(twin)] = w;
       continue;
+    }
+    if (b.rulesApplied.includes("audience") && !a.rulesApplied.includes("audience")) {
+      a.quote = b.quote;
+      a.sourceStart = b.sourceStart;
+      a.sourceEnd = b.sourceEnd;
     }
     const status = minStatus(a.status, b.status);
     if (status !== a.status) {

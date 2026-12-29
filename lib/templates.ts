@@ -43,6 +43,7 @@ const PROVIDERS: Record<string, string> = {
 };
 
 export function formatValue(item: ReviewItem): string {
+  if (item.rulesApplied?.includes("audience")) return item.quote;
   let v = item.value.trim();
   // Our lettered answers are in the client's voice. The brief isn't.
   if (item.field === "contentOwner" && PROVIDERS[v]) return PROVIDERS[v];
@@ -165,10 +166,13 @@ export function coverQuestion(value: string, quote: string, offered = false): { 
 }
 
 function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Question, "id"> {
-  const v = item.value;
+  const v = item.rulesApplied.includes("audience") ? item.quote : item.value;
   const base = { field: item.field, itemId: item.id, allowsFreeText: false };
-  const conflictValues = [item.value, ...item.history.filter((h) => h.reason === "conflict").map((h) => h.value)];
+  const conflictValues = [v, ...item.history.filter((h) => h.reason === "conflict").map((h) => h.value)];
 
+  if (item.rulesApplied.includes("audience") && item.qualifier === "conflict" && !item.rulesApplied.includes("audience-conflict")) {
+    return { ...base, text: "Which users should have access to “" + item.value + "”, if any?", options: [NOT_SURE], allowsFreeText: true };
+  }
   if (item.rulesApplied.includes("scope-reference")) {
     return { ...base, text: "Which features from the reference are essential for the first release, and what can wait?", options: [NOT_SURE], allowsFreeText: true };
   }
@@ -228,6 +232,12 @@ function questionForUnclear(item: ReviewItem, items: ReviewItem[]): Omit<Questio
         options: withNotSure([`Yes, use ${v}`, "No, something else", "No preference"]),
       };
     case "feature":
+      if (item.rulesApplied.includes("issue-object")) {
+        return { ...base, text: `What, if anything, should we do about “${item.quote}”?`, options: [NOT_SURE], allowsFreeText: true };
+      }
+      if (item.rulesApplied.includes("check-audience")) {
+        return { ...base, text: `Who should have access to “${v}”?`, options: [NOT_SURE], allowsFreeText: true };
+      }
       if (item.rulesApplied.includes(NOT_COVERED)) {
         const { text, options } = coverQuestion(v, item.quote, item.speaker === "builder");
         return { ...base, text, options: withNotSure(options) };

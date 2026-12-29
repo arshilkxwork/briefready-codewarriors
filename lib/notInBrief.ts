@@ -31,10 +31,10 @@ const same = (a: string, b: string) => a.toLowerCase().includes(b.toLowerCase())
 // "Half upfront" has its own line beside the price.
 function unlisted(text: string, result: AnalyzeResponse) {
   const paid = paymentTerms(text, result.thread.clientName);
-  // A conditional budget already asks for confirmation. Only suppress
+  // The lower budget may be confirmed while the higher offer is conditional. Only suppress
   // fragments tied to that exact amount, never work inside a condition.
   const pending = conditionalAmounts(text).filter(c => result.items.some(i =>
-    i.field === "budget" && i.status === "Unclear" && i.sourceStart === c.low.start
+    i.field === "budget" && i.sourceStart === c.low.start && i.sourceEnd === c.low.end
     && i.reason.includes(c.high.text) && i.reason.includes(c.condition)));
   const coveredCondition = (condition: string, end: number) => {
     if (/^if (?:it['’]?s |it is |the (?:work|design) is )?(?:really |very )?(?:good|great|excellent|possible)$/i.test(condition)) return true;

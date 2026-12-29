@@ -785,6 +785,31 @@ await check("Agreed changes survive refresh, update the share lines and print th
   return share.join(" / ");
 });
 
+await check("Restricted access survives reload and a signed client review", async () => {
+  await locally("Need a website with a contact form. Login only for admins.");
+  await page.reload();
+  await page.locator(".results").waitFor();
+  await openSteps();
+  same(await page.getByLabel("Features · Login", {exact:true}).count(), 0);
+  const client = await signedReview(["To confirm · Features · Login only for admins"]);
+  same(await client.locator("legend .chip").innerText(), "To confirm");
+  await client.getByText("Features · Login only for admins", {exact:false}).first().waitFor();
+  await client.getByLabel("Approve", {exact:true}).check();
+  await client.close();
+  return "one restricted line, no unrestricted login";
+});
+
+await check("Previous work, issue reports and negated removals stay out of signed decisions", async () => {
+  for (const phrase of ["We had login on the previous site.", "Leave out login issues.", "We don't need to drop login."]) {
+    await locally("Need a website with a contact form. " + phrase);
+    await page.getByLabel("Features · contact form", {exact:true}).waitFor();
+    for (const prefix of ["Features", "Not included", "To confirm · Features"]) {
+      same(await page.getByLabel(prefix + " · login", {exact:true}).count(), 0);
+    }
+  }
+  return "three unsafe login decisions blocked";
+});
+
 await check("Two omitted features stay out of approval, including after a refresh", async () => {
   await locally("Need a website with a contact form. Leave out login and blog. 5 pages by 20 February. I will supply the text and photos. Done when live on my domain. Budget under ₹50k.");
   await page.locator("#quote-price").fill("49000");

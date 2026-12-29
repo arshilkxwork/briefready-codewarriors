@@ -12,6 +12,8 @@ export function proposalLines(brief: EditableBrief, checklist: EditableChecklist
 // words, so those stay in the questions.
 export function openLines(items: ReviewItem[]) {
   return items.filter(i => i.status === "Unclear" && i.polarity === "include" && i.qualifier !== "conflict"
+    && !(i.rulesApplied.includes("not-covered") && /^(?:only for |sirf |for .+ only$)/i.test(i.value))
+    && !i.rulesApplied.some(r => ["issue-object", "background", "check-audience", "removal-negated"].includes(r))
     && ["deliverable", "feature", "platform"].includes(i.field))
     .map(i => "To confirm · " + (i.field === "deliverable" ? "Project" : FIELD_LABELS[i.field]) + " · " + formatValue(i));
 }
