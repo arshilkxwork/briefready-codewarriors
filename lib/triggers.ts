@@ -1,3 +1,4 @@
+import { explicitRejection } from "./rejection";
 // Trigger word lists (English and Hinglish). Each entry carries the label that
 // appears in the "Why?" text, so a reason always names the words that fired.
 
@@ -237,6 +238,8 @@ const DROP_ENDS_RE = /^\s*(?:$|[.,;:!?\n–—]|(?:pages?|features?|buttons?|now
 // "We thought about checkout but decided against it."
 const DECIDED_AGAINST_RE = /^(?:\s+(?:pages?|sections?|features?))?(?:\s*,)?\s+(?:(?:but|and|then|so)\s+)?(?:(?:we|i|have|had|['’]ve|then|finally|later|now|ultimately|eventually|since|in\s+the\s+end)\s+)*((?:decided|voted|chose|opted)\s+(?:against(?:\s+(?:it|that|this|having\s+(?:it|one)))?|not\s+to(?:\s+(?:have|add|include|do|build|get)\s+(?:it|one|that))?))(?=\s*(?:[.!;,\n]|$|for\s+now\b|in\s+the\s+end\b))(?!\s*for\s+now\b)/i;
 export function dropOrder(before: string, after: string): string | null {
+  const rejected = explicitRejection(before, after);
+  if (rejected) return rejected;
   const against = DECIDED_AGAINST_RE.exec(after);
   if (against && !/(?:\b(?:not|never)|n['’]t)\b[^.!?;\n]*$/i.test(before)) return against[1].trim();
   const hit = DROP_ORDER_RE.exec(before);
@@ -342,6 +345,7 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
   }
   // "Don't use a blog instead of the gallery" refuses the blog. The gallery isn't ruled out.
   if (KEPT_ONE_RE.test(pre)) return null;
+  if (/\b(?:never|do not|don['’]?t)\s+keep\s+(?:the\s+)?$/i.test(pre) && /^\s+out\b/i.test(post)) return null;
   const refused = refusal(pre, post);
   if (refused) return { label: refused.label, text: asWritten(refused.text.trim(), written) };
   pre = oneNahi(pre).replace(ALL_KEEP_RE, "keep").split(NEW_ASK_RE).pop() ?? "";

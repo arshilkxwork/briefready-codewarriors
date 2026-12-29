@@ -1,0 +1,88 @@
+import { expect, it } from "vitest";
+import { localAnalysis } from "../lib/local";
+import { buildAnalysis, prepare } from "../lib/pipeline";
+import { withMissed } from "../lib/notInBrief";
+import type { Proposal } from "../lib/schema";
+
+const proposal = (value:string, quote=value, polarity:Proposal["polarity"]="include"):Proposal => ({
+  field:value==="website"?"deliverable":"feature", value, quote, polarity, qualifier:"none",
+  proposedStatus:"Confirmed", note:"", supersedes:[],
+});
+const live=(text:string,p:Proposal)=>buildAnalysis(prepare(text),[proposal("website"),p],{kind:"live",model:"fixture"});
+const rejected = ["Keep login out of this build.", "Make sure login is left out.", "We opted out of login.",
+  "We dropped the idea of login.", "The client rejected login.", "Login didn't make the cut.",
+  "Please leave login out.", "Our client has rejected login.", "Login did not make the cut.",
+  "We opted out of adding login.", "Make sure login is left out of the scope."];
+
+it.each(rejected)("keeps an explicit exclusion out of the brief in %s",phrase=>{
+  const text="Need a website with a contact form. "+phrase;
+  const value=/^Login/.test(phrase)?"Login":"login";
+  const local=withMissed(text,localAnalysis(text));
+  expect(local.items.find(i=>i.value==="contact form")).toMatchObject({status:"Confirmed",polarity:"include"});
+  expect(local.items.filter(i=>/login/i.test(i.value))).toMatchObject([{status:"Confirmed",polarity:"exclude"}]);
+  for(const quote of [value,phrase]){
+    const result=live(text,proposal(value,quote));
+    expect(result.items.find(i=>i.value===value)).toMatchObject({status:"Unclear"});
+    expect(live(text,proposal(value,quote,"exclude")).items.find(i=>i.value===value)).toMatchObject({polarity:"exclude",status:"Confirmed"});
+  }
+});
+it.each(["Don't leave login out.", "Never keep login out.", "We have not opted out of login.",
+  "The client never rejected login.", "Keep login available.", "Keep login out of stock alerts.",
+  "We need login. The client rejected login issues."])("does not infer a rejection from %s",phrase=>{
+  expect(localAnalysis("Need a website. "+phrase).items.some(i=>/login$/i.test(i.value)&&i.status==="Confirmed"&&i.polarity==="exclude")).toBe(false);
+});
+it.each(["Keep login out of this build.","The client rejected login.","Make sure login is left out."])("checks a withdrawal missed by the model in %s",phrase=>{
+  expect(live("Need a website with login. "+phrase,proposal("login","website with login")).items.find(i=>i.value==="login")?.status).toBe("Unclear");
+});
+
+it.each(["Keep login and blog out of this build.", "The client rejected login and blog.",
+  "Login and blog didn't make the cut.", "We opted out of login, blog and gallery."])("checks every rejected list item in %s",phrase=>{
+  const r=localAnalysis("Need a website. "+phrase+" Add a contact form.");
+  for (const name of ["login","blog",...(phrase.includes("gallery")?["gallery"]:[])]) {
+    expect(r.items.find(i=>i.value.toLowerCase()===name)).toMatchObject({status:"Confirmed",polarity:"exclude"});
+  }
+  expect(r.items.find(i=>i.value==="contact form")).toMatchObject({status:"Confirmed",polarity:"include"});
+});
+
+it("detects old contradictory decisions before quoting or sharing",async()=>{
+  const {conflictingScope}=await import("../lib/rejection");
+  const text="Need a website. Keep login out of this build.";
+  const items=localAnalysis(text).items;
+  expect(conflictingScope(text,items)).toBeNull();
+  const login=items.find(i=>i.value==="login")!;
+  const stale={...login,polarity:"include" as const};
+  expect(conflictingScope(text,[stale])).toBe("login");
+  expect(conflictingScope("",[login,{...stale,value:"the Login"}])).toBe("the Login");
+});
+it("separates features by source ID and preserves commas inside a single name",async()=>{
+  const {decisionLines}=await import("../lib/proposals");
+  const {buildBrief}=await import("../lib/templates");
+  const items=localAnalysis("Need a website. Add a contact form and gallery. No login or blog.").items;
+  const lines=()=>decisionLines(buildBrief(items).map(s=>({...s,edited:false})),items);
+  expect(lines()).toEqual(expect.arrayContaining(["Features · contact form","Features · gallery","Not included · login","Not included · blog"]));
+  items.find(i=>i.value==="gallery")!.value="gallery, with captions";
+  expect(lines()).toContain("Features · gallery, with captions");
+});
+
+it("flags the two recorded recognition errors without guessing words or prices",async()=>{
+  const {speechWarnings}=await import("../lib/speechReview");
+  const hi="मुझे साथ पेज की मेब साइट चाहे, लोग नहीं चाहे, बज़त 40 फ़गार रूप यहे.";
+  const mix="मुझे एक मेब साइट चाहे विद अ कंटक्ट फॉर्म अबी लॉगिन मतलगादा 5 पेज़ेस प्लीज";
+  expect(speechWarnings(hi)[0]).toContain("page count");
+  expect(speechWarnings(mix)[0]).toContain("negative");
+  expect(localAnalysis(hi).items.some(i=>i.field==="budget"&&i.status==="Confirmed")).toBe(false);
+  expect(localAnalysis(mix).items.find(i=>i.value==="लॉगिन")).toMatchObject({status:"Unclear"});
+  const fixed="मुझे एक वेबसाइट चाहिए with a contact form. अभी लॉगिन मत लगाना। Five pages please.";
+  expect(speechWarnings(fixed)).toEqual([]);
+  expect(localAnalysis(fixed).items.find(i=>i.value==="लॉगिन")).toMatchObject({status:"Confirmed",polarity:"exclude"});
+});
+
+it.each(["Keep login out of this build if it costs extra.", "Keep login out unless the client agrees."])("keeps conditions open in %s",phrase=>{
+  expect(localAnalysis("Need a website. "+phrase).items.find(i=>i.value==="login")?.status).toBe("Unclear");
+});
+
+it("does not suppress a second request next to a rejection",()=>{
+  const text="Need a website. The client rejected login and wants a custom calendar.";
+  const result=withMissed(text,localAnalysis(text));
+  expect(result.items.some(i=>i.status==="Unclear" && i.quote.includes("calendar"))).toBe(true);
+});

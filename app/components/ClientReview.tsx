@@ -5,7 +5,7 @@ import type { AnalyzeResponse, ReviewItem } from "@/lib/contracts";
 import type { Share } from "@/lib/storedDraft";
 import { FIELD_LABELS, formatValue, type EditableBrief, type EditableChecklist } from "@/lib/templates";
 import { retrySeconds } from "@/lib/http";
-import { openLines, proposalLines } from "@/lib/proposals";
+import { decisionLines, openLines, proposalLines } from "@/lib/proposals";
 import { reviewPath } from "@/lib/share";
 import { EXPIRY_DAYS, signedPath, signLines, stamp, type Failure } from "@/lib/approval";
 import { protectReview } from "@/lib/recipient";
@@ -69,7 +69,7 @@ export function ClientReview({ items, brief, checklist, version, share, onShare,
   share: Share; onShare: Dispatch<SetStateAction<Share>>; onIssue: (id: string, protectedLink: boolean) => void; onReply: () => void;
 }) {
   const proposals = proposalLines(brief, checklist);
-  const lines = [...new Set([...brief.filter(s => !s.edited && s.itemIds.length).map(s => s.label + " · " + s.value),
+  const lines = [...new Set([...decisionLines(brief, items),
     ...openLines(items), ...proposals.map(p => "Proposed · " + p)])];
   const { selected, days, locked } = share;
   const [busy,setBusy] = useState(false);
@@ -102,7 +102,7 @@ export function ClientReview({ items, brief, checklist, version, share, onShare,
   }
   return <div className="client-preview">
     <h3>Create a client review link</h3>
-    <p>Tick the lines to share, then create the link. “To confirm” lines are still unclear, so the client can settle them.</p>
+    <p>Tick each feature you want the client to review, then create the link. “To confirm” lines are still unclear, so the client can settle them.</p>
     {lines.length > 1 && <p><button type="button" className="link-btn" onClick={()=>change({ selected: included.length === lines.length ? [] : lines })}>
       {included.length === lines.length ? "Clear all lines" : `Tick all ${lines.length} lines`}</button></p>}
     {lines.map(line=><p key={line}><label><input type="checkbox" checked={selected.includes(line)}
