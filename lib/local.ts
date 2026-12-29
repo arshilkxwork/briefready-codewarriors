@@ -6,7 +6,8 @@ import { buildAnalysis, prepare, type Prepared } from "./pipeline";
 import type { Proposal } from "./schema";
 import { parseThread } from "./threads";
 import { limitIn } from "./precision";
-import { CURRENCY_CODES } from "./currency";
+import { conditionalAmounts } from "./conditional";
+import { CURRENCY_CODES, currencyIn } from "./currency";
 import { listRuling } from "./lists";
 import { BACKGROUND_PATTERNS, couldGoEitherWay, dropOrder, exclusionAround, firstMatch, OCCASION, quantityPrefix, quantitySuffix, surelyExcluded } from "./triggers";
 import { lastFix, numberFixes } from "./numberFix";
@@ -75,6 +76,11 @@ function candidates(text: string) {
     const ruling = field === "feature" || field === "platform" ? listRuling(text, start, start + value.length) : null;
     return ruling?.kind === "no" && ruling.sure;
   };
+  // A bare L may be a volume. In a conditional pair, verify the base
+  // amount and currency before treating it as an agreed price.
+  const ambiguousLakh = new Set(/\d\s*l\b/i.test(text) ? conditionalAmounts(text)
+    .filter(c => /^\d+(?:\.\d+)?\s*l$/i.test(c.low.text) && !currencyIn(c.high.text))
+    .map(c => c.low.start) : []);
   const swaps = swapsIn(text).filter((s) => s.says === "sure");
   for (const [field, re] of fields) {
     for (const m of text.matchAll(re)) {
@@ -99,7 +105,8 @@ function candidates(text: string) {
         (exclusionAround(numeric ? quantityPrefix(before) : before, m[0], numeric ? quantitySuffix(post) : post) !== null || refused(field, m[0]) || !numeric && dropOrder(text.slice(0, m.index), text.slice(m.index + m[0].length)) !== null || ruledOut(field, m.index, m[0]) || (field === "feature" || field === "platform") && surelyExcluded(line, text.slice(m.index + m[0].length)));
       const inSwap = swaps.some((s) => m.index < s.end && m.index + m[0].length > s.start);
       const swapped = inSwap ? field === "feature" || field === "platform" : swaps.some((s) => s.verb === "instead" && s.start < m.index + m[0].length + 40 && s.end > m.index);
-      const uncertain = eitherWay || !swapped && ( !exclude && /\b(?:or|ya|for example|instead of|in (?:place|lieu) of|rather than|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
+      const checkCurrency = field === "budget" && ambiguousLakh.has(m.index);
+      const uncertain = checkCurrency || eitherWay || !swapped && ( !exclude && /\b(?:or|ya|for example|instead of|in (?:place|lieu) of|rather than|either)\b/i.test(before + after.split(/[.?!,;\n]/)[0]) ||
         /\b(?:if|could|can(?!['’]t|\s+(?:do|pay|spend|afford|go|stretch))|potential|example|consider|possibly|optional|ya)\b/i.test(before)
         && !/\b(?:can|could) you\b/i.test(before)
         && !(field === "feature" && /^cart$/i.test(m[0]) && /^\s*(?:customers|users|buyers) can add (?:items|products) to (?:their |the |a )?$/i.test(before)));
@@ -107,7 +114,7 @@ function candidates(text: string) {
         field, value: m[1]?.toLowerCase().split(/\s*(?:[-–]|\bto\b|\bse\b)\s*/).map((n) => PAGE_WORDS[n] ?? n).join("-") ?? m[2] ?? m[0].replace(/^between\s+(\S.*?)\s+and\s+/i, "$1-").replace(/\s+/g, " "), quote: m[0], qualifier: "none",
         polarity: exclude ? "exclude" : "include", supersedes: [],
         proposedStatus: uncertain && !/\bno problem if\b/i.test(before) ? "Unclear" : "Confirmed",
-        note: "Check the surrounding condition or alternative.",
+        note: checkCurrency ? "Confirm the currency and base amount for this conditional budget." : "Check the surrounding condition or alternative.",
       } });
       if (field === "pages" && !exclude && hits.length < 40) {
         // "5 pages, wait, 7" leaves out the second "pages".

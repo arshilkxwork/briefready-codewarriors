@@ -743,11 +743,12 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     // "Scrap login if it costs extra" leaves login open.
     const onlyIf = ordered && /^\s*(?:(?:is left )?out(?: of (?:this|the|our|my) [\w-]+)?\s*)?,?\s*((?:if|unless|until)\b[^.!?;,\n]*)/i.exec(original.slice(namedEnd, bounds.end));
     const condition = onlyIf?.[1] ?? (ordered ? listCondition(original.slice(namedEnd, bounds.end)) : undefined);
+    const timeBoundRemoval = condition && /^until\b/i.test(condition) && item.polarity === "exclude";
     if (condition) {
-      item.polarity = "include";
+      if (!timeBoundRemoval) item.polarity = "include";
       lower("tentative", `Check the condition ${q(condition.trim())}`, "tentative");
     }
-    const exclusion = condition ? null : list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : limit?.negated ? null : ruling?.kind === "no" ? { text: ruling.text }
+    const exclusion = condition && !timeBoundRemoval ? null : list ? { text: "excluded list" } : contrast?.excluded ? { text: "nahi" } : limit?.negated ? null : ruling?.kind === "no" ? { text: ruling.text }
       : exclusionAround(numeric ? quantityPrefix(nearPre) : nearPre, quote, numeric ? quantitySuffix(clause.post) : clause.post) ?? ownWords ?? (ordered ? { text: ordered } : null);
     if (ruling?.kind === "later") lower("tentative", `listed under ${q(ruling.text)}`, "tentative");
     const before = original.slice(bounds.start, range.start).split(/[.!?\n]/).pop() ?? "";

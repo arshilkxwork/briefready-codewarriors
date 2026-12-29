@@ -72,3 +72,12 @@ it.each(["Leave out login and add gallery.","Leave out login, gallery is require
   const items=analysis(intro+phrase).items;
   expect(items.find(i=>i.value==="gallery")).toMatchObject({status:"Confirmed",polarity:"include"});
 });
+
+it("checks currency-free conditional lakh shorthand before quoting",()=>{
+  const budgets=analysis(intro+"Can spend 2.5L, 3L if its really good.").items.filter(i=>i.field==="budget");
+  expect(budgets).toMatchObject([{value:"2.5L",status:"Unclear"}]);
+  expect(budgets[0].reason).toContain("3L");
+});
+it.each(["Don't add checkout until launch.","Do not add checkout, until the bank signs off."])("preserves the direction of a temporary refusal in %s",phrase=>{
+  expect(analysis(intro+phrase).items.find(i=>i.value==="checkout")).toMatchObject({status:"Unclear",polarity:"exclude"});
+});
