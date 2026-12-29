@@ -11,6 +11,18 @@ function proposed(value: string, quote = value, polarity: Proposal["polarity"] =
 const live = (text: string, item: Proposal) => buildAnalysis(prepare(text), [proposed("website"), item], {kind:"live", model:"fixture"});
 
 it.each([
+  ["Login was in the old quote.", "Login"],
+  ["We have decided to postpone login.", "login"],
+  ["We postponed login.", "login"],
+  ["The previous proposal included a blog.", "blog"],
+  ["In the earlier brief we listed login.", "login"],
+  ["The superseded scope included a cart.", "cart"],
+  ["We deferred login and gallery.", "gallery"],
+  ["Login is on hold.", "Login"],
+  ["Login has been postponed.", "Login"],
+  ["Please put the blog on hold.", "blog"],
+  ["We replaced login with a cart.", "login"],
+  ["Login was superseded by a cart.", "Login"],
   ["We wanted a blog before, not now.", "blog"],
   ["We discussed adding login.", "login"],
   ["We wanted a cart last time.", "cart"],
@@ -36,7 +48,9 @@ it.each([
   }
 });
 
-it.each(["We need a cart.", "As discussed, add a cart.", "We wanted a blog before, now we need a cart.",
+it.each(["We postponed login and now need a cart.", "The old quote included login but please add a cart.",
+  "We replaced login with a cart.", "Login was superseded by a cart.", "Please include a cart in the new quote.",
+  "We need a cart.", "As discussed, add a cart.", "We wanted a blog before, now we need a cart.",
   "We discussed login and now we need a cart.", "We have a blog already. Add a cart.",
   "Customers can add products to a cart.", "We need a cart before Friday.", "We discussed adding a blog but please build a cart."])(
   "keeps a current request in %s", phrase => {
@@ -82,4 +96,31 @@ it("preserves the exact local form label and its evidence", () => {
   const form = result.items.find(i=>i.field==="feature")!;
   expect(form).toMatchObject({value:"booking form",quote:"booking form",status:"Confirmed"});
   expect(original.slice(form.sourceStart,form.sourceEnd)).toBe(form.quote);
+});
+
+it.each([
+  ["Login and gallery were in the old quote.", ["Login","gallery"]],
+  ["Login and gallery have been postponed.", ["Login","gallery"]],
+  ["Login, blog and gallery were postponed.", ["Login","blog","gallery"]],
+  ["The old quote included login, 5 pages and ₹40k.", ["login","5","₹40k"]],
+  ["The previous proposal included 7 pages.", ["7"]],
+  ["5 pages were in the original quote.", ["5"]],
+] as const)("does not save any part of a retired list in %s", (phrase, values) => {
+  const result = localAnalysis("Need a website. " + phrase);
+  for (const value of values) {
+    expect(result.items.find(i=>i.value===value)?.status).toBe("Unclear");
+    expect(saveVersion(result.items)?.items.map(i=>i.value)).not.toContain(value);
+  }
+});
+
+it("keeps a new instruction independent of a postponed list", () => {
+  const result = localAnalysis("Need a website. We postponed login, now add a gallery.");
+  expect(result.items.find(i=>i.value==="gallery")?.status).toBe("Confirmed");
+  expect(result.items.find(i=>i.value==="login")?.status).toBe("Unclear");
+});
+
+it("does not spread a singular postponement to the preceding request", () => {
+  const result = localAnalysis("Need a website, login was postponed.");
+  expect(result.items.find(i=>i.value==="website")?.status).toBe("Confirmed");
+  expect(result.items.find(i=>i.value==="login")?.status).toBe("Unclear");
 });

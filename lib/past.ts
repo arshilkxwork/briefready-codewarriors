@@ -138,6 +138,39 @@ export function revisedLater(text: string, start: number, end: number, field: st
   return hit ? hit[0].replace(/^\W+/, "").trim() : null;
 }
 
+// Limit these cues to the named item. A new instruction can follow the
+// old list without punctuation ("postpone login and add a cart").
+const OLD_DOCUMENT = String.raw`(?:old|earlier|prior|previous|original|outdated|superseded|last)\s+(?:quotes?|quotations?|proposals?|briefs?|scope|estimates?|contracts?|specs?|plans?|drafts?|versions?)\b`;
+const OLD_LIST = new RegExp(String.raw`\b${OLD_DOCUMENT}\s+(?:had|included|listed|mentioned|contained|covered|specified|called for)\b|\b(?:in|on|from|under)\s+(?:(?:our|the|my|an?)\s+)?${OLD_DOCUMENT}`, "i");
+const OLD_ITEM = new RegExp(String.raw`^\s+(?:(?:is|was|were|are|had been)\s+)?(?:(?:included|listed|mentioned|covered|specified)\s+)?(?:in|on|from|under)\s+(?:(?:our|the|my|an?)\s+)?${OLD_DOCUMENT}`, "i");
+const DEFER = /\b(?:postpon(?:e[ds]?|ing)|deferr?(?:ed|ing)|defers?|put off|pushed back|push back|shelv(?:e[ds]?|ing))\b/i;
+const HELD = /^\s+(?:(?:is|are|was|were|has been|have been|will be|should be|can be)\s+)?(?:postponed|deferred|on hold|shelved|pushed back|superseded|replaced)\b/i;
+
+// A shared predicate can follow a list ("login, blog and gallery were
+// postponed"). Stop at a verb or a new subject, and never cross sentences.
+function listPredicate(after: string): string | undefined {
+  let rest = after;
+  for (let n = 0; n < 12; n++) {
+    const hit = OLD_ITEM.exec(rest) ?? HELD.exec(rest);
+    if (hit) {
+      if (n > 0 && /^\s+(?:is|was|has)\b/i.test(rest)) break;
+      return hit[0].trim();
+    }
+    const next = /^[ \t]*(?:,[ \t]*(?:and[ \t]+)?|and[ \t]+)(?!(?:we|i|they|please|now|add|need|include|keep|build|the client)\b)[\w-]+(?:[ \t]+(?!and\b)[\w-]+)??(?=[ \t]*(?:,|\band\b|\b(?:was|were|is|are|has|have|will|should|can|in|on)\b))/i.exec(rest);
+    if (!next) break;
+    rest = rest.slice(next[0].length);
+  }
+}
+
+export function outdatedScope(before: string, after: string): string | undefined {
+  const predicate = listPredicate(after);
+  if (predicate) return predicate;
+  const lead = before.split(/[.!?;\n]|\b(?:but|however|instead)\b|(?:,|\band\b)\s*(?=(?:now\s+)?(?:(?:we|i)\s+)?(?:need|want|require|please|add|include|keep|build|approved|decided to|agreed to)\b)/i).pop() ?? "";
+  const cue = OLD_LIST.exec(lead) ?? DEFER.exec(lead)
+    ?? (/^\s+with\b/i.test(after) ? /\b(?:replaced?|swapped|swapping|replacing)\s+(?:(?:the|a)\s+)?$/i.exec(lead) : null);
+  return cue?.[0].trim();
+}
+
 // Read only the clause containing the item, even when a provider quotes a
 // whole sentence. "We discussed X and now we need Y" commits only to Y.
 export function uncommittedScope(before: string, after: string): string | undefined {

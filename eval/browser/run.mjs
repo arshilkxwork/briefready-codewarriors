@@ -834,6 +834,34 @@ function wav(volume = 3000) {
 }
 const replay = (value) => page.locator(".item").filter({ has: page.locator(".item-value", { hasText: new RegExp(`^${value}$`) }) }).getByRole("button", { name: /^Replay/ });
 const voice = (name, buffer) => page.locator("#request-voice").setInputFiles({ name, mimeType: "audio/wav", buffer });
+await check("Hindi and Hinglish · recheck amounts and exclusions after edits", async () => {
+  // Replay the 29 December production transcripts without sending any audio.
+  for (const [text, correction] of [
+    ["मुझे साथ पेज की मेब साइट चाहे, लोग नहीं चाहे, बज़त 40 फ़गार रूप यहे.", "मुझे सात पेज की वेबसाइट चाहिए। लॉगिन नहीं चाहिए। बजट चालीस हजार रुपये है।"],
+    ["मुझे एक मेब साइट चाहे विद अ कंटक्ट फॉर्म अबी लॉगिन मतलगादा 5 पेज़ेस प्लीज", "मुझे एक वेबसाइट चाहिए with a contact form. अभी लॉगिन मत लगाना। Five pages please."],
+  ]) {
+    await fresh();
+    await page.route("**/api/transcribe", route=>route.fulfill({json:{ok:true,text,unsure:false,cues:[]}}),{times:1});
+    await voice("note.wav",wav());
+    await page.getByLabel("Spoken language").selectOption("hi");
+    await button("I have permission, transcribe").click();
+    const verify = page.getByLabel(/I checked the numbers/);
+    const use = button("Use reviewed transcript");
+    await verify.waitFor();
+    same(await use.isDisabled(),true);
+    await verify.check();
+    same(await use.isEnabled(),true);
+    await page.getByLabel("Review transcript").fill(correction);
+    same(await use.isDisabled(),true);
+    await verify.check();
+    await use.click();
+    same(await page.locator("#request").inputValue(),correction);
+    await button("Correct the transcript").click();
+    same(await use.isDisabled(),true);
+  }
+  return "2 corrected transcripts, edits reset verification";
+});
+
 await check("Voice note · transcript goes in the box, can be edited, then checked", async () => {
   await fresh();
   await voice("note.wav", wav());
@@ -1059,8 +1087,33 @@ await check("Voice note · wrong, empty and oversized files, and no network", as
 
 // ------------------------------------------------ page layout and exports
 
+await check("Deferred work is only offered as a question after refresh", async () => {
+  await locally("Need a website. We postponed login.");
+  await page.reload();
+  await page.locator(".results").waitFor();
+  await openSteps();
+  await page.getByText("Create a client review link").click();
+  const pending = page.getByLabel("To confirm · Features · login", {exact:true});
+  same(await pending.isChecked(), false);
+  same(await page.getByLabel("Features · login", {exact:true}).count(), 0);
+  await pending.check();
+  await button("Create signed link").click();
+  const [client] = await Promise.all([context.waitForEvent("page"), page.getByRole("link",{name:"Open client view"}).click()]);
+  watch(client);
+  const legend = client.locator("legend").filter({hasText:"Features · login"});
+  await legend.waitFor();
+  same(await legend.locator(".chip").innerText(),"To confirm");
+  same(await client.locator("legend").count(),1);
+  await client.close();
+  return "To confirm · Features · login";
+});
+
 await check("Historical and withdrawn features cannot pass the price check", async () => {
   const messages = [
+    ["Login was in the old quote.", "login"],
+    ["We have decided to postpone login.", "login"],
+    ["We postponed login.", "login"],
+    ["The previous proposal included a blog.", "blog"],
     ["We used to need a cart.", "cart"],
     ["We discussed adding login.", "login"],
     ["We wanted a blog before, not now.", "blog"],

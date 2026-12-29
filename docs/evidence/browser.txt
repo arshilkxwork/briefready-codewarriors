@@ -1,5 +1,5 @@
-GitHub Actions run 52128684623, job 161190144464, on commit 473b340.
-PASS lines only, without timestamps. Stand-in text and speech responses. 12 HTTP checks and the rest in Chrome.
+GitHub Actions run 52485214973, job 162369372161, on commit 0ed724f.
+PASS lines only, without timestamps. Stand-in text and speech responses. 12 HTTP checks and 116 Chrome checks.
 
 PASS  home page: HTTP 200, has "See what they actually agreed to"
 PASS  client review page: HTTP 200, has "BriefReady"
@@ -89,8 +89,10 @@ PASS  Scope changes · an extra price is checked, sent with the change order and
 PASS  Scope changes · local rules can take over from a slow AI
 PASS  Scope changes · a slow AI gives way to local rules, then gets a longer try
 PASS  Scope changes · no network falls back to local rules and says so
+PASS  Booking form · confirm exact removal across modes, refresh and repeat
 PASS  Agreed changes survive refresh, update the share lines and print the same brief
 PASS  Scope changes · relative total, replay and explicit exception
+PASS  Hindi and Hinglish · recheck amounts and exclusions after edits
 PASS  Voice note · transcript goes in the box, can be edited, then checked
 PASS  Voice note · a later note is compared, and each change plays its own moment
 PASS  Voice note · cancel keeps the recording local, corrections reach the draft
@@ -102,7 +104,10 @@ PASS  Voice note · a recording too big to keep says so
 PASS  Voice note · the sample recording plays and is transcribed without a file
 PASS  Voice note · silence isn't turned into words
 PASS  Voice note · wrong, empty and oversized files, and no network
-PASS  A request the rules missed is named beside the verdict
+PASS  Deferred work is only offered as a question after refresh
+PASS  Historical and withdrawn features cannot pass the price check
+PASS  No more than includes the boundary and separates the advance
+PASS  A request the rules missed is listed before the price
 PASS  Step pills open and reach each step
 PASS  A refresh keeps the typed request, the price and an unsent reply, and Clear removes them
 PASS  Turning a phone sideways keeps the open step and what was typed in it

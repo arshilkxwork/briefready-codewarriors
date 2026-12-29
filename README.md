@@ -89,7 +89,7 @@ npm run build
 npm run eval:offline
 ```
 
-More than 2,900 unit tests pass, and 114 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
+[Current checks](docs/validation.md) cover historical quotes, postponed lists and disputed items in signed reviews. 2,976 unit tests pass, and 116 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
 
 Every push also runs main's own tests against the new code, compares the results for more than 2,500 messages with main, and looks for committed keys and known vulnerabilities. [How the checks work](.github/workflows/merge-safety.yml)
 
@@ -103,7 +103,7 @@ Every push also runs main's own tests against the new code, compares the results
 What testing found:
 
 - Our own rules wrongly confirmed nine items in ten new messages. The checker removed all nine, but missed two real requirements. [Method and tables](docs/checks.md)
-- In the 28 December retest with language selection, only the English sample preserved all details. Hindi and Hinglish lost details without a low-confidence warning. That is why a person must accept every transcript. [Transcripts](docs/voice-checks.md)
+- In the 29 December retest with Whisper Large V3 for Hindi and Hinglish, only the English sample preserved all details. Hindi and Hinglish lost details without a low-confidence warning. Verify numbers and exclusions before accepting a Devanagari draft. [Transcripts](docs/voice-checks.md)
 
 **Not measured yet:** all our test messages are synthetic. No freelancer has used BriefReady on real client work, none of the [five volunteers for the timing study](docs/study.md) has taken part, and nobody independent has labelled our cases. We make no claim about time saved.
 

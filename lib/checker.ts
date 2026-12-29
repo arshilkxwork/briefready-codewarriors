@@ -10,7 +10,7 @@ import { describesSomethingElse, isPaymentSchedule, namesOccasion } from "./asid
 import { isServiceTerm, mislabelledService } from "./costly";
 import { countsPerItem, inClientWords } from "./named";
 import { listRuling } from "./lists";
-import { ownAdvice, pastProject, revisedLater, uncommittedScope, withdrawalAfter } from "./past";
+import { outdatedScope, ownAdvice, pastProject, revisedLater, uncommittedScope, withdrawalAfter } from "./past";
 import { clientWording } from "./sameWords";
 import { swapsIn, type Swap } from "./swaps";
 import { disputed, undecided } from "./undecided";
@@ -607,8 +607,11 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
     const numberFix = p.polarity === "include" ? fixAt(p.field, original, bounds, range) : { replaces: null, replaced: null };
     const revised = p.polarity === "include" ? withdrawalAfter(original.slice(namedEnd, bounds.end)) ?? revisedLater(original, range.start, range.end, p.field) ?? numberFix.replaced?.words ?? null : null;
     if (revised) lower("revised", `the client changed this afterwards (${q(revised)})`);
-    if (!accepted && item.polarity === "include" && ["feature", "deliverable", "platform"].includes(p.field)) {
-      const cue = uncommittedScope(original.slice(bounds.start, range.start + named), original.slice(namedEnd, bounds.end));
+    if (!accepted && item.polarity === "include") {
+      const before = original.slice(bounds.start, range.start + named);
+      const after = original.slice(namedEnd, bounds.end);
+      const cue = outdatedScope(before, p.field === "pages" ? after.replace(/^\s+pages?\b/i, "") : after)
+        ?? (["feature", "deliverable", "platform"].includes(p.field) ? uncommittedScope(before, after) : undefined);
       if (cue) lower("uncommitted", `${q(cue)} does not confirm this work for the current brief`, "tentative");
     }
     const advice = ownAdvice(original, range.start);
