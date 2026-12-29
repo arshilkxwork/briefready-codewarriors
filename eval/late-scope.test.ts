@@ -83,6 +83,15 @@ it("checks currency-free conditional lakh shorthand before quoting",()=>{
   expect(features.map(i=>i.value)).toEqual(["contact form","gallery"]);
   expect(features[1].status).toBe("Unclear");
 });
+it("does not turn conditional rupee-prefixed lakh amounts into features",()=>{
+  const text=intro+"We can spend ₹2.5L, ₹3L if its really good.";
+  const items=analysis(text).items;
+  expect(items.filter(i=>i.field==="budget")).toMatchObject([{value:"₹2.5L",status:"Confirmed"}]);
+  expect(items.filter(i=>i.field==="feature").map(i=>i.value)).toEqual(["contact form"]);
+  const withFeature=analysis(intro+"We can spend ₹2.5L, ₹3L if you add a gallery.").items;
+  expect(withFeature.filter(i=>i.field==="feature").map(i=>i.value)).toEqual(["contact form","gallery"]);
+  expect(withFeature.find(i=>i.value==="gallery")?.status).toBe("Unclear");
+});
 it.each(["Don't add checkout until launch.","Do not add checkout, until the bank signs off."])("preserves the direction of a temporary refusal in %s",phrase=>{
   expect(analysis(intro+phrase).items.find(i=>i.value==="checkout")).toMatchObject({status:"Unclear",polarity:"exclude"});
 });

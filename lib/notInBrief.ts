@@ -34,7 +34,7 @@ function unlisted(text: string, result: AnalyzeResponse) {
   // A conditional budget already asks for confirmation. Only suppress
   // fragments tied to that exact amount, never work inside a condition.
   const pending = conditionalAmounts(text).filter(c => result.items.some(i =>
-    i.field === "budget" && i.status === "Unclear" && i.sourceStart === c.low.start
+    i.field === "budget" && i.sourceStart === c.low.start
     && i.reason.includes(c.high.text) && i.reason.includes(c.condition)));
   const coveredCondition = (condition: string, end: number) => {
     if (/^if (?:it['’]?s |it is |the (?:work|design) is )?(?:really |very )?(?:good|great|excellent|possible)$/i.test(condition)) return true;
