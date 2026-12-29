@@ -344,6 +344,7 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
     return {label:"scope exception",text: written.match(/keep\s+(?:everything|all|the rest)\s+except(?:\s+for)?/i)![0]};
   }
   // "Don't use a blog instead of the gallery" refuses the blog. The gallery isn't ruled out.
+  if (/\bno need to (?:leave out|get rid of) (?:the )?$/i.test(pre)) return null;
   if (KEPT_ONE_RE.test(pre)) return null;
   if (/\b(?:never|do not|don['’]?t)\s+keep\s+(?:the\s+)?$/i.test(pre) && /^\s+out\b/i.test(post)) return null;
   const refused = refusal(pre, post);

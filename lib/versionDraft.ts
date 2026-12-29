@@ -20,10 +20,10 @@ export function versionDraft(next: Baseline, previous: AnalyzeResponse, original
     const sourceStart = Math.max(0, start);
     const oldPages = previous.items.filter(i=>i.field==="pages" && i.status==="Confirmed" && i.polarity==="include");
     const old = oldPages[0];
-    const delta = relativePageDelta(message);
+    const delta = relativePageDelta(quote);
     const derived = scope.field==="pages" && status==="Confirmed" && scope.polarity==="include" && oldPages.length===1
       && old.qualifier==="none" && /^\d+$/.test(old.value) && delta!==null && delta!==0
-      && Number(old.value)+delta===Number(scope.value) && quote===message.trim()
+      && Number(old.value)+delta===Number(scope.value) && message.trim().startsWith(quote)
       && original.slice(old.sourceStart,old.sourceEnd)===old.quote;
     const math = derived ? `${old.value} ${delta! < 0 ? "−" : "+"} ${Math.abs(delta!)} = ${scope.value} pages. ` : "";
     return {
