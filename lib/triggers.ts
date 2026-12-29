@@ -1,4 +1,4 @@
-import { explicitRejection } from "./rejection";
+import { explicitRejection, negatedMeta } from "./rejection";
 // Trigger word lists (English and Hinglish). Each entry carries the label that
 // appears in the "Why?" text, so a reason always names the words that fired.
 
@@ -182,7 +182,7 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\b(?:skip|avoid|leave\s+out|get\s+rid\s+of)\b(?!\s+(?:mat|na|nahi)\b)/i, label: "skip" },
   { re: /(?<!(?:n['’]?t|\b(?:not|never|no\s+need\s+to))\s+)\b(?:remove|drop)\s+(?:the|our|that|this)\b/i, label: "remove" },
   { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\bexclud(?:e|ing)\b/i, label: "exclude" },
-  { re: /^\s*(?:please\s+|pls\s+)?(?:remove|delete|drop)\s+$/i, label: "remove", before: true },
+  { re: /^\s*(?:please\s+|pls\s+|also\s+)?(?:remove|delete|drop)\s+$/i, label: "remove", before: true },
   { re: /^\s*nahi\s+(?:chahiye|chaiye)\s+$/i, label: "nahi chahiye", before: true },
   { re: /\bw\/o\s+$/i, label: "w/o", before: true },
   // A line of our own review page or change request: "Approve · Not included · blog".
@@ -229,7 +229,7 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
 // as an order: "users can cancel orders" and "a scrap dealer" describe the product.
 const ORDER_LEAD = String.raw`(?:(?:ok(?:ay)?|so|no|wait|now|then|just|also)[\s,]+)*`;
 const ORDER_CUE = String.raw`(?:actually|please|pls|sorry|let['’]?s)[\s,]+`;
-const DROP_ORDER_RE = new RegExp(String.raw`(?:(?:^|[.!?;:\n])\s*${ORDER_LEAD}(?:scrap|ditch|forget)`
+const DROP_ORDER_RE = new RegExp(String.raw`(?:(?:^|[.!?;:\n])\s*${ORDER_LEAD}(?:scrap|ditch|forget|drop|remove|delete)`
   + String.raw`|(?:^|[.!?;:,\n–—]|\s(?:but|and|so)\s)\s*${ORDER_LEAD}${ORDER_CUE}${ORDER_LEAD}(?:scrap|ditch|forget|cancel|drop|remove))`
   + String.raw`\s+(?:about\s+)?(?:the\s+)?(?:(?!(?:add|need|want|include|keep|just)\b)[\w-]+(?:\s+[\w-]+)?\s+(?:and|or|aur)\s+(?:the\s+)?)?$`, "i");
 // "Forget login issues" and "cancel bookings after 24 hours" aren't about the item itself.
@@ -326,9 +326,20 @@ const CUT_RE = /(?<!(?:\b(?:not|never|to)|n['’]t)\s+)\b((?:lose|omit|axe|nix|e
 const LEAVE_RE = /(?<!(?:\b(?:not|never)|n['’]t)\s+(?:\w+\s+)?)\b((?:keep|leave|take|pull|kick)\s+(?:the|that|this|any|our|a|an))\s+(?:[\w-]+\s+)?$/i;
 const OUT_RE = /^\s+(?:pages?\s+|section\s+|feature\s+|part\s+)?(?:out|off|away)\b(?!\s+(?:of\s+stock|for\s+delivery))/i;
 
+// "We rejected login issues" rejects the issues, not login itself.
+const ISSUE_OBJ_RE = /^\s+(?:(?:screen|page|flow|form)\s+)?(?:issues?|bugs?|errors?|problems?|glitches?|failures?|crashes?|warnings?|complaints?|tickets?)\b/i;
+
 function refusal(pre: string, post: string): { label: string; text: string } | null {
-  const words = REFUSED_RE.exec(pre)?.[1] ?? CUT_RE.exec(pre)?.[1];
-  if (words) return { label: "refused", text: words };
+  const refused = REFUSED_RE.exec(pre);
+  if (refused) {
+    if (ISSUE_OBJ_RE.test(post) || negatedMeta(pre.slice(0, refused.index))) return null;
+    return { label: "refused", text: refused[1] };
+  }
+  const cut = CUT_RE.exec(pre);
+  if (cut) {
+    if (ISSUE_OBJ_RE.test(post) || negatedMeta(pre.slice(0, cut.index))) return null;
+    return { label: "refused", text: cut[1] };
+  }
   const out = OUT_RE.exec(post);
   const leave = out && LEAVE_RE.exec(pre);
   return leave ? { label: "left out", text: leave[1] } : null;
@@ -382,7 +393,7 @@ const LIST_WORD = String.raw`(?!(?:need|want|add|include|just|only|please|build|
 const LIST_ENTRY = String.raw`${LIST_WORD}(?: ${LIST_WORD}){0,2}`;
 const LIST_JOIN = String.raw`(?:, ?(?:(?:and|or|aur) )?| (?:and|or|aur) )`;
 const EXCLUDED_LIST_RE = new RegExp(
-  String.raw`\b(?:no|except(?: for)?|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to|nahi) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)|decided against|ruled out|steer clear of|stay away from|(?:not|n['’]t) (?:looking|going|planning) to (?:add|have|build|include|need|use)|(?:nobody|no one) (?:should )?(?:adds?|builds?|wants?|includes?|puts?)|neither)(?: (?:a|an|the|any))? ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
+  String.raw`\b(?:no|except(?: for)?|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to|nahi) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete|drop|scrap|ditch))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)|decided against|ruled out|steer clear of|stay away from|(?:not|n['’]t) (?:looking|going|planning) to (?:add|have|build|include|need|use)|(?:nobody|no one) (?:should )?(?:adds?|builds?|wants?|includes?|puts?)|neither)(?: (?:a|an|the|any))? ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}(?:(?:a|an|the|any) )?$`, "iu");
 
 const LIST_GOES_ON_RE = new RegExp(String.raw`^(?:, ?${LIST_ENTRY})*,? (?:and|or|aur) ${LIST_ENTRY}\s*(?:[.!?;,\n]|$)`, "iu");
 

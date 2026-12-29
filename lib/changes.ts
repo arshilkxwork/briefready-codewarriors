@@ -70,8 +70,8 @@ const comparable = (a: Field, b: Field) => a === b || (THINGS.includes(a) && THI
 export function relativePageDelta(message: string): number | null {
   const words = ["zero","one","two","three","four","five","six","seven","eight","nine","ten"];
   const normalized = message.trim().toLowerCase().replace(/\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/g, w => String(words.indexOf(w)));
-  const m = /^(?:(?:please|we want|we need|i want|i need)\s+)?(?:(?:add\s+)?(\d{1,3})\s+(more|extra|additional)\s+pages?|(\d{1,3})\s+(?:fewer|less)\s+pages?|(?:add|increase by|reduce by|remove)\s+(\d{1,3})\s+pages?)\s*[.!]?$/.exec(normalized);
-  return m ? Number(m[1] ?? m[3] ?? m[4]) * (/fewer|less|reduce by|remove/.test(normalized) ? -1 : 1) : null;
+  const m = /^(?:(?:please|we want|we need|i want|i need)\s+)?(?:(\d{1,3})\s+(more|extra|additional|fewer|less)\s+pages?|add\s+(\d{1,3})\s+(?:(?:more|extra|additional)\s+)?pages?|remove\s+(\d{1,3})\s+(?:(?:more|fewer|less)\s+)?pages?|(?:increase by|reduce by)\s+(\d{1,3})\s+pages?)\s*[.!]?$/i.exec(normalized);
+  return m ? Number(m[1] ?? m[3] ?? m[4] ?? m[5]) * (/fewer|less|reduce by|remove/i.test(normalized) ? -1 : 1) : null;
 }
 
 export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: string, start: number): ScopeDiff {

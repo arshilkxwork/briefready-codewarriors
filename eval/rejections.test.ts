@@ -86,3 +86,79 @@ it("does not suppress a second request next to a rejection",()=>{
   const result=withMissed(text,localAnalysis(text));
   expect(result.items.some(i=>i.status==="Unclear" && i.quote.includes("calendar"))).toBe(true);
 });
+
+it.each([
+  "We rejected login issues.",
+  "The client rejected login bugs.",
+  "We dropped login problems.",
+  "We rejected login page issues.",
+  "Do not say we rejected login.",
+  "Don't say we rejected login.",
+  "Never tell the client we rejected login.",
+  "It's not true that we rejected login.",
+  "Do not claim we dropped the login.",
+])("does not exclude login in %s", phrase => {
+  const text = "Need a website. Login is needed. " + phrase;
+  expect(localAnalysis(text).items.some(i => /^login$/i.test(i.value) && i.status === "Confirmed" && i.polarity === "exclude")).toBe(false);
+});
+
+it.each([
+  "We rejected login page.",
+  "We rejected login, issues remain.",
+  "Don't add chat we dropped login.",
+])("still excludes login in %s", phrase => {
+  expect(localAnalysis("Need a website. " + phrase).items.find(i => /^login$/i.test(i.value))).toMatchObject({ status: "Confirmed", polarity: "exclude" });
+});
+
+it("does not treat negated meta-statements as explicit rejections", async () => {
+  const { explicitRejection } = await import("../lib/rejection");
+  expect(explicitRejection("Do not say we rejected ", ".")).toBeNull();
+  expect(explicitRejection("Don't say we rejected ", ".")).toBeNull();
+  expect(explicitRejection("It's not true that we rejected ", ".")).toBeNull();
+  expect(explicitRejection("We rejected ", ".")).toBe("We rejected");
+});
+
+it.each([
+  ["Need a website. Login, blog nahi chahiye.", "Login"],
+  ["Need a website. Login, blog mat dalna.", "Login"],
+  ["Need a website. Login, blog not needed.", "Login"],
+  ["मुझे वेबसाइट चाहिए। लॉगिन, ब्लॉग नहीं चाहिए।", "लॉगिन"],
+  ["Need a website. Gallery, login, blog nahi chahiye.", "Gallery"],
+  ["Need a website. Login, blog later.", "Login"],
+])("keeps earlier comma-list items open before trailing negation or deferral: %s", (text, first) => {
+  const item = localAnalysis(text).items.find((i) => i.value === first);
+  expect(item).toMatchObject({ status: "Unclear", polarity: "include" });
+});
+
+it("lowers an overconfident AI proposal on a comma-only negated list", () => {
+  const text = "Need a website. Login, blog nahi chahiye.";
+  const r = live(text, proposal("login", "Login"));
+  expect(r.items.find((i) => i.value === "login")?.status).toBe("Unclear");
+});
+
+it.each([
+  ["Drop login and gallery.", ["login", "gallery"]],
+  ["Drop login, gallery.", ["login", "gallery"]],
+  ["Drop the login and the gallery.", ["login", "gallery"]],
+  ["Drop login, gallery and chat.", ["login", "gallery", "chat"]],
+])("excludes every item in %s", (phrase, names) => {
+  const r = localAnalysis("Need a website. " + phrase);
+  for (const name of names) {
+    expect(r.items.find((i) => i.value.toLowerCase() === name)).toMatchObject({ status: "Confirmed", polarity: "exclude" });
+  }
+});
+
+it("does not let overconfident AI keep login or gallery after Drop login and gallery", () => {
+  const text = "Need a website with login and gallery. Drop login and gallery.";
+  const r = buildAnalysis(prepare(text), [proposal("website"), proposal("login", "login"), proposal("gallery", "gallery")], { kind: "live", model: "fixture" });
+  expect(r.items.find((i) => i.value === "login")?.status).toBe("Unclear");
+  expect(r.items.find((i) => i.value === "gallery")?.status).toBe("Unclear");
+});
+
+it("handles sentence-opening Drop, Remove, Delete and Also drop in local and AI paths", () => {
+  for (const phrase of ["Drop login.", "Remove login.", "Delete login.", "Also drop login."]) {
+    const text = "Need a website with login and gallery. " + phrase;
+    expect(localAnalysis(text).items.find((i) => i.value === "login"), phrase).toMatchObject({ status: "Confirmed", polarity: "exclude" });
+    expect(live(text, proposal("login", "login")).items.find((i) => i.value === "login")?.status, phrase).toBe("Unclear");
+  }
+});

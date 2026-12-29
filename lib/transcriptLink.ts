@@ -34,12 +34,21 @@ export function addTranscript(message: string, text: string, before = ""): strin
 
 export const transcriptReply = (text: string) => `${HEADER}\n${text.trim()}`;
 
+// Match WhatsApp message headers ("[27/12/26, 7:52 pm] Priya:" or "27/12/26, 19:52 - Priya:"),
+// not transcript lines that simply start with a date ("12/01/2027 launch date.").
+const DAY = String.raw`\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?`;
+const CLOCK = String.raw`\d{1,2}[:.]\d{2}(?::\d{2})?(?:[\s\u202f]*(?:[ap]\.?m\.?))?`;
+const NEXT_MESSAGE_RE = new RegExp(
+  String.raw`^[\s\u200e\u200f\u202a-\u202e]*(?:\[(?:${DAY},?\s+${CLOCK}|${CLOCK},?\s+${DAY})\]\s+|(?:${DAY},?\s+${CLOCK}|${CLOCK},?\s+${DAY})\s*[-–—]\s+)`,
+  "i",
+);
+
 // The text from a reply copied on that page, or null for anything else. A copied chat can
 // have a name and time before the reply and more messages after it.
 export function takeTranscriptReply(pasted: string): string | null {
   const at = pasted.lastIndexOf(HEADER);
   if (at < 0) return null;
   const lines = pasted.slice(at + HEADER.length).split("\n").slice(1);
-  const next = lines.findIndex((l) => /^\u200e?\[?\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4},? /.test(l));
+  const next = lines.findIndex((l) => NEXT_MESSAGE_RE.test(l));
   return (next < 0 ? lines : lines.slice(0, next)).join("\n").trim() || null;
 }

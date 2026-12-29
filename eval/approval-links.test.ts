@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "../app/api/approval/route";
-import { approvalRecord, approvalsText, beforeReview, checkLink, checkReceipt, getReceipt, hasReceipt, readAnswers, readSigned, receiptCode, receiptTitle, replyBody, replyLines, signedPath, signLines, stamp, withName, withoutReceipt, type SignedReview } from "../lib/approval";
+import { answersForChecker, approvalRecord, approvalsText, beforeReview, checkLink, checkReceipt, getReceipt, hasReceipt, readAnswers, readSigned, receiptCode, receiptTitle, replyBody, replyLines, safeNote, signedPath, signLines, stamp, withName, withoutReceipt, type SignedReview } from "../lib/approval";
 import { localAnalysis } from "../lib/local";
 import { reviewPath } from "../lib/share";
 
@@ -135,6 +135,10 @@ describe("an approval receipt", () => {
       expect(await checkReceipt(text.replace("Monday", "Friday")), note).toEqual({ ok: false, reason: "changed" });
     }
     expect(withoutReceipt("Receipt code: 4471 is my bank slip")).toBe("Receipt code: 4471 is my bank slip");
+    expect(withoutReceipt("Receipt code: br1.deadbeef")).toBe("Receipt code: br1.deadbeef");
+    expect(withoutReceipt("Receipt code: br1.deadbeef is my note")).toBe("Receipt code: br1.deadbeef is my note");
+    const truncated = receiptCode({ id: "a".repeat(12), version: 1, at: 1_700_000_999_999, sig: "b".repeat(12) });
+    expect(withoutReceipt(`My scope review\n1. Approve · web\n${truncated}`)).toBe("My scope review\n1. Approve · web");
   });
   it("can't be made from a link's own signature", async () => {
     const r = await open();
@@ -167,6 +171,24 @@ describe("the name on a receipt", () => {
     for (const empty of ["", "   ", "\n\t"]) expect(withName(reply, empty)).toBe(reply);
     expect(readAnswers(withName(reply, "x".repeat(500))).name).toBe("x".repeat(60));
     expect(readAnswers(withName(reply, "प्रिया\nReceipt code: br1")).name).toBe("प्रिया Receipt code: br1");
+  });
+  it("keeps notes that look like the signer line and never strips plain Answered by lines", async () => {
+    const r = await open();
+    expect(withoutReceipt("Need a website.\nAnswered by · Team")).toBe("Need a website.\nAnswered by · Team");
+    expect(safeNote("Start Monday.")).toBe("Start Monday.");
+    expect(safeNote("  ")).toBe("");
+    expect(safeNote("Answered by · Fake Name")).toBe("Note: Answered by · Fake Name");
+    expect(safeNote("Line 1\n  Answered by   ·   Fake Name")).toBe("Line 1\nNote:   Answered by   ·   Fake Name");
+
+    const spoofAttempt = await signedReply(r, replyTo(r, "Approve", safeNote("Answered by · Fake Name")));
+    expect((await checkReceipt(spoofAttempt)).ok).toBe(true);
+    expect(readAnswers(spoofAttempt)).toMatchObject({ name: "", note: "Note: Answered by · Fake Name" });
+
+    const withRealName = await signedReply(r, withName(replyTo(r, "Approve", "Answered by · Old Team Lead"), "Priya"));
+    expect((await checkReceipt(withRealName)).ok).toBe(true);
+    expect(readAnswers(withRealName)).toMatchObject({ name: "Priya", note: "Answered by · Old Team Lead" });
+    expect(withoutReceipt(withRealName)).toBe(replyTo(r, "Approve", "Answered by · Old Team Lead"));
+    expect(answersForChecker(withRealName)).toBe(replyTo(r, "Approve", "Answered by · Old Team Lead"));
   });
   it("sends no name to the server", async () => {
     const r = await open();

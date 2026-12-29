@@ -8,6 +8,13 @@ const LEAD = /\b(?:(?:we|i|(?:the|our|my) client|client)(?:['’]ve| (?:has|have
 const OMIT = /(?:^|[.!?;:\n]|\b(?:and|but|then)) *(?:please |pls |we should |we must |we will |we decided to |we need to |let[’']s )?(leave out|get rid of|drop|no need for|(?:don['’]?t|do not) (?:build|add|include))(?: (?:the|a|an|any))? $/i;
 const ACTION = /\b(?:keep|leave|take)(?: (?:the|a|an))? $/i;
 const NEGATED = /(?:\b(?:not|never|without|no need to)|n['’]?t)(?: \w+){0,2} $/i;
+const NEGATED_META_RE = /(?:\b(?:not|never|no need to|don['’]?t|didn['’]?t|doesn['’]?t|won['’]?t|can['’]?t|shouldn['’]?t|wouldn['’]?t|couldn['’]?t|haven['’]?t|hasn['’]?t|hadn['’]?t)|n['’]?t)(?: (?:just|even|ever|really|actually|say|said|saying|tell|told|telling|think|thought|claim|claimed|claiming|mean|meant|write|wrote|assume|believe|suggest|imply|pretend|report|mention|hear|heard|read|state|true|that|me|us|them|him|her|you|anyone|everyone|clients?|the))* $/i;
+
+// Catches negated statements about a rejection ("Do not say we rejected login")
+// without swallowing run-on clauses ("Don't add chat we dropped login").
+export function negatedMeta(before: string): boolean {
+  return NEGATED_META_RE.test(before.slice(-160).replace(/\s+/g, " "));
+}
 const END = /^\s*(?:$|[.,;!?\n]|(?:and|or|but|please|if|unless|until|for now|from the (?:scope|build|quote))\b)/i;
 const OUT = /^ out(?: of (?:this|the|our|my) (?:build|scope|project|quote|release|version|site|website|app|brief|plan))?/i;
 const PASSIVE = /^ (?:(?:is|are|was|were|should be|must be|has been|have been) left out|(?:did not|didn['’]?t) make the cut)\b/i;
@@ -53,7 +60,7 @@ function rejection(pre:string,post:string):string | null {
   const omit = OMIT.exec(pre);
   if (omit && END.test(post)) return omit[1];
   const lead = LEAD.exec(pre);
-  if (lead && END.test(post)) return lead[0].trim();
+  if (lead && !negatedMeta(pre.slice(0, lead.index)) && END.test(post)) return lead[0].trim();
   const action = ACTION.exec(pre);
   const out = OUT.exec(post);
   if (out && action && !NEGATED.test(pre.slice(0,action.index)) && END.test(post.slice(out[0].length))) {
