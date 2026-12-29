@@ -182,7 +182,7 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\b(?:skip|avoid|leave\s+out|get\s+rid\s+of)\b(?!\s+(?:mat|na|nahi)\b)/i, label: "skip" },
   { re: /(?<!(?:n['’]?t|\b(?:not|never|no\s+need\s+to))\s+)\b(?:remove|drop)\s+(?:the|our|that|this)\b/i, label: "remove" },
   { re: /(?<!n['’]?t\s)(?<!\b(?:not|never|no\s+need\s+to)\s)\bexclud(?:e|ing)\b/i, label: "exclude" },
-  { re: /^\s*(?:please\s+|pls\s+)?(?:remove|delete|drop)\s+$/i, label: "remove", before: true },
+  { re: /^\s*(?:please\s+|pls\s+|also\s+)?(?:remove|delete|drop)\s+$/i, label: "remove", before: true },
   { re: /^\s*nahi\s+(?:chahiye|chaiye)\s+$/i, label: "nahi chahiye", before: true },
   { re: /\bw\/o\s+$/i, label: "w/o", before: true },
   // A line of our own review page or change request: "Approve · Not included · blog".
@@ -229,7 +229,7 @@ export const EXCLUSION_AFTER_PATTERNS: Trigger[] = [
 // as an order: "users can cancel orders" and "a scrap dealer" describe the product.
 const ORDER_LEAD = String.raw`(?:(?:ok(?:ay)?|so|no|wait|now|then|just|also)[\s,]+)*`;
 const ORDER_CUE = String.raw`(?:actually|please|pls|sorry|let['’]?s)[\s,]+`;
-const DROP_ORDER_RE = new RegExp(String.raw`(?:(?:^|[.!?;:\n])\s*${ORDER_LEAD}(?:scrap|ditch|forget)`
+const DROP_ORDER_RE = new RegExp(String.raw`(?:(?:^|[.!?;:\n])\s*${ORDER_LEAD}(?:scrap|ditch|forget|drop|remove|delete)`
   + String.raw`|(?:^|[.!?;:,\n–—]|\s(?:but|and|so)\s)\s*${ORDER_LEAD}${ORDER_CUE}${ORDER_LEAD}(?:scrap|ditch|forget|cancel|drop|remove))`
   + String.raw`\s+(?:about\s+)?(?:the\s+)?(?:(?!(?:add|need|want|include|keep|just)\b)[\w-]+(?:\s+[\w-]+)?\s+(?:and|or|aur)\s+(?:the\s+)?)?$`, "i");
 // "Forget login issues" and "cancel bookings after 24 hours" aren't about the item itself.

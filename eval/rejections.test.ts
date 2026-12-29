@@ -148,8 +148,17 @@ it.each([
   }
 });
 
-it("does not let overconfident AI keep gallery after Drop login and gallery", () => {
+it("does not let overconfident AI keep login or gallery after Drop login and gallery", () => {
   const text = "Need a website with login and gallery. Drop login and gallery.";
-  const r = live(text, proposal("gallery", "gallery"));
+  const r = buildAnalysis(prepare(text), [proposal("website"), proposal("login", "login"), proposal("gallery", "gallery")], { kind: "live", model: "fixture" });
+  expect(r.items.find((i) => i.value === "login")?.status).toBe("Unclear");
   expect(r.items.find((i) => i.value === "gallery")?.status).toBe("Unclear");
+});
+
+it("handles sentence-opening Drop, Remove, Delete and Also drop in local and AI paths", () => {
+  for (const phrase of ["Drop login.", "Remove login.", "Delete login.", "Also drop login."]) {
+    const text = "Need a website with login and gallery. " + phrase;
+    expect(localAnalysis(text).items.find((i) => i.value === "login"), phrase).toMatchObject({ status: "Confirmed", polarity: "exclude" });
+    expect(live(text, proposal("login", "login")).items.find((i) => i.value === "login")?.status, phrase).toBe("Unclear");
+  }
 });

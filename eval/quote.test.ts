@@ -63,4 +63,12 @@ it("reads shorthand L, lakhs and crores in local budgets", () => {
   }
   expect(localAnalysis("Need a website. Need 50 liters info.").items.filter((i) => i.field === "budget")).toEqual([]);
   expect(localAnalysis("Need a website. 5 lines of text.").items.filter((i) => i.field === "budget")).toEqual([]);
+  for (const text of [
+    "for selling 5L paint cans.",
+    "for 20L water jar delivery.",
+    "for 1 L bottle shop.",
+    "5 l of info on homepage.",
+  ]) {
+    expect(localAnalysis("Need a website " + text).items.filter((i) => i.field === "budget"), text).toEqual([]);
+  }
 });
