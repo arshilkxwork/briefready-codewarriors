@@ -155,6 +155,18 @@ describe("one feature swapped for another", () => {
     ["I'm not sure we should swap the login for Google sign-in.", "unsure"],
     ["Swap the login for Google sign-in, not now.", "unsure"],
     ["Swap the login for Google sign-in, not yet.", "unsure"],
+    ["Instead of the gallery, don't add a blog.", "refused"],
+    ["Instead of the gallery, never add a blog.", "refused"],
+    ["I never asked for a blog instead of a gallery.", "refused"],
+    ["Swap the login for OTP, never mind.", "refused"],
+    ["Swap the login for OTP, not anymore.", "refused"],
+    ["Swap the login for OTP, no thanks.", "refused"],
+    ["Swap the login for OTP, not until next month.", "refused"],
+    ["Swap the login for OTP, not before Friday.", "refused"],
+    ["Swap the login for OTP, not going to do that.", "refused"],
+    ["Swap the login for OTP, not later, actually never mind.", "refused"],
+    ["Don't forget, don't swap the login for Google sign-in.", "refused"],
+    ["Swap the login for Google sign-in, not sure, actually don't.", "refused"],
   ])("classifies incidental vs real negation in %s", (message, want) => {
     expect(swapsIn(message)[0]?.says).toBe(want);
   });

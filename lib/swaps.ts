@@ -33,10 +33,10 @@ function names(text: string, at: number): Span[] {
 const SIGN_IN_RE = /\b(?:log[ -]?in|sign[ -]?(?:in|up)|OTP|passwords?|registration|authentication)\b/i;
 const PAY_RE = /\b(?:payments?|COD|cash on delivery|UPI|Razorpay|Stripe|PayPal|Paytm)\b/i;
 const UNSURE_RE = /\b(?:maybe|perhaps|if|agar|unless|possibly|thinking|considering|might|may|shayad|unsure|not\s+(?:sure|certain|decided|now|yet|today|right\s+now|this\s+(?:week|month))|(?:can|could|should|shall|would)\s+(?:we|i))\b/i;
-const REFUSED_BEFORE_RE = /\b(?:don['’]?t|do\s+not|never|no\s+need\s+to|not(?!\s+(?:sure|certain|decided)\b)|mat)\b/i;
+const NEGATION_RE = /\b(?:don['’]?t|do\s+not|never|no\s+need\s+to|no\s+thanks|not|mat|mt)\b/i;
 const REMINDER_BEFORE_RE = /\b(?:don['’]?t|do\s+not|never)\s+(?:forget|miss|skip)(?:\s+to)?\s*$/i;
-const REFUSED_AFTER_HINDI_RE = /^\s+(?:mat|mt)(?:\s+(?:hi|bhi|please|pls|plz))*\s+(?!bh?(?:oo|u)l|chh?od|miss|skip)\p{L}+/iu;
-const REFUSED_AFTER_RE = /(?:^|[,–—-])\s*(?:actually\s+|please\s+)?(?:no(?:pe)?|don['’]?t|do\s+not|never|not\s+(?:happening|really|this|that|needed|necessary|wanted)|no\s+need(?:\s+to)?)(?:\s+(?:do\s+(?:it|that|this)|swap|replace|change|switch|bother|worry))?\s*(?:[.!?;]|$)/i;
+const SAFE_BEFORE_UNSURE_RE = /\bnot\s+(?:sure|certain|decided)\b/gi;
+const SAFE_AFTER_RE = /(?:,\s*(?:(?:don['’]?t|do\s+not)\s+(?:forget|miss|skip)(?:\s+(?:it|that|this))?|not\s+(?:later|tomorrow|next\s+(?:week|month|year)|after\s+launch|in\s+phase\s+\d|sure|certain|decided|now|yet|today|right\s+now|this\s+(?:week|month))|mat\s+(?:bh?(?:oo|u)l\w*|chh?od\w*))|^\s+(?:mat|mt)\s+(?:bh?(?:oo|u)l\w*|chh?od\w*))(?=\s*(?:[.!?;,]|$))/gi;
 
 export function swapsIn(text: string): Swap[] {
   const swaps: Swap[] = [];
@@ -46,10 +46,11 @@ export function swapsIn(text: string): Swap[] {
     if (/^\s*Q:/i.test(text.slice(text.lastIndexOf("\n", from - 1) + 1))) return;
     const rest = /^[^.!?;\n]*[.!?;]?/.exec(text.slice(to))?.[0] ?? "";
     const sentence = text.slice(lineStart, to) + rest;
+    // Fail-closed: any negation refuses the swap unless it is only a known reminder, timing contrast or uncertainty.
     const beforeSwap = text.slice(lineStart, from).split(/[,;]/).pop() ?? "";
-    const refused = (REFUSED_BEFORE_RE.test(beforeSwap) && !REMINDER_BEFORE_RE.test(beforeSwap))
-      || REFUSED_AFTER_HINDI_RE.test(rest)
-      || REFUSED_AFTER_RE.test(rest);
+    const beforeCleaned = beforeSwap.replace(REMINDER_BEFORE_RE, "").replace(SAFE_BEFORE_UNSURE_RE, "");
+    const restCleaned = rest.replace(SAFE_AFTER_RE, "");
+    const refused = NEGATION_RE.test(beforeCleaned) || NEGATION_RE.test(text.slice(from, to)) || NEGATION_RE.test(restCleaned);
     // "I had asked for a blog instead of a cart" is an earlier wish.
     const earlier = /\bhad\s+(?:asked|wanted|said|planned)\b/i.test(sentence) && !/\b(?:now|ab)\b/i.test(sentence);
     const says = refused ? "refused"
