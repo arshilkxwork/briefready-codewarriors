@@ -392,7 +392,7 @@ const LIST_WORD = String.raw`(?!(?:need|want|add|include|just|only|please|build|
 const LIST_ENTRY = String.raw`${LIST_WORD}(?: ${LIST_WORD}){0,2}`;
 const LIST_JOIN = String.raw`(?:, ?(?:(?:and|or|aur) )?| (?:and|or|aur) )`;
 const EXCLUDED_LIST_RE = new RegExp(
-  String.raw`\b(?:no|except(?: for)?|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to|nahi) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)|decided against|ruled out|steer clear of|stay away from|(?:not|n['’]t) (?:looking|going|planning) to (?:add|have|build|include|need|use)|(?:nobody|no one) (?:should )?(?:adds?|builds?|wants?|includes?|puts?)|neither)(?: (?:a|an|the|any))? ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}$`, "iu");
+  String.raw`\b(?:no|except(?: for)?|without(?! (?:any |further )?(?:delay|fail|doubt|issue|problem|hassle)s?\b)|(?<!n['’]?t )(?<!\b(?:not|never|no need to|nahi) )(?:skip|avoid|exclude|(?<=(?:^|[.!?;\n]) ?(?:please |pls )?)(?:remove|delete|drop|scrap|ditch))(?! (?:mat|na|nahi)\b)|(?<!\bke )bina|(?:don['’]?t|do not) (?:want|need|add|include)|decided against|ruled out|steer clear of|stay away from|(?:not|n['’]t) (?:looking|going|planning) to (?:add|have|build|include|need|use)|(?:nobody|no one) (?:should )?(?:adds?|builds?|wants?|includes?|puts?)|neither)(?: (?:a|an|the|any))? ${LIST_ENTRY}(?:${LIST_JOIN}${LIST_ENTRY})*${LIST_JOIN}(?:(?:a|an|the|any) )?$`, "iu");
 
 const LIST_GOES_ON_RE = new RegExp(String.raw`^(?:, ?${LIST_ENTRY})*,? (?:and|or|aur) ${LIST_ENTRY}\s*(?:[.!?;,\n]|$)`, "iu");
 

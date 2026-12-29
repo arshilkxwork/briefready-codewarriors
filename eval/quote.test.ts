@@ -48,3 +48,19 @@ describe("a budget the client never called a limit", () => {
     expect(verdict("Budget ₹40k.", "$30").level).toBe("ask");
   });
 });
+
+it("reads shorthand L, lakhs and crores in local budgets", () => {
+  for (const [text, cents] of [
+    ["Budget under ₹1.5L.", 15_000_000],
+    ["Budget under 1.5L.", 15_000_000],
+    ["Budget under 2L.", 20_000_000],
+    ["Budget under ₹1.5 L.", 15_000_000],
+    ["Budget under 2 lakhs.", 20_000_000],
+    ["Budget under 2 crores.", 2_000_000_000],
+  ] as const) {
+    const items = localAnalysis("Need a website. " + text).items;
+    expect(budgetLimit(items)?.cents, text).toBe(cents);
+  }
+  expect(localAnalysis("Need a website. Need 50 liters info.").items.filter((i) => i.field === "budget")).toEqual([]);
+  expect(localAnalysis("Need a website. 5 lines of text.").items.filter((i) => i.field === "budget")).toEqual([]);
+});

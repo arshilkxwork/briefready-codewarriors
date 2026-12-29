@@ -124,8 +124,11 @@ describe("saved scope safety",()=>{
     expect(diff("We want 2 more pages.",v2).changed).toHaveLength(0);
     expect(diff("We want 2 more pages.",v2).open[0].why).toContain("already set");
     expect(diff("Add 2 pages.").changed[0].after.value).toBe("7");
+    expect(diff("Add 2 more pages.").changed[0].after.value).toBe("7");
+    expect(diff("Add 2 extra pages.").changed[0].after.value).toBe("7");
+    expect(diff("Remove 2 more pages.").changed[0].after.value).toBe("3");
     expect(diff("2 fewer pages.").changed[0].after.value).toBe("3");
-    for(const msg of ["Maybe add 2 more pages.","Add 2 pages and a gallery.","Remove 8 pages."]) {
+    for(const msg of ["Maybe add 2 more pages.","Add 2 pages and a gallery.","Remove 8 pages.","Add 2 fewer pages."]) {
       expect(diff(msg).changed).toHaveLength(0);
       expect(diff(msg).open.some(o=>o.item.field==="pages")).toBe(true);
     }

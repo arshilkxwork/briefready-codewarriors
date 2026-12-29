@@ -117,3 +117,39 @@ it("does not treat negated meta-statements as explicit rejections", async () => 
   expect(explicitRejection("It's not true that we rejected ", ".")).toBeNull();
   expect(explicitRejection("We rejected ", ".")).toBe("We rejected");
 });
+
+it.each([
+  ["Need a website. Login, blog nahi chahiye.", "Login"],
+  ["Need a website. Login, blog mat dalna.", "Login"],
+  ["Need a website. Login, blog not needed.", "Login"],
+  ["मुझे वेबसाइट चाहिए। लॉगिन, ब्लॉग नहीं चाहिए।", "लॉगिन"],
+  ["Need a website. Gallery, login, blog nahi chahiye.", "Gallery"],
+  ["Need a website. Login, blog later.", "Login"],
+])("keeps earlier comma-list items open before trailing negation or deferral: %s", (text, first) => {
+  const item = localAnalysis(text).items.find((i) => i.value === first);
+  expect(item).toMatchObject({ status: "Unclear", polarity: "include" });
+});
+
+it("lowers an overconfident AI proposal on a comma-only negated list", () => {
+  const text = "Need a website. Login, blog nahi chahiye.";
+  const r = live(text, proposal("login", "Login"));
+  expect(r.items.find((i) => i.value === "login")?.status).toBe("Unclear");
+});
+
+it.each([
+  ["Drop login and gallery.", ["login", "gallery"]],
+  ["Drop login, gallery.", ["login", "gallery"]],
+  ["Drop the login and the gallery.", ["login", "gallery"]],
+  ["Drop login, gallery and chat.", ["login", "gallery", "chat"]],
+])("excludes every item in %s", (phrase, names) => {
+  const r = localAnalysis("Need a website. " + phrase);
+  for (const name of names) {
+    expect(r.items.find((i) => i.value.toLowerCase() === name)).toMatchObject({ status: "Confirmed", polarity: "exclude" });
+  }
+});
+
+it("does not let overconfident AI keep gallery after Drop login and gallery", () => {
+  const text = "Need a website with login and gallery. Drop login and gallery.";
+  const r = live(text, proposal("gallery", "gallery"));
+  expect(r.items.find((i) => i.value === "gallery")?.status).toBe("Unclear");
+});

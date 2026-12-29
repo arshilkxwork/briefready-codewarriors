@@ -68,8 +68,8 @@ const comparable = (a: Field, b: Field) => a === b || (THINGS.includes(a) && THI
 
 // The same bounded parser also explains the derived total after acceptance.
 export function relativePageDelta(message: string): number | null {
-  const m = /^(?:(?:please|we want|we need|i want|i need)\s+)?(?:(\d{1,3})\s+(more|extra|additional|fewer|less)\s+pages?|(?:add|increase by|reduce by|remove)\s+(\d{1,3})\s+pages?)\s*[.!]?$/i.exec(message.trim());
-  return m ? Number(m[1] ?? m[3]) * (/fewer|less|reduce by|remove/i.test(message) ? -1 : 1) : null;
+  const m = /^(?:(?:please|we want|we need|i want|i need)\s+)?(?:(\d{1,3})\s+(more|extra|additional|fewer|less)\s+pages?|add\s+(\d{1,3})\s+(?:(?:more|extra|additional)\s+)?pages?|remove\s+(\d{1,3})\s+(?:(?:more|fewer|less)\s+)?pages?|(?:increase by|reduce by)\s+(\d{1,3})\s+pages?)\s*[.!]?$/i.exec(message.trim());
+  return m ? Number(m[1] ?? m[3] ?? m[4] ?? m[5]) * (/fewer|less|reduce by|remove/i.test(message) ? -1 : 1) : null;
 }
 
 export function compareScope(baseline: Baseline, result: AnalyzeResponse, text: string, start: number): ScopeDiff {
