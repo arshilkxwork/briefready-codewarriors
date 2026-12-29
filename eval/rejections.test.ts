@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { localAnalysis } from "../lib/local";
 import { buildAnalysis, prepare } from "../lib/pipeline";
-import { withMissed } from "../lib/notInBrief";
+import { withMissed, leftOut } from "../lib/notInBrief";
+import { quoteVerdict, statedBudget } from "../lib/quote";
 import type { Proposal } from "../lib/schema";
 
 const proposal = (value:string, quote=value, polarity:Proposal["polarity"]="include"):Proposal => ({
@@ -161,4 +162,39 @@ it("handles sentence-opening Drop, Remove, Delete and Also drop in local and AI 
     expect(localAnalysis(text).items.find((i) => i.value === "login"), phrase).toMatchObject({ status: "Confirmed", polarity: "exclude" });
     expect(live(text, proposal("login", "login")).items.find((i) => i.value === "login")?.status, phrase).toBe("Unclear");
   }
+});
+
+it.each([
+  "We don't need to drop login.",
+  "We don't want to leave out login.",
+  "We did not decide to leave out login.",
+  "We decided not to leave out login.",
+  "We haven't agreed to skip login.",
+])("keeps negated removal %s strictly Unclear (include)", (phrase) => {
+  const text = "Need a website. " + phrase;
+  expect(withMissed(text, localAnalysis(text)).items.find((i) => i.field === "feature" && i.value.toLowerCase() === "login"), phrase)
+    .toMatchObject({ status: "Unclear", polarity: "include" });
+  expect(live(text, proposal("login", "login")).items.find((i) => i.value === "login"), phrase)
+    .toMatchObject({ status: "Unclear", polarity: "include" });
+});
+
+it.each([
+  "Don't add chat, skip login.",
+  "Don't forget to leave out login.",
+  "We don't need login.",
+  "We don't want to add login.",
+  "Approve · Not included · login issues.",
+])("preserves real exclusions in %s", (phrase) => {
+  const text = "Need a website. " + phrase;
+  expect(localAnalysis(text).items.find((i) => i.field === "feature" && i.value.toLowerCase() === "login"), phrase)
+    .toMatchObject({ status: "Confirmed", polarity: "exclude" });
+});
+
+it("keeps conditional rupee-prefixed lakh budget verdict at Ask first", () => {
+  const text = "Need a website with a contact form. 5 pages. By 10 March. I will provide content. Done when live. We can spend ₹2.5L, ₹3L if its really good.";
+  const r = withMissed(text, localAnalysis(text));
+  const lo = leftOut(text, r);
+  const lim = statedBudget(r.items);
+  const v = quoteVerdict({ limit: lim, limitText: "₹2.5L", price: "250000", unclear: r.items.filter((i) => i.status === "Unclear").length, proposed: 0, missing: r.missingFields.length, stale: false, missed: lo.requests, leftOut: lo.words });
+  expect(v.word).toBe("Ask first");
 });
