@@ -848,10 +848,14 @@ await check("Hindi and Hinglish · recheck amounts and exclusions after edits", 
     const verify = page.getByLabel(/I checked the numbers/);
     const use = button("Use reviewed transcript");
     await verify.waitFor();
+    const warning = page.getByText(/may contain a negative|has no clear page count/);
+    await warning.waitFor();
+    await shot(text.includes("साथ") ? "hindi-warning" : "hinglish-warning");
     same(await use.isDisabled(),true);
     await verify.check();
     same(await use.isEnabled(),true);
     await page.getByLabel("Review transcript").fill(correction);
+    same(await warning.count(),0);
     same(await use.isDisabled(),true);
     await verify.check();
     await use.click();
@@ -1086,6 +1090,71 @@ await check("Voice note · wrong, empty and oversized files, and no network", as
 });
 
 // ------------------------------------------------ page layout and exports
+
+await check("A reversed feature blocks Safe even with a complete brief", async () => {
+  await locally("Need a website with a contact form. Add login. No login. 5 pages by 20 February. I will supply the text and photos. Done when live on my domain. Budget under ₹50k.");
+  await page.locator("#quote-price").fill("49000");
+  const verdict = await page.locator(".verdict").innerText();
+  same(verdict.startsWith("Ask first"),true);
+  same(verdict.includes("requested and then excluded"),true);
+  return verdict;
+});
+await check("Rejections stay excluded in the price check and after reload", async () => {
+  const request = "Need a website with a contact form. Keep login out of this build. 5 pages by 20 February. I will supply the text and photos. Done when live on my domain. Budget under ₹50k.";
+  await locally(request);
+  await page.locator("#quote-price").fill("49000");
+  await page.reload();
+  await page.locator(".results").waitFor();
+  await openSteps();
+  same(await page.getByLabel("Not included · login",{exact:true}).count(),1);
+  same(await page.getByLabel("Features · contact form",{exact:true}).count(),1);
+  same(await page.getByLabel("Features · login",{exact:true}).count(),0);
+  // Simulate a draft saved by an older deployment with inverted polarity.
+  await page.evaluate(()=>{
+    const saved = JSON.parse(sessionStorage.getItem("briefready:v2"));
+    saved.result.items.find(i=>i.value==="login").polarity="include";
+    sessionStorage.setItem("briefready:v2", JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.getByText(/Conflicting scope for/).waitFor();
+  same((await page.locator(".verdict").innerText()).startsWith("Not yet"),true);
+  same(await button("Create signed link").count(),0);
+  await button("Check locally").click();
+  await openSteps();
+  await page.getByLabel("Not included · login",{exact:true}).waitFor();
+  return "old draft blocked, recheck restores exclusion";
+});
+
+await check("Client can approve one feature and change another independently", async () => {
+  await locally("Need a website. Add a contact form and gallery. No login or blog.");
+  const tick = name=>page.getByLabel(name,{exact:true});
+  await tick("Features · contact form").check();
+  await tick("Features · gallery").check();
+  await tick("Not included · login").check();
+  same(await tick("Not included · blog").isChecked(),false);
+  await shot("independent-features");
+  await button("Create signed link").click();
+  const [client] = await Promise.all([context.waitForEvent("page"), page.getByRole("link",{name:"Open client view"}).click()]);
+  watch(client);
+  const row = name=>client.locator("fieldset").filter({hasText:name});
+  await row("Features · contact form").getByLabel("Approve").check();
+  await row("Features · gallery").getByLabel("Change",{exact:true}).check();
+  await row("Not included · login").getByLabel("Approve").check();
+  same(await client.locator("legend").count(),3);
+  await shot("independent-decisions",client);
+  await button("Copy my reply",client).click();
+  const reply=await client.evaluate(()=>navigator.clipboard.readText());
+  for(const line of ["Approve · Features · contact form","Change · Features · gallery","Approve · Not included · login"]) same(reply.includes(line),true);
+  await client.close();
+  await page.bringToFront();
+  await page.locator("#reply").fill(reply);
+  await button("Add reply and check again").click();
+  await page.locator(".item-unclear",{hasText:"gallery"}).first().waitFor();
+  const results = await shown();
+  same(results.includes("confirmed contact form"),true);
+  same(results.includes("unclear gallery"),true);
+  return results;
+});
 
 await check("Deferred work is only offered as a question after refresh", async () => {
   await locally("Need a website. We postponed login.");

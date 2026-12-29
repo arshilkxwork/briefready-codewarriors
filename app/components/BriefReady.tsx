@@ -14,6 +14,7 @@ import { approvalRecord, approvalsText, beforeReview, checkReceipt, hasReceipt, 
 import { leftOut, withMissed } from "@/lib/notInBrief";
 import { versionDraft } from "@/lib/versionDraft";
 import type { Baseline } from "@/lib/changes";
+import { conflictingScope } from "@/lib/rejection";
 import { proposalLines } from "@/lib/proposals";
 import { addPrices, clientCurrency, extraProblem } from "@/lib/quote";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -155,7 +156,8 @@ export default function BriefReady() {
   // null: follow the text. Edits stay for the same request, not for a new project.
   const [preserve, setPreserve] = useState<boolean | null>(null);
   const sameClient = !!result && clientName === result.thread.clientName;
-  const stale = !!result && (text.trim() !== analyzedText.trim() || !sameClient);
+  const conflict = useMemo(() => result && conflictingScope(analyzedText,result.items), [result,analyzedText]);
+  const stale = !!result && (!!conflict || text.trim() !== analyzedText.trim() || !sameClient);
   const removed = useMemo(() => result ? freshChecklist(result).filter(line =>
     !checklist.some(c => c.id === line.id)) : [], [result, checklist]);
   const hasEdits = brief.some(s => s.edited) || checklist.some(c => c.edited) || removed.length > 0;
@@ -724,6 +726,7 @@ export default function BriefReady() {
         <div className="results" ref={resultsRef} tabIndex={-1} aria-label="Checked draft" role="region">
           {baseline && baseline.version > 1 && <p role="status" className="group-note">Agreed scope saved as version {baseline.version}. The brief, quote check and sharing use the updated decisions. Rechecking the unchanged request keeps this agreed version. Use Changes for a later request or Clear for a new project. Manual proposals are listed separately.</p>}
           {stale && <p className="unread" role="status">
+            {conflict && <strong>Conflicting scope for “{conflict}”. </strong>}
             <strong>Previous draft.</strong> Recheck the updated request before sharing or adding a reply.
             {!sameClient && " The client changed. Rechecking will discard the previous edits."}
           </p>}

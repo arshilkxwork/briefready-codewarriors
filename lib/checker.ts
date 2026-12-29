@@ -739,7 +739,7 @@ export function checkProposals(proposed: Proposal[], ctx: CheckContext): CheckRe
       && !requestAfterList(original.slice(bounds.start, range.start), original.slice(range.end, bounds.end));
     const ordered = numeric ? null : dropOrder(original.slice(bounds.start, range.start + named), original.slice(namedEnd, bounds.end));
     // "Scrap login if it costs extra" leaves login open.
-    const onlyIf = ordered && /^\s*((?:if|unless|until)\b[^.!?;,\n]*)/i.exec(original.slice(namedEnd, bounds.end));
+    const onlyIf = ordered && /^\s*(?:(?:is left )?out(?: of (?:this|the|our|my) [\w-]+)?\s*)?,?\s*((?:if|unless|until)\b[^.!?;,\n]*)/i.exec(original.slice(namedEnd, bounds.end));
     if (onlyIf) {
       item.polarity = "include";
       lower("tentative", `Check the condition ${q(onlyIf[1].trim())}`, "tentative");
@@ -1142,7 +1142,7 @@ function isNamed(item: ReviewItem, name: string): boolean {
 function droppedLater(text: string, from: number, value: string): string | null {
   const name = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
   // "Scrap blog comments" isn't about the blog.
-  const again = new RegExp(`(?<![\\p{L}\\p{N}])${name}(?=\\s*(?:[.,;!?\\n]|$|(?:now|and|but|please)\\b))`, "giu");
+  const again = new RegExp(`(?<![\\p{L}\\p{N}])${name}(?=\\s*(?:[.,;!?\\n]|$|(?:now|and|but|please|out|is|was|has|must|should|did|didn['’]?t)\\b))`, "giu");
   let order: string | null = null;
   // The last mention decides, so "scrap login. Actually keep login" keeps it.
   for (const m of text.slice(from).matchAll(again)) {

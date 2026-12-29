@@ -1,3 +1,4 @@
+import { possibleNegation } from "./speechReview";
 // Paste -> masking -> (one model call) -> checker -> Missing -> templates.
 // Everything here is plain code with no network access, so it runs the same
 // on the server and in the browser (for the stored samples).
@@ -99,6 +100,18 @@ export function buildAnalysis(
 ): AnalyzeResponse {
   const checked = check(prep, proposals);
   const { items, requestType } = checked;
+  for (const item of items) {
+    if (item.status !== "Confirmed" || !["feature","platform","deliverable"].includes(item.field)) continue;
+    const at = item.quote.toLowerCase().indexOf(item.value.toLowerCase());
+    const end = at < 0 ? item.sourceEnd : item.sourceStart + at + item.value.length;
+    const following = prep.original.slice(end, end+50);
+    const word = possibleNegation(following);
+    if (!word || !following.trimStart().startsWith(word)) continue;
+    item.status = "Unclear";
+    item.qualifier = "tentative";
+    item.rulesApplied.push("possible-negation");
+    item.reason = `Unclear: “${word}” may contain a negative. Check the client's wording.`;
+  }
   const dropped = [
     ...checked.dropped,
     ...rejected.map((r) => ({

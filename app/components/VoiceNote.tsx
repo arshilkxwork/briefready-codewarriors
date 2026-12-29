@@ -3,6 +3,7 @@ import CopyButton from "./CopyButton";
 import Corrections from "./Corrections";
 
 import { useEffect, useRef, useState } from "react";
+import { speechWarnings } from "@/lib/speechReview";
 import { AUDIO_ACCEPT, checkAudio } from "@/lib/audio";
 import { clock, corrections, type Moment, type Recording } from "@/lib/evidence";
 import { MAX_TRANSCRIPT, takeTranscriptReply, transcriptPath } from "@/lib/transcriptLink";
@@ -201,6 +202,7 @@ export default function VoiceNote({ id, disabled, sample = false, onText, onPlay
           <label>Review transcript<textarea rows={4} maxLength={MAX_TRANSCRIPT} value={review.text}
             onPaste={e=>{ const pasted = e.clipboardData.getData("text"); if (takeTranscriptReply(pasted)) { e.preventDefault(); edit(pasted); } }}
             onChange={e=>edit(e.target.value)}/></label>
+          {speechWarnings(review.text).map(warning => <p className="unread" role="status" key={warning}>{warning}</p>)}
           <Corrections list={corrections(review.heard, review.text)}/>
           {review.fromClient && <p className="group-note" role="status">This is the text your client sent back.</p>}
           {review.text.trim() && <div className="ask-client">

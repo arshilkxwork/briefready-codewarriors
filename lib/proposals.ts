@@ -15,3 +15,18 @@ export function openLines(items: ReviewItem[]) {
     && ["deliverable", "feature", "platform"].includes(i.field))
     .map(i => "To confirm · " + (i.field === "deliverable" ? "Project" : FIELD_LABELS[i.field]) + " · " + formatValue(i));
 }
+
+// Use source IDs, never commas. A single feature can itself contain punctuation.
+// Manual edits remain a single proposal because their original IDs may be stale.
+export function decisionLines(brief: EditableBrief, items: ReviewItem[]): string[] {
+  const byId = new Map(items.map(item => [item.id,item]));
+  return brief.flatMap(section => {
+    if (section.edited || !section.itemIds.length) return [];
+    if (section.key !== "features" && section.key !== "notIncluded") return [section.label + " · " + section.value];
+    const polarity = section.key === "features" ? "include" : "exclude";
+    return section.itemIds.flatMap(id => {
+      const item = byId.get(id);
+      return item?.status === "Confirmed" && item.polarity === polarity ? [section.label + " · " + formatValue(item)] : [];
+    });
+  });
+}

@@ -89,7 +89,7 @@ npm run build
 npm run eval:offline
 ```
 
-[Current checks](docs/validation.md) cover historical quotes, postponed lists and disputed items in signed reviews. 2,976 unit tests pass, and 116 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
+[Current checks](docs/validation.md) cover withdrawn requests, contradictory quotes and individual feature decisions in signed reviews. 3,007 unit tests pass, and 119 browser checks go through every main journey in Chrome, including refreshes, repeated clicks, no network, edited links and bad files. The browser checks use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. [Test runs on main](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain)
 
 Every push also runs main's own tests against the new code, compares the results for more than 2,500 messages with main, and looks for committed keys and known vulnerabilities. [How the checks work](.github/workflows/merge-safety.yml)
 

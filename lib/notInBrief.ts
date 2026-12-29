@@ -1,3 +1,4 @@
+import { coveredRefusal } from "./rejection";
 // "We need real-time inventory synchronisation" can match no known feature. It is still a
 // request, so it becomes an Unclear item with its own question and never passes silently.
 import { blockedPromises } from "./blocked";
@@ -29,7 +30,10 @@ const same = (a: string, b: string) => a.toLowerCase().includes(b.toLowerCase())
 // "Half upfront" has its own line beside the price.
 function unlisted(text: string, result: AnalyzeResponse) {
   const paid = paymentTerms(text, result.thread.clientName);
-  return leftOver(text, result.items, result.thread.clientName).filter((l) => !paid.some((p) => same(p, l.quote.replace(/\s+/g, " "))));
+  return leftOver(text, result.items, result.thread.clientName).filter(l =>
+    !paid.some(p => same(p, l.quote.replace(/\s+/g, " "))) &&
+    !result.items.some(i => i.sourceStart < l.at+l.quote.length && i.sourceEnd > l.at &&
+      (i.polarity === "exclude" || i.status === "Unclear") && coveredRefusal(l.quote,i.value)));
 }
 
 // What the client asked for that no item covers, settled by an answer or not.
