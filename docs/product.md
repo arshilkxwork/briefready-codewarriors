@@ -44,7 +44,7 @@ No application database is required. The server receives unmasked text before ma
 - Each push compares the results for more than 2,500 messages with main. Intended differences are recorded in eval/accepted-changes.json.
 - Earlier rounds of testing: [judge-case regressions](judge-regressions.md).
 - Production signing on 27 December first returned HTTP 503. After configuration and redeployment, sign, check, receipt and check-receipt each returned HTTP 200.
-- [Test instructions](validation.md) · [Offline evaluation](results.md) · [24-message historical pilot](plain-comparison.md) · [Study protocol](study.md). Real users enrolled so far are 0 of 5.
+- [Test instructions](validation.md) · [Offline evaluation](results.md) · [24-message historical pilot](plain-comparison.md) · [Study protocol](study.md). The timing study has 0 of 5 volunteers so far. Three other volunteers tried the live site in the [29 December pilot](real-world-pilot.md).
 
 ## Product roadmap after Round 3
 

@@ -42,7 +42,7 @@ The browser regression replays the two failed responses above. For draft audio t
 
 Generate mono PCM WAV with eSpeak NG 1.52, 145 words per minute and 22,050 Hz. Use en-us for English, hi for Hindi and concatenate hi, en-us, hi, en-us for the four Hinglish phrases. Use each clip once in a fresh draft. Record the language setting, exact words, uncertainty flag and any changes to quantities, currency and exclusions. Recheck every decision against playback.
 
-The three clips are synthetic. They cannot estimate accuracy on real WhatsApp notes. The client correction flow was tested with fixtures. Consented client testing remains pending.
+The three clips are synthetic. They cannot estimate accuracy on real WhatsApp notes. The client correction flow was tested with fixtures. Three notes recorded by people are in the [29 December pilot](real-world-pilot.md). Testing with paying clients remains pending.
 
 ## Second run after the language setting was added
 

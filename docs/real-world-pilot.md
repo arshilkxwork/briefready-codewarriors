@@ -1,6 +1,6 @@
 # Real-world pilot report · 29 December 2026
 
-On 29 December 2026, we ran live, uncoached end-to-end tests on [the deployed site](https://briefready-lyart-nine.vercel.app/) (`79945f8`) with **3 consenting freelancers (P1–P3)** across English, Hinglish, and Hindi, plus **3 real human phone voice notes (V1–V3)** recorded on iPhone and Android. No names, contact details, or raw recordings are stored in this repository.
+On 29 December 2026, we ran live end-to-end tests on [the deployed site](https://briefready-lyart-nine.vercel.app/) (`79945f8`) with **3 consenting freelancers (P1–P3)** across English, Hinglish, and Hindi, plus **3 real human phone voice notes (V1–V3)** recorded on iPhone and Android. No names, contact details, or raw recordings are stored in this repository.
 
 > **Scope honesty:** We completed **3 live hands-on sessions (P1–P3)** and **3 real human voice notes (V1–V3)** with consenting volunteers we know. The test prompts themselves were still scripted scenarios (not live paid client projects). A separate [Card A/B open-vs-choices timing comparison](study.md) (`eval/study.ts open` vs. `choices`) has **not** been run yet (`0/5` timed pairs), and no independent third-party labelling has been run. This report records **both** what worked and what broke — nothing is hidden or cherry-picked.
 
@@ -83,4 +83,4 @@ A better model alone will **not** fix these — they belong to our codebase:
 1. **Real human Hindi and Hinglish speech performs far better than synthetic TTS**, and BriefReady's `“साथ पेज”` warning worked even when the human reviewer missed the homophone.
 2. **Core quoting safety worked well across all 3 languages on live AI:** boundary `Blocked` checks (`₹45,000`, `₹40,000`, `₹50,000`), inclusive `max` (`30,000 fits`), Hinglish/Hindi exclusions (`mat dalna`, `नहीं चाहिए`), tentative flags (`Maybe`, `शायद`), duplicate-reply blocking, and signed receipt generation all worked in real hands.
 3. **All three testers said they would use BriefReady before sending a real quote** — while also exposing concrete Hindi/Hinglish code bugs and `/review` receipt discoverability issues we now know exactly how to prioritize next.
-4. **No time-saved claim is made:** the separate 5-person `study.md` timing study remains **0 of 5**, and `n = 3` uncoached scripted sessions cannot establish population-wide accuracy.
+4. **No time-saved claim is made:** the separate 5-person `study.md` timing study remains **0 of 5**, and `n = 3` scripted sessions cannot establish population-wide accuracy.
