@@ -43,7 +43,7 @@
     <li>Check “Need a website with login. We need stock to sync with our accounting system. Budget under 50k.” The stock sync matches no known feature, so it becomes a question and the price can't be called Safe.</li>
   </ol>
   <p style="margin-top:4mm"><a href="https://briefready-lyart-nine.vercel.app/">briefready-lyart-nine.vercel.app</a> &nbsp;·&nbsp; <a href="https://github.com/arshilkxwork/briefready-codewarriors">github.com/arshilkxwork/briefready-codewarriors</a></p>
-  <footer><span>Ayan Alam (lead), Arshil Khan, Bhavya Nayal, Vaidik Garg</span><span>1 / 7</span></footer>
+  <footer><span>Ayan Alam (lead), Arshil Khan, Bhavya Nayal, Vaidik Garg</span><span>1 / 8</span></footer>
 </section>
 
 <section>
@@ -75,7 +75,7 @@
     <p class="limit"><b>Limit:</b> the freelancer sets the price and says when the client has agreed. Only the latest agreed version is kept.</p></div>
     <img src="../evidence/scope-changes.png" alt="Gallery added, pages changed from 5 to 7, login dropped and cart still open, with fields for an extra price and time." style="width:58mm;margin:0 auto">
   </div>
-  <footer><span>Promises quoted from page 4 of our Round 2 report</span><span>2 / 7</span></footer>
+  <footer><span>Promises quoted from page 4 of our Round 2 report</span><span>2 / 8</span></footer>
 </section>
 
 <section>
@@ -91,13 +91,13 @@
       <li>Each decision, and each later change, has a button that replays the moment it was said. The change message shows that time too. Words the client only typed get no button.</li>
       <li>Recordings and transcripts survive a refresh.</li>
     </ul>
-    <p class="limit"><b>Limit:</b> transcription can reverse a request. In our first test, a Hindi note lost its seven pages and its “no login”, and rupees became pounds. A person must accept the text before it enters the brief. We have only tested synthetic voices.</p>
+    <p class="limit"><b>Limit:</b> transcription can reverse a request. In our first test, a Hindi note lost its seven pages and its “no login”, and rupees became pounds. A person must accept the text before it enters the brief. Three real phone recordings came out much better, but one still turned “seven pages” into “with page” (page 7).</p>
     <img src="../evidence/client-transcript.png" alt="The client's page asks: Is this what you said? It lists three corrections." style="width:46mm;margin-top:4mm">
     <p style="font-size:8.5pt;color:#4b5a66;margin-top:1.5mm">The client's page on a phone</p></div>
     <div><img src="../evidence/voice-note.png" alt="A transcribed voice note with timed replay buttons and a link for the client.">
     <p style="font-size:8.5pt;color:#4b5a66;margin-top:1.5mm">The sample recording, transcribed on the live site</p></div>
   </div>
-  <footer><span>Recordings and transcripts: docs/voice-checks.md</span><span>3 / 7</span></footer>
+  <footer><span>Recordings and transcripts: docs/voice-checks.md</span><span>3 / 8</span></footer>
 </section>
 
 <section>
@@ -120,7 +120,7 @@
   </table>
   <h2>Left out on purpose</h2>
   <p>Accounts, sync between devices, identity checks, sending messages for the user, and suggested prices. Closing the tab ends the draft.</p>
-  <footer><span>More detail: docs/product.md</span><span>4 / 7</span></footer>
+  <footer><span>More detail: docs/product.md</span><span>4 / 8</span></footer>
 </section>
 
 <section>
@@ -139,23 +139,23 @@
     <tr><td><b>AI</b></td><td>openai/gpt-oss-20b on Groq with a strict answer format. Backups: gpt-oss-120b, then Cloudflare Workers AI. Claude is used only if Groq isn't set up.</td><td>After 8 seconds or an outage, a labelled local draft appears.</td></tr>
     <tr><td><b>Checker</b></td><td>Finds each quote in the original text, then applies rules for who spoke, doubt, exclusions, numbers and corrections. Hindi script is read as Hinglish.</td><td>Items without evidence are lowered or removed, and the reason is shown.</td></tr>
     <tr><td><b>Approvals</b></td><td>HMAC-SHA-256 signs a fingerprint of the items. AES-GCM encrypts links with a recipient code. The items themselves aren't sent for signing.</td><td>A changed link or reply isn't added. If signing is off, links are marked unsigned.</td></tr>
-    <tr><td><b>Voice</b></td><td>Whisper large-v3-turbo on Groq. Word matching ties each quote to its moment, even after corrections.</td><td>Silence, bad files and lost connections each get a clear message.</td></tr>
+    <tr><td><b>Voice</b></td><td>Whisper on Groq: large-v3 for Hindi and Hinglish, large-v3-turbo for English. Word matching ties each quote to its moment, even after corrections.</td><td>Silence, bad files and lost connections each get a clear message.</td></tr>
     <tr><td><b>Limits</b></td><td>Checks on origin, size and request rate. The main AI route also has a Vercel firewall rule.</td><td>A wait message, with local checks still available.</td></tr>
   </table>
   <h2>The hardest problem</h2>
   <p>Small words change a contract. “Login skip nahi” means keep the login. “Under 50k” excludes 50,000, and “max 50k” allows it. “My trainer thinks we need an app” isn't a request. The AI often read these correctly, but not every time. We turned each mistake into a rule and a test, and gave the rules only the power to lower a status. One of those tests alone covers over 30,000 invented Hinglish messages.</p>
   <h2>Privacy</h2>
   <p>Masking can miss details, so the page says to remove secrets first. Voice notes reach Groq as recorded, after permission. We haven't verified how long the providers keep data.</p>
-  <footer><span>Setup: README.md · Deployment: docs/groq.md</span><span>5 / 7</span></footer>
+  <footer><span>Setup: README.md · Deployment: docs/groq.md</span><span>5 / 8</span></footer>
 </section>
 
 <section>
   <header><b>BriefReady</b><span>Testing</span></header>
   <h1>What we tested and what we found</h1>
-  <div class="n"><div><b>2,800+</b>unit tests</div><div><b>111</b>checks in Chrome</div><div><b>2,500+</b>messages compared on every push</div></div>
+  <div class="n"><div><b>3,100+</b>unit tests</div><div><b>121</b>checks in Chrome</div><div><b>2,500+</b>messages compared on every push</div></div>
   <p>The Chrome checks go through each main journey, with refreshes, repeated clicks, no network, wrong files and edited links. They use a stand-in AI that marks everything as wanted, so they test our code and say nothing about AI quality. GitHub runs all of this on every change before it can merge.</p>
   <h2>With live AI</h2>
-  <p>We sent 24 new invented messages through the live site and through a plain prompt, with the same model. The answers and scoring were fixed first.</p>
+  <p>On 23 December, before Round 3, we sent 24 new invented messages through the live site and through a plain prompt, with the same model. The answers and scoring were fixed first.</p>
   <table>
     <tr><th></th><th>BriefReady</th><th>Plain prompt</th></tr>
     <tr><td>Things mentioned but not asked for, wrongly confirmed</td><td><b>0 of 15</b></td><td>5 of 15</td></tr>
@@ -171,25 +171,48 @@
     <li>“We need real-time inventory synchronisation” could be left out while the price still said Safe. It is now a question, and the price says Ask first.</li>
     <li>A ₹45,000 price accepted a $100 extra. The extra is now refused until it is in rupees.</li>
     <li>“पाँच पेज, नहीं मेरा मतलब सात पेज” could end as 5–7 pages. It is now 7.</li>
-    <li>Signing returned an error on the live site until its secret was set.</li>
+    <li>“Leave out login and blog” still included the blog, and “Login was for the old site” confirmed a login. The blog is now left out, and the old login is a question.</li>
   </ul>
   <h2>Known to be imperfect</h2>
   <ul>
-    <li>No freelancer has used it on real client work. The timing study has 0 of its 5 volunteers, so we claim no time saved.</li>
-    <li>All test messages and recordings are invented, and nobody independent has labelled them.</li>
+    <li>Nobody has used it on a paid client job yet. Three volunteers tried it with scripted messages (page 7). The separate timing study has not been run, so we claim no time saved.</li>
+    <li>All test messages are invented or scripted, and nobody independent has labelled them.</li>
     <li>Local checks know common wording only. Anything else is asked about or listed, so an ordinary remark can sometimes turn into a needless question.</li>
     <li>The free AI plan allows a limited number of checks each day. After that, local checks take over.</li>
   </ul>
-  <footer><span>docs/validation.md · docs/plain-comparison.md · docs/checks.md</span><span>6 / 7</span></footer>
+  <footer><span>docs/validation.md · docs/plain-comparison.md · docs/checks.md</span><span>6 / 8</span></footer>
+</section>
+
+<section>
+  <header><b>BriefReady</b><span>Real-world pilot</span></header>
+  <h1>Three people and three real voice notes</h1>
+  <p class="lead">On 29 December, three volunteers used the live site for 10 to 20 minutes each, in English, Hinglish and Hindi. We also added three voice notes recorded by people on their phones.</p>
+  <p>All three said they would use BriefReady before sending a real quote. They are people we know, and the messages were scripted, so this shows where the product works and breaks. It isn't an accuracy rate.</p>
+  <table>
+    <tr><th style="width:27mm">Tester</th><th>What worked</th><th style="width:66mm">What got in the way</th></tr>
+    <tr><td><b>P1 · English</b></td><td>₹45,000 was Blocked against “under ₹45,000”. The manager's app idea stayed a question.</td><td>Needed the Share step explained. Sent a reply without a signed receipt.</td></tr>
+    <tr><td><b>P2 · Hinglish</b></td><td>“30k max” allowed 30,000. “Login abhi mat dalna” kept the login out. A double click added the reply once.</td><td>Had to work out the Changes step. Also sent an unsigned reply.</td></tr>
+    <tr><td><b>P3 · Hindi</b></td><td>₹40,000 was Blocked against “₹40,000 से कम”. Finished alone and created a signed receipt.</td><td>“2 पेज और जोड़ दो” changed 5 pages to 2. A polite reply raised Unclear items from 1 to 6.</td></tr>
+  </table>
+  <table>
+    <tr><th style="width:27mm">Voice note</th><th>Result</th></tr>
+    <tr><td><b>English</b><br>iPhone, 12 s</td><td>Every detail was kept, including “No login” and the limit under 50,000 rupees.</td></tr>
+    <tr><td><b>Hindi</b><br>Android, 17 s</td><td>“No login” and the budget were kept. Whisper wrote “साथ पेज” (with page) for “सात पेज” (seven pages). The tester missed it, but BriefReady warned about it and left the page count Missing.</td></tr>
+    <tr><td><b>Hinglish</b><br>Android, 15 s</td><td>The transcript was clear, but the AI didn't answer within 8 seconds. The local rules then left out a map the client wanted, and lost “around” from “around 35,000”.</td></tr>
+  </table>
+  <h2>Why it broke</h2>
+  <p>The free AI plan played a part in the timeout and the misheard word, and a paid model may reduce both. The page change, the lost map, the extra Hindi questions and the easily missed receipt button are faults in our own rules and screens. They come first in the roadmap.</p>
+  <p class="limit"><b>Still not measured:</b> use on a paid client job, and time saved. The timing comparison we planned has not been run.</p>
+  <footer><span>Full report: docs/real-world-pilot.md</span><span>7 / 8</span></footer>
 </section>
 
 <section>
   <header><b>BriefReady</b><span>Roadmap</span></header>
   <h1>What comes next</h1>
-  <p class="lead">The first question is whether freelancers who have never seen BriefReady make fewer mistakes with it.</p>
+  <p class="lead">First we fix what the pilot broke. Then we find out whether freelancers make fewer mistakes with BriefReady than without it.</p>
   <table>
     <tr><th style="width:27mm">When</th><th>Work</th><th style="width:62mm">How we will decide</th></tr>
-    <tr><td><b>First 30 days</b></td><td>Watch five freelancers use it, with their consent. Collect real Hindi and Hinglish voice notes, and briefs labelled by people outside the team.</td><td>Publish mistakes, misses and times, whatever they show. Stop and fix if a “no” is ever read as a “yes”.</td></tr>
+    <tr><td><b>First 30 days</b></td><td>Fix the Hindi and receipt problems on page 7. Run the timing study with five freelancers, with their consent. Collect more real voice notes, and briefs labelled by people outside the team.</td><td>Publish mistakes, misses and times, whatever they show. Stop and fix if a “no” is ever read as a “yes”.</td></tr>
     <tr><td><b>Days 31–90</b></td><td>Approvals tied to a verified email address, cancelling a link, and version history that can be restored.</td><td>Test a forwarded link, a cancelled link and moving to a second device.</td></tr>
     <tr><td><b>Months 4–6</b></td><td>Shared projects for small studios.</td><td>Look at repeat use and rework avoided before any paid plan.</td></tr>
   </table>
@@ -206,6 +229,6 @@
   <p>Product: <a href="https://briefready-lyart-nine.vercel.app/">briefready-lyart-nine.vercel.app</a><br>
   Source and setup: <a href="https://github.com/arshilkxwork/briefready-codewarriors">github.com/arshilkxwork/briefready-codewarriors</a><br>
   Receipt checker: <a href="https://briefready-lyart-nine.vercel.app/receipt">briefready-lyart-nine.vercel.app/receipt</a></p>
-  <footer><span>27 December 2026</span><span>7 / 7</span></footer>
+  <footer><span>29 December 2026</span><span>8 / 8</span></footer>
 </section>
 </html>
