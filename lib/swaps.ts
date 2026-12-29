@@ -33,7 +33,7 @@ function names(text: string, at: number): Span[] {
 const SIGN_IN_RE = /\b(?:log[ -]?in|sign[ -]?(?:in|up)|OTP|passwords?|registration|authentication)\b/i;
 const PAY_RE = /\b(?:payments?|COD|cash on delivery|UPI|Razorpay|Stripe|PayPal|Paytm)\b/i;
 const UNSURE_RE = /\b(?:maybe|perhaps|if|agar|unless|possibly|thinking|considering|might|may|shayad|unsure|not\s+(?:sure|certain|decided|now|yet|today|right\s+now|this\s+(?:week|month))|(?:can|could|should|shall|would)\s+(?:we|i))\b/i;
-const NEGATION_RE = /\b(?:don['’]?t|do\s+not|never|no\s+need\s+to|no\s+thanks|not|mat|mt)\b/i;
+const NEGATION_RE = /\b(?:don['’]?t|do\s+not|never|no\s+need|no\s+thanks|not|mat|mt)\b/i;
 const REMINDER_BEFORE_RE = /\b(?:don['’]?t|do\s+not|never)\s+(?:forget|miss|skip)(?:\s+to)?\s*$/i;
 const SAFE_BEFORE_UNSURE_RE = /\bnot\s+(?:sure|certain|decided)\b/gi;
 const SAFE_AFTER_RE = /(?:,\s*(?:(?:don['’]?t|do\s+not)\s+(?:forget|miss|skip)(?:\s+(?:it|that|this))?|not\s+(?:later|tomorrow|next\s+(?:week|month|year)|after\s+launch|in\s+phase\s+\d|sure|certain|decided|now|yet|today|right\s+now|this\s+(?:week|month))|mat\s+(?:bh?(?:oo|u)l\w*|chh?od\w*))|^\s+(?:mat|mt)\s+(?:bh?(?:oo|u)l\w*|chh?od\w*))(?=\s*(?:[.!?;,]|$))/gi;
