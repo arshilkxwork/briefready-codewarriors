@@ -97,3 +97,30 @@ it("preserves the exact local form label and its evidence", () => {
   expect(form).toMatchObject({value:"booking form",quote:"booking form",status:"Confirmed"});
   expect(original.slice(form.sourceStart,form.sourceEnd)).toBe(form.quote);
 });
+
+it.each([
+  ["Login and gallery were in the old quote.", ["Login","gallery"]],
+  ["Login and gallery have been postponed.", ["Login","gallery"]],
+  ["Login, blog and gallery were postponed.", ["Login","blog","gallery"]],
+  ["The old quote included login, 5 pages and ₹40k.", ["login","5","₹40k"]],
+  ["The previous proposal included 7 pages.", ["7"]],
+  ["5 pages were in the original quote.", ["5"]],
+] as const)("does not save any part of a retired list in %s", (phrase, values) => {
+  const result = localAnalysis("Need a website. " + phrase);
+  for (const value of values) {
+    expect(result.items.find(i=>i.value===value)?.status).toBe("Unclear");
+    expect(saveVersion(result.items)?.items.map(i=>i.value)).not.toContain(value);
+  }
+});
+
+it("keeps a new instruction independent of a postponed list", () => {
+  const result = localAnalysis("Need a website. We postponed login, now add a gallery.");
+  expect(result.items.find(i=>i.value==="gallery")?.status).toBe("Confirmed");
+  expect(result.items.find(i=>i.value==="login")?.status).toBe("Unclear");
+});
+
+it("does not spread a singular postponement to the preceding request", () => {
+  const result = localAnalysis("Need a website, login was postponed.");
+  expect(result.items.find(i=>i.value==="website")?.status).toBe("Confirmed");
+  expect(result.items.find(i=>i.value==="login")?.status).toBe("Unclear");
+});

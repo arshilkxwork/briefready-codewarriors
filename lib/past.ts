@@ -146,9 +146,27 @@ const OLD_ITEM = new RegExp(String.raw`^\s+(?:(?:is|was|were|are|had been)\s+)?(
 const DEFER = /\b(?:postpon(?:e[ds]?|ing)|deferr?(?:ed|ing)|defers?|put off|pushed back|push back|shelv(?:e[ds]?|ing))\b/i;
 const HELD = /^\s+(?:(?:is|are|was|were|has been|have been|will be|should be|can be)\s+)?(?:postponed|deferred|on hold|shelved|pushed back|superseded|replaced)\b/i;
 
-function outdatedScope(before: string, after: string): string | undefined {
+// A shared predicate can follow a list ("login, blog and gallery were
+// postponed"). Stop at a verb or a new subject, and never cross sentences.
+function listPredicate(after: string): string | undefined {
+  let rest = after;
+  for (let n = 0; n < 12; n++) {
+    const hit = OLD_ITEM.exec(rest) ?? HELD.exec(rest);
+    if (hit) {
+      if (n > 0 && /^\s+(?:is|was|has)\b/i.test(rest)) break;
+      return hit[0].trim();
+    }
+    const next = /^[ \t]*(?:,[ \t]*(?:and[ \t]+)?|and[ \t]+)(?!(?:we|i|they|please|now|add|need|include|keep|build|the client)\b)[\w-]+(?:[ \t]+(?!and\b)[\w-]+)??(?=[ \t]*(?:,|\band\b|\b(?:was|were|is|are|has|have|will|should|can|in|on)\b))/i.exec(rest);
+    if (!next) break;
+    rest = rest.slice(next[0].length);
+  }
+}
+
+export function outdatedScope(before: string, after: string): string | undefined {
+  const predicate = listPredicate(after);
+  if (predicate) return predicate;
   const lead = before.split(/[.!?;\n]|\b(?:but|however|instead)\b|(?:,|\band\b)\s*(?=(?:now\s+)?(?:(?:we|i)\s+)?(?:need|want|require|please|add|include|keep|build|approved|decided to|agreed to)\b)/i).pop() ?? "";
-  const cue = OLD_ITEM.exec(after) ?? HELD.exec(after) ?? OLD_LIST.exec(lead) ?? DEFER.exec(lead)
+  const cue = OLD_LIST.exec(lead) ?? DEFER.exec(lead)
     ?? (/^\s+with\b/i.test(after) ? /\b(?:replaced?|swapped|swapping|replacing)\s+(?:(?:the|a)\s+)?$/i.exec(lead) : null);
   return cue?.[0].trim();
 }
@@ -156,8 +174,6 @@ function outdatedScope(before: string, after: string): string | undefined {
 // Read only the clause containing the item, even when a provider quotes a
 // whole sentence. "We discussed X and now we need Y" commits only to Y.
 export function uncommittedScope(before: string, after: string): string | undefined {
-  const outdated = outdatedScope(before, after);
-  if (outdated) return outdated;
   const lead = before.split(/[.!?;,\n]|\b(?:but|however|instead)\b|\band\s+(?=(?:now\s+)?(?:(?:we|i)\s+)?(?:need|want|require|decided to|agreed to|please)\b)/i).pop() ?? "";
   const past = /\b(?:we|i)(?:['’]ve|\s+have)?\s+(?:(?:originally|once|previously|initially|earlier|already)\s+)?(?:wanted|needed|required|discussed|considered|talked about|(?:were|was) going to|(?:are|am) (?:dropping|removing))\b/i.exec(lead);
   if (past) return past[0];
