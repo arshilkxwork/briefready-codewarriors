@@ -4,11 +4,20 @@
 
 Clients send work as chats and voice notes. A freelancer can copy every number correctly and still promise the wrong thing: a price on the wrong side of a limit, or a feature only somebody's trainer wanted. BriefReady turns the message into a brief in which you can check each decision against the original words, flag uncertainty and ask for approval.
 
-[Try BriefReady](https://briefready-lyart-nine.vercel.app/) (no sign-in) · [Round 3 report](docs/BriefReady-Round-3.pdf) · [Features, architecture and roadmap](docs/product.md) · [Test it by hand](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
+[Try BriefReady](https://briefready-lyart-nine.vercel.app/) (no sign-in) · [Real-world pilot report (3 testers + 3 voice notes)](docs/real-world-pilot.md) · [Round 3 report](docs/BriefReady-Round-3.pdf) · [Features, architecture and roadmap](docs/product.md) · [Test it by hand](docs/validation.md) · [AI disclosure](#ai-usage-disclosure)
 
 **CodeWarriors India 2026 · Round 3 · Team ayanalamxnaruto**
 
 ![BriefReady checking the message below. The verdict is Blocked because 50,000 breaks the client's limit of under 50k. A button under it says to ask the client 5 questions. A line below that says 2 items are held back until the client agrees, the app and the login.](docs/review-screen.png)
+
+## Real-world pilot · 29 December 2026
+
+We ran live, uncoached sessions on the deployed site with **3 consenting testers** (English, Hinglish, Hindi; 10–20 min each) and **3 real human phone voice notes** (iPhone English 12s, Android Hindi 17s, Android Hinglish 15s). **[Read the full honest report (wins, bugs, and model-vs-code causes)](docs/real-world-pilot.md).**
+
+- **What worked live:** All 3 testers said they would use BriefReady before a real quote. Strict/inclusive limits (`₹45,000` / `₹40,000` / `₹50,000` Blocked, `30,000 max` fits), Hinglish/Hindi exclusions (`mat dalna`, `नहीं चाहिए`), tentative flags (`Maybe`, `शायद`), duplicate-reply protection, and signed receipt generation (`81e499cc7142`) worked. Real human Hindi and Hinglish voice notes transcribed far better than our earlier robot TTS clips, and BriefReady automatically warned on Whisper's `"साथ पेज"` (*"with page"*) homophone error even when the human missed it.
+- **What broke (reported honestly):** In Hindi **Changes**, `"2 पेज और जोड़ दो।"` turned **`5 pages → 2 pages`**. On an 8-second free-tier AI timeout, the unpunctuated Devanagari Hinglish local fallback wrongly excluded **`मैप`** (`No मैप`) and dropped `approximate` on **`35,000 के आसपास`**. A polite Hindi reply inflated `Unclear 1 → 6`, and 2 of 3 testers skipped **Create my approval receipt**.
+- **Why some errors happened:** BriefReady uses **free-tier models** (`openai/gpt-oss-20b` and Groq Whisper) so judges need no API key — upgrading to a stronger, lower-latency paid model and speech tier would reduce timeouts, wide quotes, and homophones. The `5 → 2` Hindi delta, unpunctuated `No मैप` bleed, `Unclear` Hindi noise, and `/review` receipt discoverability are **our own code/UI issues**, not just the model.
+- **Still not measured:** The test prompts were scripted (not live paid client jobs), and the separate [5-person timing study](docs/study.md) remains at **0 of 5 volunteers**.
 
 ## Try it in one minute
 
@@ -105,7 +114,7 @@ What testing found:
 - Our own rules wrongly confirmed nine items in ten new messages. The checker removed all nine, but missed two real requirements. [Method and tables](docs/checks.md)
 - In the 29 December retest with Whisper Large V3 for Hindi and Hinglish, only the English sample preserved all details. Hindi and Hinglish lost details without a low-confidence warning. Verify numbers and exclusions before accepting a Devanagari draft. [Transcripts](docs/voice-checks.md)
 
-**Not measured yet:** all our test messages are synthetic. No freelancer has used BriefReady on real client work, none of the [five volunteers for the timing study](docs/study.md) has taken part, and nobody independent has labelled our cases. We make no claim about time saved.
+**Not measured yet:** all test prompts are scripted/synthetic (no live paid client job yet), none of the [five volunteers for the timing study](docs/study.md) has taken part (`0/5`), and nobody independent has labelled our cases. We make no claim about time saved. For the 3-person live pilot and 3 real human voice notes run on 29 December 2026, see the [real-world pilot report](docs/real-world-pilot.md).
 
 ## Privacy and limits
 
