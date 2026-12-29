@@ -21,6 +21,8 @@ const COMMAS_RE = new RegExp(String.raw`^(?:\s*,\s*${ENTRY})+\s+(?:(?:kuch|koi)\
 // "Login, blog nahi chahiye" can apply to both or only the last item, so keep earlier entries open.
 const COMMAS_UNSURE_RE = new RegExp(String.raw`^(?:\s*,\s*${ENTRY})+\s+(?:(${NO_TAIL})|(${LATER_TAIL}))(?![\p{L}])`, "iu");
 
+const COMMAS_SKIP_RE = /\b(?:chahiye|chaiye|must|required|needed|skip|avoid|no|without|except|remove|delete|drop|had\s+(?:asked|wanted|said|planned))\b/i;
+
 export function listRuling(text: string, start: number, end: number): ListRuling | null {
   const segment = text.slice(0, start).split(/[.!?;\n]/).pop() ?? "";
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
@@ -33,7 +35,8 @@ export function listRuling(text: string, start: number, end: number): ListRuling
   const after = text.slice(end).split(/[.!?;\n]/)[0];
   const commas = COMMAS_RE.exec(after);
   if (commas) return { kind: "no", text: commas[0].replace(/^.*\s(?=(?:kuch|koi|are)\b)/i, ""), sure: true };
-  const unsure = COMMAS_UNSURE_RE.exec(after) ?? JOINED_RE.exec(after);
+  const commasUnsure = !COMMAS_SKIP_RE.test(segment) && !COMMAS_SKIP_RE.test(text.slice(start, end)) ? COMMAS_UNSURE_RE.exec(after) : null;
+  const unsure = commasUnsure ?? JOINED_RE.exec(after);
   return unsure ? { kind: unsure[1] ? "no" : "later", text: unsure[1] ?? unsure[2], sure: false } : null;
 }
 

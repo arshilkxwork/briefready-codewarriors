@@ -39,6 +39,7 @@ import {
   dropOrder,
   exclusionAround,
   followsExcludedList,
+  surelyExcluded,
   quantityPrefix,
   quantitySuffix,
   quantityAfterList,
@@ -1147,7 +1148,8 @@ function droppedLater(text: string, from: number, value: string): string | null 
   // The last mention decides, so "scrap login. Actually keep login" keeps it.
   for (const m of text.slice(from).matchAll(again)) {
     const at = from + m.index;
-    const verb = dropOrder(text.slice(0, at), text.slice(at + m[0].length));
+    const before = text.slice(0, at), after = text.slice(at + m[0].length);
+    const verb = dropOrder(before, after) ?? (surelyExcluded(before, after) ? "excluded list" : null);
     order = verb && `${verb} ${m[0]}`;
   }
   return order;
