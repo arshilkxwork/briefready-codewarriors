@@ -86,3 +86,34 @@ it("does not suppress a second request next to a rejection",()=>{
   const result=withMissed(text,localAnalysis(text));
   expect(result.items.some(i=>i.status==="Unclear" && i.quote.includes("calendar"))).toBe(true);
 });
+
+it.each([
+  "We rejected login issues.",
+  "The client rejected login bugs.",
+  "We dropped login problems.",
+  "We rejected login page issues.",
+  "Do not say we rejected login.",
+  "Don't say we rejected login.",
+  "Never tell the client we rejected login.",
+  "It's not true that we rejected login.",
+  "Do not claim we dropped the login.",
+])("does not exclude login in %s", phrase => {
+  const text = "Need a website. Login is needed. " + phrase;
+  expect(localAnalysis(text).items.some(i => /^login$/i.test(i.value) && i.status === "Confirmed" && i.polarity === "exclude")).toBe(false);
+});
+
+it.each([
+  "We rejected login page.",
+  "We rejected login, issues remain.",
+  "Don't add chat we dropped login.",
+])("still excludes login in %s", phrase => {
+  expect(localAnalysis("Need a website. " + phrase).items.find(i => /^login$/i.test(i.value))).toMatchObject({ status: "Confirmed", polarity: "exclude" });
+});
+
+it("does not treat negated meta-statements as explicit rejections", async () => {
+  const { explicitRejection } = await import("../lib/rejection");
+  expect(explicitRejection("Do not say we rejected ", ".")).toBeNull();
+  expect(explicitRejection("Don't say we rejected ", ".")).toBeNull();
+  expect(explicitRejection("It's not true that we rejected ", ".")).toBeNull();
+  expect(explicitRejection("We rejected ", ".")).toBe("We rejected");
+});

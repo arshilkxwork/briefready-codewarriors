@@ -1,4 +1,4 @@
-import { explicitRejection } from "./rejection";
+import { explicitRejection, negatedMeta } from "./rejection";
 // Trigger word lists (English and Hinglish). Each entry carries the label that
 // appears in the "Why?" text, so a reason always names the words that fired.
 
@@ -326,9 +326,20 @@ const CUT_RE = /(?<!(?:\b(?:not|never|to)|n['’]t)\s+)\b((?:lose|omit|axe|nix|e
 const LEAVE_RE = /(?<!(?:\b(?:not|never)|n['’]t)\s+(?:\w+\s+)?)\b((?:keep|leave|take|pull|kick)\s+(?:the|that|this|any|our|a|an))\s+(?:[\w-]+\s+)?$/i;
 const OUT_RE = /^\s+(?:pages?\s+|section\s+|feature\s+|part\s+)?(?:out|off|away)\b(?!\s+(?:of\s+stock|for\s+delivery))/i;
 
+// "We rejected login issues" rejects the issues, not login itself.
+const ISSUE_OBJ_RE = /^\s+(?:(?:screen|page|flow|form)\s+)?(?:issues?|bugs?|errors?|problems?|glitches?|failures?|crashes?|warnings?|complaints?|tickets?)\b/i;
+
 function refusal(pre: string, post: string): { label: string; text: string } | null {
-  const words = REFUSED_RE.exec(pre)?.[1] ?? CUT_RE.exec(pre)?.[1];
-  if (words) return { label: "refused", text: words };
+  const refused = REFUSED_RE.exec(pre);
+  if (refused) {
+    if (ISSUE_OBJ_RE.test(post) || negatedMeta(pre.slice(0, refused.index))) return null;
+    return { label: "refused", text: refused[1] };
+  }
+  const cut = CUT_RE.exec(pre);
+  if (cut) {
+    if (ISSUE_OBJ_RE.test(post) || negatedMeta(pre.slice(0, cut.index))) return null;
+    return { label: "refused", text: cut[1] };
+  }
   const out = OUT_RE.exec(post);
   const leave = out && LEAVE_RE.exec(pre);
   return leave ? { label: "left out", text: leave[1] } : null;

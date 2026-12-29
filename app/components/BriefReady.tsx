@@ -10,7 +10,7 @@ import ScopeChanges from "./ScopeChanges";
 import StepNav, { openStep } from "./StepNav";
 import type { Playback } from "./VoiceNote";
 import VoiceNote from "./VoiceNote";
-import { approvalRecord, approvalsText, beforeReview, checkReceipt, hasReceipt, readAnswers, replyBody, withoutReceipt, type Receipt } from "@/lib/approval";
+import { answersForChecker, approvalRecord, approvalsText, beforeReview, checkReceipt, hasReceipt, readAnswers, withoutReceipt, type Receipt } from "@/lib/approval";
 import { leftOut, withMissed } from "@/lib/notInBrief";
 import { versionDraft } from "@/lib/versionDraft";
 import type { Baseline } from "@/lib/changes";
@@ -446,7 +446,7 @@ export default function BriefReady() {
     if (!checked.ok && checked.reason === "changed") return setReceipt({ kind: "changed", reply });
     if (!checked.ok) return setReceipt({ kind:"unchecked", reason:checked.reason, reply });
     const { id, version } = checked.receipt;
-    const answers = withoutReceipt(replyBody(reply));
+    const answers = answersForChecker(reply);
     if (analyzedText.trimEnd().endsWith(answers)) return setReceipt({kind:"repeat"});
     const known = issued.current.has(id);
     const now = baseline?.version ?? 1;
@@ -456,7 +456,7 @@ export default function BriefReady() {
     addSigned(reply, checked.receipt);
   }
   function addSigned(reply: string, signed: Receipt) {
-    addReply(withoutReceipt(replyBody(reply)));
+    addReply(answersForChecker(reply));
     const record = approvalRecord(reply, signed);
     setApprovals((all) => [...all, record]);
     setReceipt({kind:"valid", record, before:beforeReview(reply), protectedLink:issued.current.get(signed.id) === true});

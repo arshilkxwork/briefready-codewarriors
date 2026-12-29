@@ -137,6 +137,34 @@ describe("one feature swapped for another", () => {
     for (const s of ["swap ", "please ", "instead of ", "a b ", "and ", "ki jagah ", " ", "\t", "replace the login with "]) swapsIn(s.repeat(Math.floor(5000 / s.length)));
     expect(performance.now() - start).toBeLessThan(1500);
   });
+
+  it.each([
+    ["Swap the login for OTP, not later.", "sure"],
+    ["Replace login with Google sign-in, don't forget.", "sure"],
+    ["Replace login with Google sign-in, don't miss it.", "sure"],
+    ["Don't forget to swap the login for Google sign-in.", "sure"],
+    ["Don't drop the gallery, swap the login for Google sign-in.", "sure"],
+    ["Login ki jagah OTP mat bhoolna.", "sure"],
+    ["Don't swap the login for Google sign-in.", "refused"],
+    ["No, don't swap the login for Google sign-in.", "refused"],
+    ["Swap the login for Google sign-in, don't do it.", "refused"],
+    ["Swap the login for Google sign-in, not happening.", "refused"],
+    ["Swap the login for Google sign-in, no need.", "refused"],
+    ["Login ki jagah OTP mat lagao.", "refused"],
+    ["Swap the login for Google sign-in, not sure.", "unsure"],
+    ["I'm not sure we should swap the login for Google sign-in.", "unsure"],
+    ["Swap the login for Google sign-in, not now.", "unsure"],
+    ["Swap the login for Google sign-in, not yet.", "unsure"],
+  ])("classifies incidental vs real negation in %s", (message, want) => {
+    expect(swapsIn(message)[0]?.says).toBe(want);
+  });
+
+  it("applies swaps with incidental reminders end-to-end", () => {
+    expect(lines(change("Swap the login for OTP, not later."))).toEqual({ ...none, changed: ["login > OTP"] });
+    expect(lines(change("Replace login with Google sign-in, don't forget."))).toEqual({ ...none, changed: ["login > Google sign-in"] });
+    expect(lines(change("Swap the login for OTP, not sure.")).changed).toEqual([]);
+    expect(lines(change("Swap the login for OTP, not now.")).changed).toEqual([]);
+  });
 });
 
 describe("dates named in words", () => {

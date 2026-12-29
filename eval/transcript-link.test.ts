@@ -32,6 +32,26 @@ describe("A link where the client checks their transcript", () => {
     expect(takeTranscriptReply("Five pages. No login.")).toBeNull();
     expect(takeTranscriptReply("My voice note, checked\n")).toBeNull();
   });
+
+  it("keeps date-prefixed transcript lines while cutting real WhatsApp headers", () => {
+    const dated = "Need a website.\n12/01/2027 launch date.\nBudget 50k.";
+    expect(takeTranscriptReply(transcriptReply(dated))).toBe(dated);
+    for (const line of ["12-01-2027 is the deadline.", "15.05.2027 handover.", "12/01/2027, 5:00 pm launch event."]) {
+      const text = `Need a website.\n${line}`;
+      expect(takeTranscriptReply(transcriptReply(text)), line).toBe(text);
+    }
+    for (const next of [
+      "[27/12/26, 7:52 pm] Priya: Thanks!",
+      "[27/12/2026, 7:52:10\u202fPM] Priya: Thanks!",
+      "[7:52 pm, 27/12/2026] Priya: Thanks!",
+      "27/12/26, 19:52 - Priya: Thanks!",
+      "27/12/26, 7:52 pm - Priya: Thanks!",
+      "\u200e[27/12/26, 7:52 pm] Priya: Thanks!",
+    ]) {
+      expect(takeTranscriptReply(`${transcriptReply("Need a website.\n12/01/2027 launch date.")}\n${next}`), next)
+        .toBe("Need a website.\n12/01/2027 launch date.");
+    }
+  });
 });
 
 describe("Adding a transcript to a message", () => {
