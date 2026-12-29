@@ -36,12 +36,18 @@ function unlisted(text: string, result: AnalyzeResponse) {
   const pending = conditionalAmounts(text).filter(c => result.items.some(i =>
     i.field === "budget" && i.status === "Unclear" && i.sourceStart === c.low.start
     && i.reason.includes(c.high.text) && i.reason.includes(c.condition)));
+  const coveredCondition = (condition: string, end: number) => {
+    if (/^if (?:it['’]?s |it is |the (?:work|design) is )?(?:really |very )?(?:good|great|excellent|possible)$/i.test(condition)) return true;
+    const feature = /^if (?:you |we )?(?:add|include|build) (?:an? |the )?(.+)$/i.exec(condition)?.[1];
+    return feature && result.items.some(i => i.field === "feature" && i.status === "Unclear"
+      && i.sourceStart === end - feature.length && i.sourceEnd === end && i.value.toLowerCase() === feature.toLowerCase());
+  };
   return leftOver(text, result.items, result.thread.clientName).filter(l =>
     !pending.some(c =>
       (/^(?:(?:we|i) )?can (?:spend|pay)$/i.test(l.quote) && l.at < c.low.start
         && /^\s*$/.test(text.slice(l.at + l.quote.length, c.low.start))) ||
       (l.at === c.high.start && l.quote === c.high.text + " " + c.condition
-        && /^if (?:it['’]?s |it is |the (?:work|design) is )?(?:really |very )?(?:good|great|excellent|possible)$/i.test(c.condition))) &&
+        && coveredCondition(c.condition, l.at + l.quote.length))) &&
     !paid.some(p => same(p, l.quote.replace(/\s+/g, " "))) &&
     !result.items.some(i => i.sourceStart < l.at+l.quote.length && i.sourceEnd > l.at &&
       (i.polarity === "exclude" || i.status === "Unclear") && coveredRefusal(l.quote,i.value)));
