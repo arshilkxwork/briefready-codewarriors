@@ -114,7 +114,7 @@ const FRAGMENT_RE = new RegExp(String.raw`^\s*(?:(?:but|though|and|well)[\s,]+)*
 
 // These ask for the item in spite of the "not".
 const WANTED_ANYWAY_RE = new RegExp([
-  String.raw`${NOT}\s+(?:\w+\s+)?(?:forget|forgot|skip|miss|drop|remove|omit|lose|ignore|cut|delete|cancel|exclude|avoid|postpone|delay|overlook|neglect|hesitate|worry|scrap|ditch|swap|replac|switch|leave\s+(?:out|off)|leaving\s+out|optional|negotiable)\w*`,
+  String.raw`(?<!\bdecided\s+)${NOT}\s+(?:\w+\s+)?(?:forget|forgot|skip|miss|drop|remove|omit|lose|ignore|cut|delete|cancel|exclude|avoid|postpone|delay|overlook|neglect|hesitate|worry|scrap|ditch|swap|replac|switch|leave\s+(?:out|off)|leaving\s+out|optional|negotiable)\w*`,
   String.raw`${NOT}\s+(?:only|just|merely|simply|to\s+mention)\b`,
   String.raw`${NOT}\s+(?:[\w'’]+\s+){0,6}?(?:without|until|unless|before)\b`,
   String.raw`\bno\s+(?:rush|hurry|problems?|doubt|worries|issues?|matter|objections?)\b|\bwhy\s+not\b|\bif\s+not\b`,

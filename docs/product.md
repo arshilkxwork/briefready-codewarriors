@@ -40,7 +40,7 @@ No application database is required. The server receives unmasked text before ma
 
 ## Evidence and release checks
 
-- The suite includes 3,097 unit tests, 121 Chrome checks and 12 HTTP checks. [Runs](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain) · [every passing check](evidence/browser.txt). A stand-in supplies the AI answers and transcripts.
+- The suite includes 3,108 unit tests, 121 Chrome checks and 12 HTTP checks. [Runs](https://github.com/arshilkxwork/briefready-codewarriors/actions/workflows/checks.yml?query=branch%3Amain) · [every passing check](evidence/browser.txt). A stand-in supplies the AI answers and transcripts.
 - Each push compares the results for more than 2,500 messages with main. Intended differences are recorded in eval/accepted-changes.json.
 - Earlier rounds of testing: [judge-case regressions](judge-regressions.md).
 - Production signing on 27 December first returned HTTP 503. After configuration and redeployment, sign, check, receipt and check-receipt each returned HTTP 200.
