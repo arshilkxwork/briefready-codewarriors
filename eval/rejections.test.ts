@@ -162,3 +162,27 @@ it("handles sentence-opening Drop, Remove, Delete and Also drop in local and AI 
     expect(live(text, proposal("login", "login")).items.find((i) => i.value === "login")?.status, phrase).toBe("Unclear");
   }
 });
+
+it.each([
+  "We don't need to drop login.",
+  "We don't want to leave out login.",
+  "We did not decide to leave out login.",
+  "We decided not to leave out login.",
+  "We haven't agreed to skip login.",
+  "No need for login issues.",
+  "Leave out login issues.",
+  "We don't want login bugs.",
+])("does not exclude login in %s", (phrase) => {
+  const text = "Need a website. " + phrase;
+  const localItem = withMissed(text, localAnalysis(text)).items.find((i) => i.field === "feature" && i.value.toLowerCase() === "login");
+  expect(localItem?.polarity === "exclude" && localItem.status === "Confirmed", phrase).toBe(false);
+  const aiItem = live(text, proposal("login", "login")).items.find((i) => i.value === "login");
+  expect(aiItem?.polarity === "exclude" && aiItem.status === "Confirmed", phrase).toBe(false);
+});
+
+it("still excludes login in compound or reminder sentences", () => {
+  for (const phrase of ["Don't add chat, skip login.", "Don't forget to leave out login."]) {
+    const text = "Need a website. " + phrase;
+    expect(localAnalysis(text).items.find((i) => i.value === "login"), phrase).toMatchObject({ status: "Confirmed", polarity: "exclude" });
+  }
+});

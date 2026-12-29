@@ -175,7 +175,7 @@ export const EXCLUSION_PATTERNS: Trigger[] = [
   { re: /\bnot\s+in\s+this\s+project\b/i, label: "not in this project" },
   { re: /(?<!\bke\s+)\bbina\s+$/i, label: "bina", before: true },
   // "not asking for", "aren't looking for", "don't really want", but not "don't forget to include".
-  { re: /(?:\b(?:not|never|dont|doesnt|wont)|n['’]t)\s+(?!forget|hesitate|miss)(?:[a-z]+\s+){0,2}?(?:ask(?:ed|ing)?\s+for|looking\s+for|interested\s+in|planning|want(?:ing)?|need(?:ing)?|requir(?:e|ing)|includ(?:e|ing))\b/i, label: "not wanted" },
+  { re: /(?:\b(?:not|never|dont|doesnt|wont)|n['’]t)\s+(?!forget|hesitate|miss)(?:[a-z]+\s+){0,2}?(?:ask(?:ed|ing)?\s+for|looking\s+for|interested\s+in|planning|want(?:ing)?|need(?:ing)?|requir(?:e|ing)|includ(?:e|ing))\b(?!\s+to\s+(?:drop|remove|delete|skip|avoid|exclude|leave\s+out|get\s+rid\s+of|cancel|scrap|ditch)\b)/i, label: "not wanted" },
   { re: /(?<!\b(?:why|if|or)\s)\bnot\s+$/i, label: "not", before: true },
   { re: /\bnot\s+an?\b(?!\s+(?:problem|issue|big)\b)/i, label: "not a" },
   { re: /\b(?:must|should)(?:\s+not|n['’]t)\s+have\b(?!\s+(?:more|less|fewer|over|under)\b)/i, label: "must not have" },
@@ -345,6 +345,7 @@ function refusal(pre: string, post: string): { label: string; text: string } | n
   return leave ? { label: "left out", text: leave[1] } : null;
 }
 
+const NEGATED_REMOVAL_RE = /(?:\b(?:not|never|no\s+need)|n['’]?t)(?: (?:to|decide[sd]?|plan(?:ning|ned)?|want(?:ed|ing)?|need(?:ed|ing)?|agree[sd]?|choose|chose|chosen|intend(?:ed)?|mean|meant|have|had)){0,3} (?:to )?$/i;
 const KEPT_ONE_RE = /(?:\b(?:no|not|never|without)\b|n['’]t\b)[^.!?;\n]*\b(?:instead\s+of|in\s+(?:place|lieu)\s+of|rather\s+than)\s+(?:(?:the|a|an|our|any|this|that)\s+)?(?:[\w-]+\s+)?$/i;
 export function exclusionAround(pre: string, quote: string, post: string): { label: string; text: string } | null {
   const written = pre + quote + post;
@@ -376,8 +377,15 @@ export function exclusionAround(pre: string, quote: string, post: string): { lab
     [EXCLUSION_AFTER_PATTERNS, post],
   ] as const) {
     for (const t of list) {
-      const m = t.re.exec(t.before ? near : text);
-      if (m) return { label: t.label, text: asWritten(m[0].trim(), written) };
+      const target = t.before ? near : text;
+      const m = t.re.exec(target);
+      if (!m) continue;
+      if (list === EXCLUSION_PATTERNS) {
+        if (ISSUE_OBJ_RE.test(post)) continue;
+        if (["skip", "remove", "exclude", "cancel"].includes(t.label)
+          && NEGATED_REMOVAL_RE.test(target.slice(0, m.index).replace(/\s+/g, " "))) continue;
+      }
+      return { label: t.label, text: asWritten(m[0].trim(), written) };
     }
   }
   return null;
