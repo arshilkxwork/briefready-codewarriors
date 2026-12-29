@@ -79,3 +79,7 @@ The 27 and 28 December recordings used Whisper Large V3 Turbo. Selecting Hindi o
 ## Replay of recorded outputs · 29 December
 
 The regression tests replay the previous Hindi and Hinglish transcripts without calling the provider. The editor flags “साथ पेज” for a page-count check and “मतलगादा” for a possible negative. In the latter transcript, local checking now leaves लॉगिन unclear. With the corrected words “अभी लॉगिन मत लगाना”, it excludes login. The Hindi budget remains unconfirmed. These checks cover two known transcription errors. They do not measure fresh audio accuracy or recover missing words.
+
+## Real human voice notes · 29 December 2026
+
+Three real phone recordings (iPhone English `0:12`, Android Hindi `0:17`, Android Hinglish `0:15`) were tested live against production — a large improvement over the synthetic TTS clips above, while also surfacing `"साथ पेज"` (caught by BriefReady's warning) and an 8s live-AI timeout fallback bug on unpunctuated Hinglish (`No मैप`). See **[real-world-pilot.md](real-world-pilot.md)** for full transcripts, downstream outcomes, and model-vs-code attribution.

@@ -1,5 +1,7 @@
 # How to challenge BriefReady
 
+> **29 December real-world pilot:** 3 consenting testers (English, Hinglish, Hindi) and 3 real human phone voice notes (iPhone & Android) were tested live on production — including both real wins and real failures (`5 → 2` on Hindi `"2 पेज और जोड़ दो।"` and unpunctuated local fallback `No मैप`). See **[real-world-pilot.md](real-world-pilot.md)**.
+
 ## Combined release checks
 
 [PR #123 checks](https://github.com/arshilkxwork/briefready-codewarriors/pull/123/checks) exercise the combined branch including Bhavya’s changes from #122. Local verification passed 3,097 tests. Comparing against main at 38e0df5 covered 3,321 messages. Two previously missing shorthand budgets became Unclear and the comparison reported zero unsafe changes. These messages come from project tests and samples.
