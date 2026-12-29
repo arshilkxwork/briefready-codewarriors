@@ -1,5 +1,5 @@
-GitHub Actions run 52494144417, job 162399468107, on commit 44b1514.
-PASS lines only, without timestamps. Stand-in text and speech responses. 12 HTTP checks and 119 Chrome checks.
+GitHub Actions run 52551667665, job 162595335845, on commit b608cd4.
+PASS lines only, without timestamps. Stand-in text and speech responses. 12 HTTP checks and 121 Chrome checks.
 
 PASS  home page: HTTP 200, has "See what they actually agreed to"
 PASS  client review page: HTTP 200, has "BriefReady"
@@ -91,6 +91,8 @@ PASS  Scope changes · a slow AI gives way to local rules, then gets a longer tr
 PASS  Scope changes · no network falls back to local rules and says so
 PASS  Booking form · confirm exact removal across modes, refresh and repeat
 PASS  Agreed changes survive refresh, update the share lines and print the same brief
+PASS  Two omitted features stay out of approval, including after a refresh
+PASS  Two more pages with two removals survives save, reload and numeric replay
 PASS  Scope changes · relative total, replay and explicit exception
 PASS  Hindi and Hinglish · recheck amounts and exclusions after edits
 PASS  Voice note · transcript goes in the box, can be edited, then checked
